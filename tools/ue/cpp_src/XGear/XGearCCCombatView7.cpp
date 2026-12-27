@@ -82,6 +82,8 @@ void AXGearCCCombatView::DrawTuneFields(const AXGearCCGameState* GS, int32 Local
 				X2Draw(K0 | 16, TEXT("RingMid"), TEXT("FloorRing_N"), FTransform(R0, Ct, FVector(Rs * (0.92f + 0.08f * InK))), Gc, 36.f, 0.25f, K, 0.45f);
 				X2Draw(K0 | 18, TEXT("Disc"), TEXT("FloorDisc_N"), FTransform(R0, Ct - FVector(0.f, 0.f, 2.f), FVector(Rs * 0.74f)), FLinearColor(Gc.R, Gc.G, Gc.B, 0.32f), 14.f, 0.22f, K, 0.45f);
 				if (bMine) { X2Draw(K0 | 17, TEXT("Tube"), TEXT("ThreadFlat_N"), FTransform(R0, Ct, FVector(Rs, Rs, 0.24f * InK)), FLinearColor(Tc.R, Tc.G, Tc.B, K), 0.f, 0.f, 1.7f, 0.f); }
+				// 縁の緑の光の幕 = 前の見えに在った層のまま（結晶ではない。これまで外すと、昼は「緑 = 回復」が読めなかった = 撮影 p1 の B06〜B08）。持ち主の線（24 cm）の上から立つ
+				X2Draw(K0 | 19, TEXT("Tube"), TEXT("Aura_N"), FTransform(R0, Ct + FVector(0.f, 0.f, 24.f * InK), FVector(Rs, Rs, 1.10f * InK)), FLinearColor(Gc.R, Gc.G, Gc.B, 1.f), float(FMath::RoundToInt(6.2832f * Rs / 3.2f)), 0.30f, K * 0.85f, 1.f);
 				for (int32 k = 0; k < 6; ++k)
 				{
 					const float Fr6 = FMath::Clamp(Rem / Life * 6.f - float(k), 0.f, 1.f);

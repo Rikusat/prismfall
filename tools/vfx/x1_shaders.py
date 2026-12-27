@@ -529,6 +529,7 @@ MATS = {
     # 外しの回 C の直し（丸い閃光・溜めの輪・両端の丸い線・丸い輪）。S = 面と長く残る物（明るさの天井つき・カメラの近くで薄れる）
     "PlFlash":  dict(code=sub(PL_FLASH, GB=4.6, GC=12.0), team=True, seed="none", acap=900.0),   # acap = 9 m より近い物は小さく描く（自機に弾が当たった時、照準のそばに画面の 1 割の丸が出た）
     "PlFlashS": dict(code=sub(PL_FLASH, GB=2.8, GC=8.0), team=True, seed="none", cap=1.7, acap=900.0),
+    "PlFlashK": dict(code=sub(PL_FLASH, GB=4.6, GC=12.0), team=True, seed="none", df=300.0),   # 大きい閃光（撃破・天蓋が割れる）。df = 後ろの面まで 3 m より近い所で溶ける（床との境の水平の切れ目を消す）
     "PlCharge": dict(code=sub(PL_CHARGE, GB=4.6, GC=11.0), team=True, seed="none"),
     "PlStreakM": dict(code=sub(PL_STREAK, WB=0.34, GB=4.4, GC=11.0, RF=0.0), team=True, seed="none"),
     "PlStreak": dict(code=sub(PL_STREAK, WB=0.30, GB=2.8, GC=7.0, RF=0.0), team=True, seed="none", cap=1.7, nf=(350.0, 450.0)),
@@ -544,4 +545,4 @@ MATS = {
     "PlDotG":   dict(code=sub(DOT.replace("F.sat(Team)", "float3(1.0, 0.74, 0.36)"), GB=2.6, GC=7.0), team=False, seed="none", cap=1.6, nf=(350.0, 450.0)),   # 場の昇る粒（琥珀）
     "PlDotH":   dict(code=sub(DOT.replace("F.sat(Team)", "float3(0.10, 1.0, 0.32)"), GB=3.0, GC=7.0), team=False, seed="none", cap=1.7, nf=(300.0, 450.0)),    # 回復フィールドの昇る粒（回復の緑）
 }
-VER = "x1-v29"
+VER = "x1-v30"

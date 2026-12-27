@@ -1383,7 +1383,7 @@ namespace
 			if (Mb == TEXT("BurstF")) { Card(N0 > 1 ? 0.22f : 0.45f); return To(N0 > 1 ? TEXT("PlDotF") : TEXT("PlFlashS")); }   // 場の昇る粒（チームの色）
 			if (N0 > 1) { Card(0.30f); return To(TEXT("Dot")); }                                                              // 散らばる小さな星 → 丸い粒
 			Card(Mb == TEXT("BurstK") ? 0.38f : 0.45f);
-			return To(Mb == TEXT("BurstS") ? TEXT("PlFlashS") : TEXT("PlFlash"));
+			return To(Mb == TEXT("BurstS") ? TEXT("PlFlashS") : (Mb == TEXT("BurstK") ? TEXT("PlFlashK") : TEXT("PlFlash")));   // K = 大きい閃光（撃破・天蓋が割れる）は、床と機体に近い所で溶ける（床との境で水平に切れて見えた）
 		}
 		if (Mb == TEXT("Tongue")) { return To(TEXT("PlStreakM")); }
 		// 1 本 = 柱（床まで届く）/ 4 本より多い = 扇に開く筋（根元を消す・長さも 7 割）

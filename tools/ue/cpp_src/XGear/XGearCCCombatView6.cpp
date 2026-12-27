@@ -957,7 +957,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 			}
 			if (Tw - G.DashT < 0.40f && bVis)
 			{
-				if (!bOwn && Tw >= G.GhostNext)
+				if (!bOwn && !bPl && Tw >= G.GhostNext)   // 🔴 外しの回 17: 残像（機体の写しの縁）= 近くで赤い薄い板の重なりに見えた → 仮の見えでは後ろへ伸びる光の帯だけ
 				{
 					G.GhostNext = Tw + 0.08f;
 					FGapFx Fx; Fx.Kind = GxGhost; Fx.Key = NewKey(); Fx.T0 = Tw; Fx.Dur = 0.26f; Fx.Mesh = P->Body->GetStaticMesh(); Fx.X = P->Body->GetComponentTransform(); Fx.Col = XGearCCCfg::TeamColor(P->Team, Lt); Fx.Col.A = 1.f;
@@ -1905,6 +1905,17 @@ void AXGearCCCombatView::TickGap(float Dt)
 				break;
 			}
 			case GxStreak:
+				if (bPl)
+				{
+					// 🔴 外しの回 17: 床の跡 = 両端の細い線 2 本（前の床の帯は山形の柄 = 薄い板が並んで見えた）
+					const FVector Dv = (F.B - F.A).GetSafeNormal2D(), Sv(-Dv.Y, Dv.X, 0.f);
+					for (int32 s = 0; s < 2; ++s)
+					{
+						const FVector Of = Sv * (s == 0 ? 42.f : -42.f) + FVector(0.f, 0.f, 4.f);
+						LineT(F.Key + uint64(s), F.A + Of, F.B + Of, A1(F.Col, 0.9f * (1.f - GEi(K))), 7.f, 1.f, 1.8f);
+					}
+					break;
+				}
 				X2Draw(F.Key, TEXT("Ribbon"), TEXT("Road_N"), FTransform(FRotator(0.f, float((F.B - F.A).Rotation().Yaw), 0.f), F.A, FVector(FMath::Max(float(FVector::Dist2D(F.A, F.B)), 50.f) / 100.f, F.F0 / 100.f * (1.f - 0.4f * K), 1.f)), F.Col, float(FVector::Dist2D(F.A, F.B)), 4.f, 0.8f * (1.f - GEi(K)), 0.f);
 				break;
 			case GxFall:
@@ -2031,8 +2042,10 @@ void AXGearCCCombatView::TickGap(float Dt)
 						// 🔴 外しの回 24: 短い光の筋（同じ数・同じ道筋。速さの向きに伸び、遅くなると縮む）
 						const FVector Vt = V0 - FVector(0.f, 0.f, 980.f * T);
 						const FVector Vn = Vt.GetSafeNormal();
-						const float Ls = FMath::Clamp(float(Vt.Size()) * 0.075f, 9.f, 48.f) * FMath::Clamp(Sc / 0.28f, 0.45f, 1.5f);
-						LineT(F.Key + uint64(k), Pk - Vn * (Ls * 0.5f), Pk + Vn * (Ls * 0.5f), A1(F.Col, 1.f - GEi(FMath::Clamp((K - 0.6f) / 0.4f, 0.f, 1.f))), FMath::Clamp(17.f * Sc, 2.5f, 7.f), 1.f, 2.0f);
+						// カメラの近く: 14 m より近い所では、見かけの大きさを 14 m の時と同じに・2.5 m より近い所では薄く（自機のそばの筋が太い棒に見えた = 撮影 p2 の E16）
+						const float Dk = float(FVector::Dist(Pk, CamP)), Nk = FMath::Clamp(Dk / 1400.f, 0.15f, 1.f);
+						const float Ls = FMath::Clamp(float(Vt.Size()) * 0.075f, 9.f, 48.f) * FMath::Clamp(Sc / 0.28f, 0.45f, 1.5f) * Nk;
+						LineT(F.Key + uint64(k), Pk - Vn * (Ls * 0.5f), Pk + Vn * (Ls * 0.5f), A1(F.Col, (1.f - GEi(FMath::Clamp((K - 0.6f) / 0.4f, 0.f, 1.f))) * FMath::Clamp((Dk - 120.f) / 130.f, 0.f, 1.f)), FMath::Max(FMath::Clamp(17.f * Sc, 2.5f, 7.f) * Nk, 0.8f), 1.f, 2.0f);
 						if (k == 0) { XGearCCFx2::PlainNote(24); }
 						continue;
 					}

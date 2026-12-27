@@ -176,6 +176,12 @@ def make_fx(key, d, team):
         rgb = cp
     nf = d.get("nf") or (70.0, 150.0)   # カメラの近くで薄れる距離（cm）= 材ごとに替えられる（縦の刃は自分の画面で照準にかぶった = 遠めから薄く）
     al = near_fade(m, mask(m, cu, False, -700, 220, name), name, near=float(nf[0]), span=float(nf[1]))
+    if d.get("df"):
+        # 面との境で溶ける: 粒の後ろの物（床・壁・機体）までの奥行きが df（cm）より近い所ほど薄く = カメラへ向いた板が床に刺さった水平の切れ目を消す
+        sdd = ex(m, unreal.MaterialExpressionSceneDepth, -260, 560); pdd = ex(m, unreal.MaterialExpressionPixelDepth, -260, 640)
+        dfn = custom(m, "float x = saturate((Sdp - Pd) / %.1f); return Al * x * (2.0 - x);" % float(d["df"]), unreal.CustomMaterialOutputType.CMOT_FLOAT1, ["Al", "Sdp", "Pd"], 120, 420, f"X1Df{key}")
+        link(al, "", dfn, "Al", name); link(sdd, "", dfn, "Sdp", name); link(pdd, "", dfn, "Pd", name)
+        al = dfn
     if lit:
         if not mel.connect_material_property(rgb, "", unreal.MaterialProperty.MP_BASE_COLOR):
             raise RuntimeError(f"🔴 {name}: 基の色がつながらない")
@@ -703,7 +709,7 @@ def main():
 # 🔴 VFX の外しの回（docs/96 §6.22・docs/78 §5z-79・Rb 2026-12-28）: 仮の見えの系（<名前>_Pl）と、その材だけを作る道 = 環境の口 XG_PL_ONLY=1。
 #    在る資産は 1 つも作り直さない（前の見え = xgear.CCFxPlain 0 の物はそのまま残る）。全部を作り直す道（main / x2_main）でも同じ系が一緒に出来る
 PL_MATS = ("Dot", "TrHeadR", "TrHeadWR", "TrPulseR", "TrHeavyR", "TrDartR", "TrNeedleR",
-           "PlFlash", "PlFlashS", "PlCharge", "PlStreakM", "PlStreak", "PlStreakG", "PlStreakR", "PlStreakGR", "PlSpark", "PlSparkC", "PlSparkW", "PlRing", "PlRingG", "PlDotF", "PlDotG", "PlDotH")
+           "PlFlash", "PlFlashS", "PlFlashK", "PlCharge", "PlStreakM", "PlStreak", "PlStreakG", "PlStreakR", "PlStreakGR", "PlSpark", "PlSparkC", "PlSparkW", "PlRing", "PlRingG", "PlDotF", "PlDotG", "PlDotH")
 
 
 def pl_main():
