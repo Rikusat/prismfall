@@ -3,11 +3,15 @@
 """xgear_rdm_pre_check.py — 出撃の前の秒読みの間の配り方と「買えない」の確かめ（RI1 段 5c A・DESIGN_ri1.md §16.21 G の 3〜9）。UE は走らせない = ログを読むだけ。
 
   使い方:
-    py -3 -X utf8 tools/net/xgear_rdm_pre_check.py <手元のログ> --role <0|1|2|3|4> [--server <サーバーのログ>] [--want deal|none|off] [--rig hold|gate] [--scope gate|off]
+    py -3 -X utf8 tools/net/xgear_rdm_pre_check.py <手元のログ> --role <0|1|2|3|4> [--server <サーバーのログ>] [--want deal|none|off|late] [--rig hold|holdoff|cross|crossbug] [--scope gate|off] [--rere <前のロール>] [--back 0|15]
       手元のログ = スタンドアロンなら ue.log 1 本（サーバーと手元が同じ）・形 A なら client.log（--server に server.log）
-      --want deal = 配る（既定）/ none = 口 0（xgear.CCRi 0）/ off = 陰性対照 xgear.CCPreDeal 0（出撃の後は口 63 のまま）
+      --want deal = 配る（既定）/ none = 口 0（xgear.CCRi 0）/ off = 陰性対照 xgear.CCPreDeal 0（出撃の後は口 63 のまま）/ late = 試合が始まってから入った人（形 A）
+      --rere R    = 秒読みの間に、ロール R から --role へ選び直した（形 A・xgear.CCRoleReq）
+      --back N    = 秒読みの途中で xgear.CCRi を 63 → N（0 か 15）へ替えた（xgear.CCRoleScriptFile の負の秒）
       --rig hold  = 秒読みの間に実キーで押した（xgear.CCStoreRigKeys に負の秒）= 長押しが始まらない・買えた 0・出撃の後の押し直しは満ちる
-      --rig gate  = 陰性対照 xgear.CCPreGate 0（形 A・xgear.CCRdmRigHold に負の秒）= 手元の門を外しても、サーバーの記録に 満ちた・買えた が秒読みの間 0
+      --rig holdoff = 同じ手で、買う方の門だけ外す（xgear.CCPreGate 2）= 手元の長押しは秒読みの間に始まる・それでもサーバーは買わせない（陰性対照 + サーバーの守り）
+      --rig cross = 形 A・手元の門を外し、出撃の 1 秒前から出撃の後まで買う印を送り続ける（サーバーに xgear.CCRdmStart 10000）= 印は届いている・全部「離すまで数えない」・満ちた 0・買えた 0（金は在る）
+      --rig crossbug = 同じ形 + サーバーに xgear.CCRdmBug 22（1 度離すまで数えない を立てない）= 満ちた・買えた が 1 行以上（陽性対照 = cross の 0 が空振りでない事）
       --scope gate = 秒読みの間に右クリックを押した = 「スコープ 入」が出撃の前に 0 行・後に 1 行以上（口 0 でも同じ = 前から入らない）
       --scope off  = 陰性対照 xgear.CCPreGate 1（スコープの門だけ外す）= 出撃の前に 1 行以上 入る
     py -3 -X utf8 tools/net/xgear_rdm_pre_check.py <手元のログ> --role N --selftest   # 陰性対照 = ログの写しを 1 つずつ壊して、それぞれ ❌ になるか
@@ -31,6 +35,16 @@ T_RE = re.compile(r"^\[(\d{4}\.\d\d\.\d\d-\d\d\.\d\d\.\d\d:\d{3})\]\[[ 0-9]*\]")
 DEPLOY = "[CC-RULE] t=0.00 相 = 試合（出撃）"
 NEW = {0: ("E", "U56", "オーバードライブ"), 1: ("F", "U58", "スローフィールド"), 2: ("Q", "U57", "リペアショット")}   # 口 63 で名前と絵が替わる 3 つ
 OLD = {0: ("E", "U22", "アーマーブレイク"), 1: ("F", "U26", "アンカーフィールド"), 2: ("Q", "U27", "リペアビーム")}
+ITEM = {0: "brk", 1: "kit", 2: "pan", 3: "sen", 4: "bea"}   # 3 番の枠 = ロール専用アイテム
+
+
+def human(sv):
+    """サーバーの記録の「人」の名前（[CC-RDM-M] の行）"""
+    for _t, l in sv:
+        m = re.search(r"\[CC-RDM-M\] .*?｜ (.+?)（チーム \d・役 \d・人）", l)
+        if m:
+            return m.group(1)
+    return ""
 
 
 def rows(path):
@@ -59,13 +73,35 @@ def check(cl, sv, a, say=True):
     # 1 配った行
     dealt = [l for l in pre_s if "出撃の前: 口の写しを配った" in l]
     zero = [l for l in pre_s if "出撃の前: 口 0 = 何も配らない" in l]
-    if a.want == "deal":
+    if a.back is not None:
+        row(len(dealt) == (2 if a.back else 1) and "xgear.CCRi 63" in dealt[0], "秒読みの間に、まず 63 を配った（配った行 %d）" % len(dealt))
+        if a.back:
+            m = re.search(r"xgear\.CCRi (\d+)・.*初めの枠を見せた機体 (\d+) / (\d+)", dealt[-1]) if dealt else None
+            row(m and int(m.group(1)) == a.back and m.group(2) == "0", "途中で %d へ替わった = 枠の欄が 0 でない機体 %s（0 のはず）" % (a.back, m.group(2) if m else "—"))
+        else:
+            bk = [l for l in pre_s if "出撃の前: 口が 0 になった = 写しと枠を 0 へ戻した" in l]
+            row(len(bk) == 1 and "（写し 0・0・枠の欄が 0 でない機体 0 / " in bk[0], "途中で 0 へ替わった = 写しも枠も 0 へ戻した（%s）" % (bk[0].split("戻した")[-1] if bk else "行が無い"))
+    elif a.want == "late":
+        row(len(dealt) == 1, "サーバーは秒読みの間に配っている（行 %d）" % len(dealt))
+        seen = [l for _t, l in pre_c if l.startswith(("[CC-HUD-PARTS]", "[CC-STORE]"))]
+        row(not seen, "この人は、出撃の後に入った（出撃の前の手元の HUD とストアの行 %d = 0 のはず）" % len(seen))
+    elif a.want == "deal":
         m = re.search(r"xgear\.CCRi (\d+)・xgear\.CC5t (\d+)・xgear\.CCTune (\d+)）・初めの枠を見せた機体 (\d+) / (\d+)", dealt[0]) if dealt else None
         row(len(dealt) == 1 and not zero and m and m.group(1) == "63", "秒読みの間に配った行 1・何も配らない行 0（今 %d・%d）%s" % (len(dealt), len(zero), "・" + dealt[0].split("配った")[-1][:90] if dealt else ""))
     else:
         row(len(zero) == 1 and not dealt, "秒読みの間に「何も配らない」の行 1・配った行 0（今 %d・%d）" % (len(zero), len(dealt)))
     # 2 技の絵（手元の HUD の証人の行）
-    if a.role in NEW:
+    if a.role in NEW and a.want == "late":
+        k, u, nm = NEW[a.role]
+        art = [l for _t, l in post_c if "[CC-HUD-PARTS] 技の絵 役 %d の %s = " % (a.role, k) in l]
+        row(art and all("= %s ｜ 名前 %s" % (u, nm) in l for l in art[-1:]), "入った後の技の絵 = 役 %d の %s = %s %s（行 %d）" % (a.role, k, u, nm, len(art)))
+    elif a.role in NEW and a.back is not None:
+        now = a.back
+        k, u, nm = NEW[a.role] if (now and a.role != 2) or (now & 2 and a.role == 2) else OLD[a.role]
+        art = [l for _t, l in pre_c if "[CC-HUD-PARTS] 技の絵 役 %d の %s = " % (a.role, k) in l]
+        row(art and ("= %s ｜ " % u) in art[-1] and art[-1].endswith("口 xgear.CCRi %d" % now), "出撃の前の最後の技の絵 = %s・口 %d（今 %s）" % (u, now, art[-1].split("技の絵 ")[-1] if art else "行が無い"))
+        row(any(("= %s ｜ " % NEW[a.role][1]) in l and l.endswith("口 xgear.CCRi 63") for l in art), "替える前は、今の技の絵が出ていた（%s・口 63）" % NEW[a.role][1])
+    elif a.role in NEW:
         k, u, nm = NEW[a.role] if a.want == "deal" else OLD[a.role]
         art = [l for _t, l in pre_c if "[CC-HUD-PARTS] 技の絵 役 %d の %s = " % (a.role, k) in l]
         want = "[CC-HUD-PARTS] 技の絵 役 %d の %s = %s ｜ 名前 %s・口 xgear.CCRi %d" % (a.role, k, u, nm, 63 if a.want == "deal" else 0)
@@ -82,8 +118,20 @@ def check(cl, sv, a, say=True):
     last = re.search(r"= \[([^・\]]*)・([^・\]]*)・([^・\]]*)\]", slot_pre[-1]) if slot_pre else None
     got = [x for x in (last.groups() if last else ()) if x not in ("-", "")]
     wit = [l for l in post_s if "出撃の前に見せた枠と、規則が置いた枠" in l]
-    if a.want == "deal":
-        row(len(got) == 3, "出撃の前に手元の枠が 3 つ（今 [%s]）" % ("・".join(last.groups()) if last else "行が無い"))
+    if a.back is not None:
+        want3 = "[CC-RDM] " if a.back & 16 else ""
+        row(not want3 and not [l for l in post_s if "[CC-RDM] " in l and "ストアが入" in l], "出撃の後、ストアの回りは走らない（口 %d）" % a.back)
+    elif a.want == "late":
+        sl = [l for _t, l in post_c if "[CC-STORE] 口 16: 枠 = サーバーの欄を読む（初めて）" in l or "番の枠が替わった（サーバーの欄）" in l]
+        row(sl and ("= [cond・mega・%s]" % ITEM[a.role]) in " ".join(sl), "入った後に手元の枠が 3 つ = [cond・mega・%s]（枠の行 %d・初めの行 %s）" % (ITEM[a.role], len(sl), sl[0].split("口 16: ")[-1][:80] if sl else "無い"))
+        net = [l for _t, l in post_c if l.startswith("[CC-STORE-NET4B]")]
+        row(net and all("枠が 0 でない 0 機・効果が 0 でない 0 機" in l for l in net), "ほかの機体の枠が手元に届いていない（行 %d）" % len(net))
+    elif a.want == "deal":
+        row(got == ["cond", "mega", ITEM[a.role]], "出撃の前に手元の枠が 3 つ = [cond・mega・%s]（今 [%s]）" % (ITEM[a.role], "・".join(last.groups()) if last else "行が無い"))
+        if a.rere is not None:
+            rq = [l for _t, l in pre_c if "[CC-ROLE] 手元: ロールを頼んだ" in l]
+            old = [l for l in slot_pre if ITEM[a.rere] + "]" in l]
+            row(rq and old, "秒読みの間にロールを頼んだ（行 %d）・頼む前の枠 3 = %s（行 %d）→ 今の枠 3 = %s" % (len(rq), ITEM[a.rere], len(old), ITEM[a.role]))
         row(len(wit) == 1 and re.search(r"同じ (\d+) 機・違う 0 機・見せていない 0 機 ✅", wit[0]) and int(re.search(r"同じ (\d+) 機", wit[0]).group(1)) > 0, "規則が置いた枠と同じ: %s" % (wit[0].split("規則が置いた枠: ")[-1] if wit else "行が無い"))
         chg = [l for _t, l in post_c if re.search(r"\[CC-STORE\] 口 16: \d 番の枠が替わった（サーバーの欄）品が無い →", l)]
         row(not chg, "出撃の後に、空から品へ替わる枠が無い（%d 行）" % len(chg))
@@ -96,28 +144,44 @@ def check(cl, sv, a, say=True):
         else:
             row(not wit and not [l for l in post_s if "[CC-RDM] " in l and "ストアが入" in l], "口 0: ストアの回りが 1 度も走らない（証人の行 %d）" % len(wit))
     # 3b ほかの機体の持ち主だけの欄が手元に届いていない（形 A の時だけ意味がある = サーバーは持っている）
-    if a.server:
+    if not a.server and a.want == "deal":
+        net = [re.search(r"ほかの機体 (\d+) 機 = 枠が 0 でない (\d+) 機", l) for _t, l in pre_c if l.startswith("[CC-STORE-NET4B]")]
+        net = [m for m in net if m]
+        row(net and all(m.group(1) == m.group(2) != "0" for m in net), "計器の対照: スタンドアロンでは、ほかの機体の枠も見える（%s）= 形 A の 0 機が空振りでない事" % ("・".join("%s / %s 機" % (m.group(2), m.group(1)) for m in net[:3]) if net else "行が無い"))
+    if a.server and a.want == "deal":
         net = [l for _t, l in pre_c if l.startswith("[CC-STORE-NET4B]")]
         row(net and all("枠が 0 でない 0 機・効果が 0 でない 0 機" in l for l in net), "出撃の前、ほかの機体の枠が手元に届いていない（行 %d）" % len(net))
     # 4 買えない
     buy_pre = [l for l in pre_s if re.search(r"\[CC-RDM\] t=\S+ \S+: (買えた|退けた|長押しが満ちた)", l)]
     inc = [l for l in pre_s if re.search(r"残高 [1-9]", l) and "[CC-RDM" in l]
     row(not buy_pre and not inc, "サーバーの記録: 出撃の前に 満ちた・買えた・退けた 0・残高が 0 でない行 0（今 %d・%d）" % (len(buy_pre), len(inc)))
-    if a.rig == "hold":
+    if a.rig in ("hold", "holdoff"):
         no = [l for _t, l in pre_c if "= 出撃の前は買えない = 長押しは始まらない" in l]
         press = [l for _t, l in pre_c if re.match(r"\[CC-STORE-RIG\] t=-[\d.]+ (?:[123]|l) を押した", l)]
-        row(press and len(no) == len(press), "秒読みの間に押した手 %d = 「出撃の前は買えない」の行 %d" % (len(press), len(no)))
         rel = [l for _t, l in pre_c if re.search(r"キーを離した（[\d.]+ ms・満ちる前）", l)]
-        row(not rel, "秒読みの間に手元の長押しが 1 度も始まっていない（離した行 %d）" % len(rel))
+        if a.rig == "hold":
+            row(press and len(no) == len(press), "秒読みの間に押した手 %d = 「出撃の前は買えない」の行 %d" % (len(press), len(no)))
+            row(not rel, "秒読みの間に手元の長押しが 1 度も始まっていない（離した行 %d）" % len(rel))
+        else:
+            row(press and not no and rel, "陰性対照: 門を外すと、秒読みの間に手元の長押しが始まる（押した手 %d・「買えない」の行 %d・離した行 %d）" % (len(press), len(no), len(rel)))
         full = [l for l in post_s if "長押しが満ちた（品の番号" in l]
         row(len(full) >= 1, "陽性: 出撃の後に押し直した長押しは満ちる（%d 行）" % len(full))
         first = [re.search(r"t=([\d.]+)", l) for l in post_s if "長押しが満ちた（品の番号" in l]
         row(first and first[0] and float(first[0].group(1)) >= a.first, "最初に満ちた時刻 = %s 秒（出撃をまたいだ長押しで満ちていない = %.1f 秒より後）" % (first[0].group(1) if first and first[0] else "—", a.first))
-    if a.rig == "gate":
-        rig = [l for _t, l in pre_c if "xgear.CCRdmRigHold" in l or "[CC-RDM-RIG]" in l]
-        inn = [l for l in post_s if l.startswith("[CC-RDM-IN]")]
-        n = [int(m.group(1)) for m in (re.search(r"買うビットが届いた刻み (\d+)", l) for l in inn) if m]
-        row(True, "（読むだけ）買うビットが届いた刻みの記録 = 最大 %s・リグの行 %d" % (max(n) if n else "行が無い", len(rig)))
+    if a.rig in ("cross", "crossbug"):
+        me = human(sv)
+        inn = [re.search(r"買うビットが届いた刻み (\d+)・そのうち「離すまで数えない」で数えなかった (\d+)", l) for l in post_s if l.startswith("[CC-RDM-IN]") and me and ("｜ %s ｜" % me) in l]
+        inn = [(int(m.group(1)), int(m.group(2))) for m in inn if m]
+        full = [l for l in post_s if me and re.search(r"\[CC-RDM\] t=\S+ %s: 長押しが満ちた" % re.escape(me), l)]
+        buy = [l for l in post_s if me and re.search(r"\[CC-RDM\] t=\S+ %s: 買えた" % re.escape(me), l)]
+        left = [int(m.group(1)) for m in (re.search(r"残り (\d+)（試しの口で足した", l) for l in post_s if me and "[CC-RDM-M]" in l and ("｜ %s（" % me) in l) if m]
+        row(me and inn and inn[0][0] >= 100, "買う印は、出撃をまたいでサーバーへ届いている（人 = %s・届いた刻み %s = 100 以上のはず）" % (me or "見つからない", inn[0][0] if inn else "行が無い"))
+        if a.rig == "cross":
+            row(inn and inn[0][0] == inn[0][1], "届いた刻みは全部「1 度離すまで数えない」（%s / %s）" % (inn[0][1] if inn else "—", inn[0][0] if inn else "—"))
+            row(me and not full and not buy, "満ちた 0・買えた 0（今 %d・%d）" % (len(full), len(buy)))
+            row(left and left[0] >= 10000, "金は在った（60 秒の残り %s = 10,000 以上のはず = 残高が無いから買えないのではない）" % (left[0] if left else "行が無い"))
+        else:
+            row(full and buy, "陽性対照: 守りの 1 つ（1 度離すまで数えない）を壊すと、満ちて買える（満ちた %d・買えた %d%s）" % (len(full), len(buy), "・" + buy[0].split(": ")[-1][:40] if buy else ""))
     # 5 スコープ
     if a.scope:
         def on(ls):
@@ -162,6 +226,17 @@ def selftest(cl, sv, a):
     if a.rig == "hold":
         cases.append(("秒読みの間に長押しが始まる", lambda r: sub(r, lambda l: l.replace("= 出撃の前は買えない = 長押しは始まらない", "= 長押し")), "c"))
         cases.append(("出撃の後も満ちない", lambda r: drop(r, "長押しが満ちた"), "s"))
+    if a.rig == "cross":
+        cases = [("満ちた行が在る", lambda r: r + [(r[-1][0], "[CC-RDM] t=1.80 %s: 長押しが満ちた（品の番号 0・96 刻み）" % human(sv))], "s"),
+                 ("印が届いていない", lambda r: sub(r, lambda l: re.sub(r"買うビットが届いた刻み \d+・そのうち「離すまで数えない」で数えなかった \d+", "買うビットが届いた刻み 0・そのうち「離すまで数えない」で数えなかった 0", l)), "s"),
+                 ("金が無い", lambda r: sub(r, lambda l: re.sub(r"残り \d+（試しの口で足した", "残り 1200（試しの口で足した", l)), "s")]
+    if a.want == "late":
+        cases = [("入った後の枠の行が無い", lambda r: drop(r, "サーバーの欄"), "c"), ("技の絵が前の形", lambda r: sub(r, lambda l: l.replace("= U5", "= U2")), "c") if a.role in NEW else ("枠の行が無い", lambda r: drop(r, "サーバーの欄"), "c")]
+    if a.back is not None:
+        cases = [("戻した・替わった行が無い", lambda r: [x for i, x in enumerate(r) if "出撃の前: 口が 0 になった" not in x[1] and not ("口の写しを配った（xgear.CCRi 15" in x[1])], "s"),
+                 ("枠が残った", lambda r: sub(r, lambda l: re.sub(r"(枠の欄が 0 でない機体|初めの枠を見せた機体) 0 / ", r"\1 3 / ", l)), "s")]
+    if a.rere is not None:
+        cases.append(("ロールを頼んだ行が無い", lambda r: drop(r, "手元: ロールを頼んだ"), "c"))
     if a.scope == "gate":
         cases.append(("出撃の前にスコープが入る", lambda r: r[:1] + [(r[0][0], "[CC-ALT] スコープ 入（EN 100）")] + r[1:], "c"))
     allok = True
@@ -181,10 +256,12 @@ def main():
     ap.add_argument("log")
     ap.add_argument("--server", default="")
     ap.add_argument("--role", type=int, required=True)
-    ap.add_argument("--want", default="deal", choices=("deal", "none", "off"))
-    ap.add_argument("--rig", default="", choices=("", "hold", "gate"))
+    ap.add_argument("--want", default="deal", choices=("deal", "none", "off", "late"))
+    ap.add_argument("--rig", default="", choices=("", "hold", "holdoff", "cross", "crossbug"))
     ap.add_argument("--first", type=float, default=1.0, help="--rig hold: 最初に満ちてよい時刻（秒）= 出撃の後に押し直した手の時刻 + 0.7")
     ap.add_argument("--scope", default="", choices=("", "gate", "off"))
+    ap.add_argument("--rere", type=int, default=None, help="秒読みの間に、このロールから --role へ選び直した（形 A）")
+    ap.add_argument("--back", type=int, default=None, choices=(0, 15), help="秒読みの途中で xgear.CCRi を 63 からこの値へ替えた")
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
     cl = rows(a.log)
