@@ -1365,6 +1365,7 @@ namespace
 		const FString Mb = bX1 ? E.Mat.RightChop(1) : E.Mat;
 		auto To = [&](const TCHAR* Nm) { E.Mat = ((bX1 || bGp) ? FString(TEXT("^")) : FString()) + Nm; return 1; };
 		auto Len = [&](float S) { for (FOv& O : E.Ov) { if (O.Key == TEXT("InitializeParticle.Sprite Size Min") || O.Key == TEXT("InitializeParticle.Sprite Size Max")) { O.B *= S; } } };   // 筋の長さだけ
+		auto Wid = [&](float S) { for (FOv& O : E.Ov) { if (O.Key == TEXT("InitializeParticle.Sprite Size Min") || O.Key == TEXT("InitializeParticle.Sprite Size Max")) { O.A *= S; } } };   // 筋の太さだけ
 		auto Card = [&](float S) { XgScale2(E, TEXT("InitializeParticle.Uniform Sprite Size Min"), S); XgScale2(E, TEXT("InitializeParticle.Uniform Sprite Size Max"), S); };
 		// 三角の欠けの層 = 飾り（主の閃光・輪・筋が残る）→ 外す。影分身が割れた所だけは主の光が無くなる = 丸い閃光に替える
 		if (Mb == TEXT("BurstC@N"))
@@ -1382,13 +1383,13 @@ namespace
 			if (Sys == TEXT("Sk_Zone_Heal")) { E = X1Puff(TEXT("PlDotH@N"), 28, 13.f, 27.f, 1.1f, 1.7f, 1200.f, 8.f, 30.f, 320.f); return 1; }   // 回復フィールドの昇る粒 = 回復の緑の丸い粒（湧く所は C++ が床の近くの薄い円盤につぶす = XGearCCFx2::Skill）
 			if (Mb == TEXT("BurstF")) { Card(N0 > 1 ? 0.22f : 0.45f); return To(N0 > 1 ? TEXT("PlDotF") : TEXT("PlFlashS")); }   // 場の昇る粒（チームの色）
 			if (N0 > 1) { Card(0.30f); return To(TEXT("Dot")); }                                                              // 散らばる小さな星 → 丸い粒
-			Card(Mb == TEXT("BurstK") ? 0.38f : 0.45f);
+			Card(Mb == TEXT("BurstK") ? (Sys == TEXT("Kill_Burst") ? 0.60f : 0.38f) : 0.45f);   // 撃破 = 直径 約 6 m（前の星は約 10 m）。0.38 では 12 m 先の撃破が淡く読めなかった
 			return To(Mb == TEXT("BurstS") ? TEXT("PlFlashS") : (Mb == TEXT("BurstK") ? TEXT("PlFlashK") : TEXT("PlFlash")));   // K = 大きい閃光（撃破・天蓋が割れる）は、床と機体に近い所で溶ける（床との境で水平に切れて見えた）
 		}
 		if (Mb == TEXT("Tongue")) { return To(TEXT("PlStreakM")); }
 		// 1 本 = 柱（床まで届く）/ 4 本より多い = 扇に開く筋（根元を消す・長さも 7 割）
-		if (Mb == TEXT("TongueS") || Mb == TEXT("TongueF")) { if (N0 >= 4) { Len(0.70f); return To(TEXT("PlStreakR")); } return To(TEXT("PlStreak")); }
-		if (Mb == TEXT("TongueG@N")) { if (N0 >= 4) { Len(0.70f); return To(TEXT("PlStreakGR@N")); } return To(TEXT("PlStreakG@N")); }
+		if (Mb == TEXT("TongueS") || Mb == TEXT("TongueF")) { if (N0 >= 4) { Len(0.70f); return To(TEXT("PlStreakR")); } Wid(1.9f); return To(TEXT("PlStreak")); }
+		if (Mb == TEXT("TongueG@N")) { if (N0 >= 4) { Len(0.70f); return To(TEXT("PlStreakGR@N")); } Wid(1.9f); return To(TEXT("PlStreakG@N")); }
 		// 飛ぶ火花 = 短い筋（前のくさびは先が細く消える絵 = 同じ長さの線は長い棒に見える）。ジャミングパルスの 26 本は、画面いっぱいの棒の束になった = 数も長さも減らす
 		if (Mb.StartsWith(TEXT("Spark")))
 		{

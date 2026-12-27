@@ -809,8 +809,14 @@ void AXGearCCCombatView::TickGap(float Dt)
 				const FRotator Rb8 = (-Vd).Rotation();
 				if (bPl)
 				{
-					// 🔴 外しの回 17: 後ろへ伸びる光の帯（真ん中の太い 1 本 + 下の翼の端の細い 2 本）
-					X2Draw(GK(P, 220), TEXT("Ribbon"), TEXT("HoloThread_N"), FTransform(Rb8, Pos - Vd * (Ext.X * 0.55f) + FVector(0.f, 0.f, Ext.Z * 0.35f), FVector(FMath::Max(4.8f * Kd, 0.05f), 0.62f, 1.f)), FLinearColor(CGoldA.R, CGoldA.G, CGoldA.B, 0.80f * Kd * Nr17), 480.f, 1.f, 1.f, 0.f);
+					// 🔴 外しの回 17: 後ろへ伸びる光の帯 = 真ん中の太い 1 本 + 翼の端の細い 2 本（塗りの線・先細り。ぼけた光の帯は明るい床の前で見えなかった = 撮影 p4 の B13・C13）
+					const FVector B0 = Pos - Vd * (Ext.X * 0.45f) + FVector(0.f, 0.f, Ext.Z * 0.35f);
+					LineT(GK(P, 220), B0, B0 - Vd * FMath::Max(750.f * Kd, 5.f), FLinearColor(CGoldA.R, CGoldA.G, CGoldA.B, 0.90f * Kd * Nr17), 34.f, 1.f, 2.2f);
+					for (int32 s9 = 0; s9 < 2; ++s9)
+					{
+						const FVector A9 = Pos + Rt8 * ((s9 ? 1.f : -1.f) * Ext.Y * 0.80f) - Vd * (Ext.X * 0.25f);
+						LineT(GK(P, 221 + s9), A9, A9 - Vd * FMath::Max(520.f * Kd, 5.f), FLinearColor(CGoldA.R, CGoldA.G, CGoldA.B, 0.85f * Kd * Nr17), 9.f, 1.f, 2.0f);
+					}
 					XGearCCFx2::PlainNote(17);
 				}
 				for (int32 k = 0; k < 4 && !bPl; ++k)
@@ -819,7 +825,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 					const FVector Bk = Pos - Vd * (Ext.X * 0.7f) + Rt8 * ((k < 2 ? -1.f : 1.f) * Ext.Y * (0.35f + 0.45f * float(k & 1))) + FVector(0.f, 0.f, Ext.Z * ((k & 1) ? 0.1f : 0.7f));
 					X2Draw(GK(P, 220 + k), (k & 1) ? TEXT("Crystal_0") : TEXT("Crystal_1"), TEXT("CrystalD_N"), FTransform(FRotator(Rb8.Pitch, Rb8.Yaw, float(k) * 45.f), Bk - Vd * (Lk * 50.f), FVector(Lk, 0.6f, 0.6f)), FLinearColor(CGoldA.R, CGoldA.G, CGoldA.B, Kd));
 				}
-				for (int32 s8 = 0; s8 < 2; ++s8) { const FVector A8 = Pos + Rt8 * ((s8 ? 1.f : -1.f) * Ext.Y * 0.95f) - Vd * (Ext.X * 0.3f); Strip(GK(P, 201 + s8 * 23), A8, A8 - Vd * (420.f * Kd), A1(CGoldA, 0.9f * Kd * Nr17), 9.f, 2.f, 1.f, 0.2f); }
+				for (int32 s8 = 0; s8 < 2 && !bPl; ++s8) { const FVector A8 = Pos + Rt8 * ((s8 ? 1.f : -1.f) * Ext.Y * 0.95f) - Vd * (Ext.X * 0.3f); Strip(GK(P, 201 + s8 * 23), A8, A8 - Vd * (420.f * Kd), A1(CGoldA, 0.9f * Kd * Nr17), 9.f, 2.f, 1.f, 0.2f); }
 						}
 						++NTn[0];
 					}
@@ -1389,7 +1395,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 								// 自機に付いた時だけ、線は船体の側の 3 割・細く・薄く（追いカメラでは、照準の左右に太い縦の棒が 2 本立った）。吸い付いた所の輪は小さく残す
 								const bool bMeT = (Tg == Me);
 								const FVector Up2 = bMeT ? FMath::Lerp(Bt2, Tp2, 0.28f) : Tp2;
-								LineT(GK(D, 64 + sd * 8), Up2, FMath::Lerp(Up2, Bt2, Grip), A1(Tc, bMeT ? 0.65f : 1.f), (bMeT ? 2.6f : 5.f) * Szd);
+								LineT(GK(D, 64 + sd * 8), Up2, FMath::Lerp(Up2, Bt2, Grip), A1(Tc, bMeT ? 0.65f : 1.f), (bMeT ? 3.4f : 5.f) * Szd, bMeT ? 1.f : 0.f);
 								const FVector Tc2 = (CamP - Bt2).GetSafeNormal();
 								X2Draw(GK(D, 60 + sd), TEXT("Ring"), TEXT("ThreadFlat_N"), FTransform(FaceZ(Tc2), Bt2 + Tc2 * 25.f, FVector((0.15f + 0.06f * (1.f - Bu)) * Szd * (bMeT ? 0.62f : 1.f))), A1(Tc, Grip), 0.f, 0.f, 2.4f, 0.f);
 								if (sd == 0) { XGearCCFx2::PlainNote(13); }

@@ -2183,6 +2183,14 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 		AXGearCCPawn* Tu = Fu.Num() >= 3 ? ((Fu[1] == TEXT("me")) ? Me : (Fu[1] == TEXT("foe")) ? Foe : (Fu[1] == TEXT("ally")) ? Ally : nullptr) : nullptr;
 		if (Tu) { Tu->Sk.Ult = FMath::Clamp(FCString::Atof(*Fu[2]), 0.f, 100.f); UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ ult: %s の奥の手のたまりを %.0f に"), *Tu->NameTag, Tu->Sk.Ult); }
 	}
+	else if (What.StartsWith(TEXT("en:")))
+	{
+		// 🔴 外しの回 確認部屋 ② のリグ（開発の版だけ）: en:<me|foe|ally>:<0〜100> = その機体の EN を置く（飛行の EN 切れを待たずに「着地を指す 5 秒」を出す）
+		TArray<FString> Fu;
+		What.ParseIntoArray(Fu, TEXT(":"), true);
+		AXGearCCPawn* Tu = Fu.Num() >= 3 ? ((Fu[1] == TEXT("me")) ? Me : (Fu[1] == TEXT("foe")) ? Foe : (Fu[1] == TEXT("ally")) ? Ally : nullptr) : nullptr;
+		if (Tu) { Tu->Sk.EN = FMath::Clamp(FCString::Atof(*Fu[2]), 0.f, 100.f); UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ en: %s の EN を %.0f に"), *Tu->NameTag, Tu->Sk.EN); }
+	}
 	else if (What.StartsWith(TEXT("foehp:"))) { if (Rules && Foe && !Foe->bDead && Foe->MaxHP > 1.f) { Foe->HP = FMath::Clamp(FCString::Atof(*What.Mid(6)), 1.f, Foe->MaxHP); } }   // 締める回（C-360）: 次の本物の 1 発で倒れる（撃破の知らせの道を通す。killfoe は知らせを通らない）。監査 軽-1: 出荷の版に入れない
 	else if (What.StartsWith(TEXT("mark:")))
 	{
@@ -2464,7 +2472,9 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 		Foe->Sk.EN = 100.f;
 		Foe->Sk.CloakLockUntil = 0.f;
 		Foe->Sk.bAltNeedRelease = false;
-		Foe->RigAimPt = Me->GetActorLocation() - FVector(0.f, 0.f, 70.f); Foe->bRigAimSkill = true;   // 足元（狙いの線が床に当たる所へ落ちる技 = 自機の足元に落ちる）   // P1 VFX 第 2 段: 敵のダミーは自機を狙って使う（前 = 機体の向きのまま = 「照準の先に敵が居ない」）
+		Foe->RigAimPt = Me->GetActorLocation() - FVector(0.f, 0.f, 70.f); Foe->bRigAimSkill = true;   // 足元（狙いの線が床に当たる所へ落ちる技 = 自機の足元に落ちる）
+		if (Fd.IsValidIndex(5)) { Foe->RigAimPt = Me->GetActorLocation() + Fw * (FCString::Atof(*Fd[4]) * M2Cm) + Rt * (FCString::Atof(*Fd[5]) * M2Cm); }   // 外しの回: foeskill:<鍵>:<役>:<秒>:<前 m>:<右 m> = 狙いを自機から見た所へ（突進を横から撮る・確認部屋 ②）
+		// P1 VFX 第 2 段: 敵のダミーは自機を狙って使う（前 = 機体の向きのまま = 「照準の先に敵が居ない」）
 		Foe->RigSkillMask = (Kq == TEXT("q")) ? 1 : (Kq == TEXT("e")) ? 2 : (Kq == TEXT("f")) ? 4 : 8;
 		Foe->RigSkillUntil = GetWorld()->GetTimeSeconds() + (Fd.IsValidIndex(3) ? FCString::Atof(*Fd[3]) : 0.30f);
 		UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ foeskill: 敵 %s・鍵 %s・役 %d・%.2f 秒 押す"), *Foe->GetName(), *Kq, Foe->RoleIdx, Foe->RigSkillUntil - GetWorld()->GetTimeSeconds());
@@ -2479,6 +2489,7 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 			Ally->Sk.Ult = 100.f;
 			Ally->Sk.EN = 100.f;
 			Ally->RigAimPt = Me->GetActorLocation() + FVector(0.f, 0.f, 20.f); Ally->bRigAimSkill = true;
+			if (Fa.IsValidIndex(5)) { Ally->RigAimPt = Me->GetActorLocation() + Fw * (FCString::Atof(*Fa[4]) * M2Cm) + Rt * (FCString::Atof(*Fa[5]) * M2Cm); }   // 外しの回: 狙いを自機から見た所へ（foeskill: と同じ）
 			Ally->RigSkillMask = (Ka == TEXT("q")) ? 1 : (Ka == TEXT("e")) ? 2 : (Ka == TEXT("f")) ? 4 : 8;
 			Ally->RigSkillUntil = GetWorld()->GetTimeSeconds() + (Fa.IsValidIndex(3) ? FCString::Atof(*Fa[3]) : 0.30f);
 			UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ allyskill: 味方 %s・鍵 %s・役 %d・%.2f 秒 押す"), *Ally->GetName(), *Ka, Ally->RoleIdx, Ally->RigSkillUntil - GetWorld()->GetTimeSeconds());
