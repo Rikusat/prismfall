@@ -8,6 +8,8 @@
 #   entry | flow | forma | teamkill | ship   gate_p3a.sh の 1 段
 #   cck                                盤面 B（約 22 分 = 終わっていなければ同じ行をもう一度 = 待つだけ）
 #   shot <day|night|resp> <秒> [足す命令]   HUD の画素の基準の 1 組
+#   shotcmp                            撮った 3 組（day・night・resp）を、登録した HUD の画素の基準と比べる（比べるだけ = 登録しない・UE なし）
+#   world                              世界の見え 24 枚を撮って、登録した基準と比べる（約 6 分半・比べるだけ = 登録しない）
 #   net <名> "<サーバーの命令>" "<クライアントの命令>"   サーバー + クライアント 70 秒（結果 = gates/net_<札>_<名>/）
 #   netl <名> <秒> "<サーバー>" "<クライアント>"           秒を決めて回す
 #   bot <口> <種>                     段 2 §14.12: bot の試合 1 本（xgear.CCRi <口>・種・比べない）= 数は tools/net/xgear_ri_bot_stats.py で読む
@@ -57,6 +59,13 @@ case "$G" in
         old $N; [ -e /d/xgear_tools/vfx_off/gj_$N.txt ] || XGEAR_LOOKDEV_RES=1920x1080 H4D=/d/xgear_tools/vfx_off $J start $N --dir $D -- bash tools/look/beta/hud4/scripts/h4_shot.sh ${T}$GP $4 "$EX" 6 | tail -1 | cut -c1-60
         started; $J wait $N --dir $D 400 | tail -1 | cut -c1-50
         cat /d/xgear_tools/vfx_off/shot_${T}$GP.done 2>/dev/null;;
+  shotcmp) A=""; for g in day night resp; do [ -d /d/xgear_tools/vfx_off/shot_${T}$g ] && A="$A --$g D:/xgear_tools/vfx_off/shot_${T}$g"; done
+        [ -n "$A" ] || { echo "🔴 撮った組が無い: shot_${T}day ほか"; exit 9; }
+        py -3 -X utf8 tools/xgear_cc_hudfreeze.py --check $A 2>&1 | tail -40 | cut -c1-300;;
+  world) N=world_$T; W=${3:-570}
+        old $N; [ -e /d/xgear_tools/vfx_off/gj_$N.txt ] || $J start $N --dir $D -- bash -c "py -3 -X utf8 tools/xgear_cc_freeze.py --capture && py -3 -X utf8 tools/xgear_cc_freeze.py --check" | tail -1 | cut -c1-60
+        started; $J wait $N --dir $D $W | tail -1 | cut -c1-60
+        tail -34 /d/xgear_tools/vfx_off/gj_$N.txt | cut -c1-260;;
   net)  NM=$3; N=net_${T}_$NM
         old $N; [ -e /d/xgear_tools/vfx_off/gj_$N.txt ] || MSYS_NO_PATHCONV=1 $J start $N --dir $D -- py -3 -X utf8 tools/net/xgear_net_run.py --map /Game/XGear/Maps/XGear_CCK_HaloB --sec 70 --lag 100 --jitter 10 --res 1920x1080 --server-exec "$4" --client-exec "$5" --out D:/xgear_tools/vfx_off/gates/$N | tail -1 | cut -c1-60
         started; $J wait $N --dir $D 400 | tail -1 | cut -c1-50
