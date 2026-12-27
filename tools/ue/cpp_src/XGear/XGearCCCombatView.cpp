@@ -190,7 +190,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 				if (VfxSeenFields.Num() > 512) { VfxSeenFields.Reset(); VfxSeenFields.Add(Key); }
 				// 🔴 RI1 段 1（docs/96 §6.8・設計 §3.2 の #19）: この前の道の粒（NS_CC_Field_*）は、新しい道の効果（XGearCCCombatView3.cpp の Sk_Heal・Sk_Anchor・Sk_Canopy）と
 				//    同じ瞬間に二重に出ていた = xgear.CCFxRi 1 では出さない（0 = 今の見え = 出す）
-				if (XGearCCFx2::RiLook(Wv)) { ++NRiFieldSkip; continue; }
+				if (XGearCCFx2::RiLook(Wv) || XGearCCFx2::Plain(Wv)) { ++NRiFieldSkip; XGearCCFx2::PlainNote(22); continue; }   // 🔴 外しの回 22: 輪郭だけの菱形の粒（元 5）を出さない（新しい道の Sk_Heal・Sk_Canopy が同じ瞬間に出ている）
 				XGearCCVfx::Field(Wv, FVector(Fd.Pos), int32(Fd.Kind), Fd.R, int32(Fd.Team), Ltv);
 				++NRiFieldOld;
 			}
@@ -327,6 +327,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 		{
 			FFlash Fc;
 			Fc.Pos = B2; Fc.Team = T.Team; Fc.R = 40.f;
+			if (XGearCCFx2::Plain(W)) { XGearCCFx2::Impact(W, B2, -T.Dir, T.Team, XGearCCCfg::LocalTeam(W), T.Weapon, XGearCCFx2::Stone, 0); } else   // 🔴 外しの回: 前の道の着弾（元 3 の薄い剥片）でなく、ほかの面と同じ新しい着弾
 			if (XGearCCVfx::On(W)) { XGearCCVfx::Hit(W, B2, -T.Dir, T.Team, XGearCCCfg::LocalTeam(W), T.Weapon, false, 0.f); } else
 			Flashes.Add(Fc);
 			if (T.bSndOwn) { XGearCCSound::NoteOwnSurfaceHit(W, B2); }
@@ -1101,7 +1102,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 						}
 					}
 				}
-				if (bS2v && Fd.Kind >= 1 && Fd.Kind <= 5)   // 敵役の 1 手: 範囲の端 = 立つ結晶の欠片を主役に（衝撃と波 = 種類 5 も・広がる半径に沿う）
+				if (bS2v && Fd.Kind >= 1 && Fd.Kind <= 5 && !(Fd.Kind == 5 && XGearCCFx2::Plain(W)))   // 🔴 外しの回 20: 衝撃と波は XGearCCCombatView7.cpp の輪が描く（三角の板 48 枚を出さない） // 敵役の 1 手: 範囲の端 = 立つ結晶の欠片を主役に（衝撃と波 = 種類 5 も・広がる半径に沿う）
 				{
 					// P1 VFX 第 2 段 r3: 範囲の縁に立つ短い結晶の刃（追いカメラの低い視点では、床の帯は地平の線 1 本にしか見えなかった = 範囲の端が読めない）。
 					// 続く間ずっと在る・ゆっくり脈打つ・終わりの 0.5 秒で縮む（透明度だけで消えない）。レイの前触れは、着弾が近づくほど伸びる
@@ -1645,7 +1646,8 @@ void AXGearCCCombatView::AddWreckAt(const AXGearCCPawn* Victim, int32 LocalTeam,
 			}
 		}
 	}
-	if (WreckMesh && WreckMatA && WreckMatF)   // p246: 部品が出る時も、結晶の欠片を 4 個 混ぜる（部品だけでは暗くて読めなかった）
+	if (bParts && XGearCCFx2::Plain(W)) { XGearCCFx2::PlainNote(23); }   // 🔴 外しの回 23: 機体の部品 7 個だけ（横に混ぜていた薄い三角の欠片 4 個を出さない）
+	else if (WreckMesh && WreckMatA && WreckMatF)   // p246: 部品が出る時も、結晶の欠片を 4 個 混ぜる（部品だけでは暗くて読めなかった）
 	{
 		FRandomStream Rs(int32(GetTypeHash(Victim->GetName()) ^ uint32(W->GetTimeSeconds() * 977.f)));
 		for (int32 k = 0; k < (bParts ? 4 : 7); ++k)

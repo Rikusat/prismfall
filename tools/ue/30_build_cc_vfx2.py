@@ -689,12 +689,63 @@ def main():
     unreal.log_warning(f"=== 30_build_cc_vfx2 {XS['VER']} END（正常終了・保存済み・材 {len(mats)}・効果 {n_sys}）===")
 
 
-if os.environ.get("XG_X2_ONLY", "") == "1":
+# 🔴 VFX の外しの回（docs/96 §6.22・docs/78 §5z-79・Rb 2026-12-28）: 仮の見えの系（<名前>_Pl）と、その材だけを作る道 = 環境の口 XG_PL_ONLY=1。
+#    在る資産は 1 つも作り直さない（前の見え = xgear.CCFxPlain 0 の物はそのまま残る）。全部を作り直す道（main / x2_main）でも同じ系が一緒に出来る
+PL_MATS = ("Dot", "DotC", "TrHeadR", "TrHeadWR", "TrPulseR", "TrHeavyR", "TrDartR", "TrNeedleR")
+
+
+def pl_main():
+    import re
+    unreal.log_warning(f"=== 30_build_cc_vfx2 仮の見え {XS['VER']} START ===")
+    ensure_mpc()
+    mine = re.compile(r"^NS_X[12]_.+_Pl_[AFN]$")
+
+    def names():
+        return [p.split("/")[-1].split(".")[0] for p in eal.list_assets(DIR, recursive=False, include_folder=False)]
+
+    n_del = 0
+    for nm in names():
+        if mine.match(nm):   # 前の回に自分が作った系だけ（系が先・材が後 = 材は系から使われている）
+            eal.delete_asset(f"{DIR}/{nm}")
+            n_del += 1
+    mats = []
+    for key in PL_MATS:
+        if key not in XS["MATS"]:
+            raise RuntimeError(f"🔴 仮の見えの材が式の表に無い: {key}")
+        d = XS["MATS"][key]
+        for team in (("A", "F") if d.get("team") else ("N",)):
+            mats.append(make_fx(key, d, team))
+    want, n_bad = [], 0
+    for rep in (unreal.XGearCCVfxBuild.build_set2(), unreal.XGearCCVfxBuild.build_set3()):
+        head = rep.split("\n")[0]
+        for ln in rep.split("\n"):
+            if ln.strip():
+                unreal.log_warning(f"[CC-VFXB2] {ln}")
+                n_bad += 1 if "🔴" in ln else 0
+                mt = re.search(r"仮の見え (\S+)_Pl:", ln)
+                if mt:
+                    want.append(mt.group(1))
+        if not head.startswith("OK"):
+            raise RuntimeError(f"🔴 仮の見えの系を組めなかった: {head}（🔴 の行 {n_bad}）")
+    have = [nm for nm in names() if mine.match(nm)]
+    lack = [w for w in want if not any(re.match(rf"^NS_X[12]_{re.escape(w)}_Pl_[AFN]$", h) for h in have)]
+    if not want or lack:
+        raise RuntimeError(f"🔴 仮の見えの系が足りない: 頼んだ {len(want)}・無い {lack}")
+    for nm in have:
+        if not eal.save_asset(f"{DIR}/{nm}", only_if_is_dirty=False):
+            raise RuntimeError(f"🔴 {nm} を保存できない")
+    unreal.log_warning(f"=== 30_build_cc_vfx2 仮の見え {XS['VER']} END（正常終了・保存済み・材 {len(mats)}・系の名前 {len(want)}・系 {len(have)}・消した前の回の自分の系 {n_del}・XG_PL_ONLY）===")
+
+
+if os.environ.get("XG_PL_ONLY", "") == "1":
+    pl_main()
+elif os.environ.get("XG_X2_ONLY", "") == "1":
     _n1 = len([p for p in eal.list_assets(DIR, recursive=False, include_folder=False) if "/NS_X1_" in p])
     if _n1 < 300:
         raise RuntimeError(f"🔴 XG_X2_ONLY=1 だが前の回の効果が {_n1} 個しか無い（口を外して全部作る）")
     ensure_mpc()
     unreal.log_warning(f"[CC-VFXB2] XG_X2_ONLY=1: 前の回の資産は作り直さない（在る効果 {_n1} 個をそのまま使う）")
+    x2_main()
 else:
     main()
-x2_main()
+    x2_main()

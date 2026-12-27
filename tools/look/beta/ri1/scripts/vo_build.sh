@@ -6,6 +6,8 @@ K=$1; T=$2; D=D:/xgear_tools/vfx_off; J="py -3 -X utf8 tools/xgear_job.py"
 export XGEAR_GATE_DIR=D:/xgear_tools/vfx_off/gates
 # 🔴 2026-12-23: XG_X2_MESHES / XG_X2_MATS で一部だけ取り込む時は、前の回の効果（NS_X1_ 約 300 個）を作り直さない口も必ず付ける（付け忘れて約 10 分よけいにかかった）
 [ -n "$XG_X2_MESHES$XG_X2_MATS$XG_X2_TEX" ] && export XG_X2_ONLY=1
+# 🔴 VFX の外しの回: XG_PL_ONLY=1 = 仮の見えの系（_Pl）と材だけを作る（在る資産は作り直さない）
+[ -n "$XG_PL_ONLY" ] && export XG_PL_ONLY
 case "$K" in
   build) N=build_$T; A="--skip-pull --no-launch --kill --skip-content";;
   cont)  N=cont_$T;  A="--skip-pull --skip-build --content $3 --no-launch --kill";;
@@ -23,4 +25,7 @@ cat /d/xgear_tools/vfx_off/gates/vfx_off_$N.done 2>/dev/null
 grep -n 'error\|エラー\|🔴' /d/xgear_tools/vfx_off/gates/vfx_off_$N.txt 2>/dev/null | head -20 | cut -c1-300
 tail -3 /d/xgear_tools/vfx_off/gates/vfx_off_$N.txt 2>/dev/null | cut -c1-240
 # 🔴 2026-12-23: 材の組み立ての失敗が 1 つでもあれば赤で終わる（content v1 は材 9 個が落ちていたのに rc=0 だった）
-if [ "$K" = cont ]; then ME=$(LC_ALL=C grep -a -o 'X2MatErr=[0-9]*' /d/xgear_tools/vfx_off/gates/vfx_off_$N.done 2>/dev/null | cut -d= -f2); [ "${ME:-x}" = 0 ] || { echo "🔴 材の組み立ての失敗 = ${ME:-読めない}（前の壊れた材を読んだ行も数える = もう 1 回回して 0 を確かめる）"; exit 7; }; fi
+if [ "$K" = cont ]; then ME=$(LC_ALL=C grep -a -o 'X2MatErr=[0-9]*' /d/xgear_tools/vfx_off/gates/vfx_off_$N.done 2>/dev/null | cut -d= -f2); [ "${ME:-x}" = 0 ] || { echo "🔴 材の組み立ての失敗 = ${ME:-読めない}（前の壊れた材を読んだ行も数える = もう 1 回回して 0 を確かめる）"; exit 7; }
+  # 仮の見えだけを作る回は、終わりの行を必ず読む（別の道を通った時に「通った」と読まない）
+  if [ "$XG_PL_ONLY" = 1 ]; then grep -a 'END（正常終了.*XG_PL_ONLY' /d/xgear_tools/vfx_off/gates/vfx_off_$N.txt | tail -1 | cut -c1-260 | grep . || { echo "🔴 仮の見えの終わりの行が無い"; exit 6; }; fi
+fi

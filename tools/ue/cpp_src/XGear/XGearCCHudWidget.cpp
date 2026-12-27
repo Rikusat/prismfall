@@ -188,6 +188,13 @@ FVector2f UXGearCCHudWidget::MeasurePx(const FString& S, float Px, int32 Face, f
 	return FVector2f(DigitLayout(Fm, S, Fi, nullptr, nullptr), float(Sz.Y));   // 数字の字 = 描くときと同じ置き方の幅
 }
 
+#if !UE_BUILD_SHIPPING
+// 🔴 VFX の外しの回（確認部屋 ②・製品の版には無い）: 画面に出す番号と名前の 1 行
+static FString GXGearCCDemoLabel;
+static FAutoConsoleVariableRef CVarXGearCCDemoLabel(TEXT("xgear.CCDemoLabel"), GXGearCCDemoLabel, TEXT("CC 外しの回（確認部屋・製品の版には無い）: 画面の上に出す 1 行の字（空 = 出さない）"), ECVF_Cheat);
+static float GXGearCCDemoLabelY = 0.205f;
+static FAutoConsoleVariableRef CVarXGearCCDemoLabelY(TEXT("xgear.CCDemoLabelY"), GXGearCCDemoLabelY, TEXT("CC 外しの回（確認部屋・製品の版には無い）: その字の高さ（画面の高さの割合）"), ECVF_Cheat);
+#endif
 // 🔴 HUD4d（計器）: 部品 v2 と v3 を部品ごとに比べる = 1 つだけ隠す口と、画面の箱のログ
 static FString GXGearCCHud4HidePart;
 static FAutoConsoleVariableRef CVarXGearCCHud4HidePart(TEXT("xgear.CCHud4HidePart"), GXGearCCHud4HidePart, TEXT("CC HUD4d（計器）: その名の HUD4 部品（絵の名前 H4_<名> / H4_<名>_…）の板だけを描かない（空 = 既定 = 全部描く）"));
@@ -678,6 +685,21 @@ int32 UXGearCCHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G,
 			FSlateDrawElement::MakeBox(Out, L, G.ToPaintGeometry(FVector2f(Bs * InvS, Bs * InvS), FSlateLayoutTransform(FVector2f((4.f + Bs * float(i)) * InvS, Yb * InvS))), Wb, ESlateDrawEffect::None, bOn ? FLinearColor::White : FLinearColor::Black);
 		}
 	}
+#if !UE_BUILD_SHIPPING
+	// 🔴 VFX の外しの回（確認部屋 ②・製品の版には無い）: 番号と名前を画面に 1 行出す（xgear.CCDemoLabel）。HUD の一覧の外 = 空なら 1 画素も描かない = HUD の画素の基準に写らない
+	if (!GXGearCCDemoLabel.IsEmpty())
+	{
+		const FVector2f Vp = FVector2f(G.GetLocalSize());
+		const float PxD = Vp.Y * 0.034f, Pad = PxD * 0.45f;
+		const FSlateFontInfo Fd = FCoreStyle::GetDefaultFontStyle("Bold", FMath::Max(8, FMath::RoundToInt(PxD * 0.75f)));   // 日本語が出る、エンジンの既定の書体（HUD の書体には日本語が無い）
+		const FVector2D Wd = FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(GXGearCCDemoLabel, Fd, 1.f);
+		const FVector2f P0((Vp.X - float(Wd.X)) * 0.5f, Vp.Y * FMath::Clamp(GXGearCCDemoLabelY, 0.02f, 0.95f));
+		++L;
+		FSlateDrawElement::MakeBox(Out, L, G.ToPaintGeometry(FVector2f(float(Wd.X) + Pad * 2.f, float(Wd.Y) + Pad), FSlateLayoutTransform(FVector2f(P0.X - Pad, P0.Y - Pad * 0.5f))), FCoreStyle::Get().GetBrush("WhiteBrush"), ESlateDrawEffect::None, FLinearColor(0.f, 0.f, 0.01f, 0.72f));
+		++L;
+		FSlateDrawElement::MakeText(Out, L, G.ToPaintGeometry(FSlateLayoutTransform(P0)), GXGearCCDemoLabel, Fd, ESlateDrawEffect::None, FLinearColor::White);
+	}
+#endif
 	return L;
 }
 

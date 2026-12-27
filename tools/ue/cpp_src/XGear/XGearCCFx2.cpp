@@ -107,6 +107,12 @@ namespace
 #else
 	const int32 GFxWallThin = 1;   // [配る版で閉じた口] xgear.CCWallThin
 #endif
+#if XGEAR_WITH_PROBE
+	int32 GFxPlain = 1;
+	FAutoConsoleVariableRef CVarFxPlain(TEXT("xgear.CCFxPlain"), GFxPlain, TEXT("CC VFX の外しの回（docs/96 §6.22・Rb 2026-12-28）: 菱形・とがった結晶・三角の薄い板（表 1 の 1〜25）。1 = 外した仮の見え（既定・光と輪と帯と線と丸い粒）/ 0 = 前の見え（この口 1 つで全部 戻る）"), ECVF_Default);
+#else
+	const int32 GFxPlain = 1;   // [配る版で閉じた口] xgear.CCFxPlain
+#endif
 	int32 GFxGap = 1;   // 技の VFX の抜けを埋める回（Ric 2026-12-06）
 	FAutoConsoleVariableRef CVarFxGap(TEXT("xgear.CCFxGap"), GFxGap, TEXT("CC 技の VFX の抜けを埋める回（Ric 2026-12-06・tools/look/beta/vfx_m1/gap_design.md の 36 件）: 1 = 新しい見え（既定）/ 0 = 一覧の時の見え（前）。効果の版 xgear.CCFxSet 2 以上・崩した版（xgear.CCFxNeg 1）でない時だけ"), ECVF_Default);
 	int32 GFxTuneLook = 1;   // 🔴 docs/78 §5z-15・§5z-17（段 2）: 機体とスキルの調整の見え
@@ -166,7 +172,7 @@ namespace
 	TArray<XGearCCFx2::FFieldEv> FieldEvQ;   // 素材の回・第 3 段: 場の出来事の列（1 フレームぶん）
 	int32 NX2Use = 0, NX2Fall = 0;   // 素材の回: 新しい版の効果を出した数・無くて前の回の効果で出した数
 	// Pre = 効果の名前の頭（NS_X1_ = 前の回 / NS_X2_ = 素材の回）。素材の回の効果が無い = 知らせずに nullptr（呼んだ側が前の回の効果を読む）
-	UNiagaraSystem* Load2P(const TCHAR* Pre, const TCHAR* Name, bool bAlly)
+	UNiagaraSystem* Load2Raw(const TCHAR* Pre, const TCHAR* Name, bool bAlly)
 	{
 		const bool bX2 = FCString::Strcmp(Pre, TEXT("NS_X2_")) == 0;
 		const FString Key = FString::Printf(TEXT("%s%s%s_%s"), Pre, Name, GFxNeg != 0 ? TEXT("_Neg") : TEXT(""), bAlly ? TEXT("A") : TEXT("F"));
@@ -199,6 +205,26 @@ namespace
 		S->AddToRoot();
 		Cache2.Add(Key, S);
 		return S;
+	}
+	// 🔴 VFX の外しの回（xgear.CCFxPlain）: 菱形・三角の板を含む系は、代わりの <名前>_Pl を読む。代わりが無い = 🔴 を 1 回 出して前の系へ（黙って菱形に戻らない）
+	int32 NPlUse = 0, NPlMiss = 0;
+	TSet<FString> PlMissLogged;
+	UNiagaraSystem* Load2P(const TCHAR* Pre, const TCHAR* Name, bool bAlly)
+	{
+		if (GFxPlain != 0 && GFxNeg == 0 && GFxGap != 0 && (FCString::Strcmp(Pre, TEXT("NS_X1_")) == 0 || FCString::Strncmp(Name, TEXT("Gp_"), 3) == 0))
+		{
+			for (const TCHAR* Nm : XGearCCFx2::PlainNames())
+			{
+				if (FCString::Strcmp(Nm, Name) != 0) { continue; }
+				const FString Pl = FString(Name) + TEXT("_Pl");
+				if (UNiagaraSystem* S = Load2Raw(Pre, *Pl, bAlly)) { ++NPlUse; return S; }
+				++NPlMiss;
+				const FString Kl = FString(Pre) + Pl;
+				if (!PlMissLogged.Contains(Kl)) { PlMissLogged.Add(Kl); UE_LOG(LogTemp, Error, TEXT("[CC-FX2] 🔴 仮の見えの系が無い: %s_%s（工程 30 を XG_PL_ONLY=1 で回す）= 前の系（菱形）で出している"), *Kl, bAlly ? TEXT("A") : TEXT("F")); }
+				break;
+			}
+		}
+		return Load2Raw(Pre, Name, bAlly);
 	}
 	UNiagaraSystem* Load2(const TCHAR* Name, bool bAlly) { return Load2P(TEXT("NS_X1_"), Name, bAlly); }
 	// 素材の回: 段 Stage（1 = 戦いの芯 / 2 = スキルと奥の手 / 3 = 場）の新しい版が入なら NS_X2_ を・無ければ前の回の NS_X1_ を読む
@@ -496,6 +522,27 @@ bool Gap(const UWorld* W) { return GFxGap != 0 && GFxNeg == 0 && On(W, 2); }
 bool TuneLook(const UWorld* W) { return GFxTuneLook != 0 && Gap(W); }
 bool WallThin() { return GFxWallThin != 0; }   // 🔴 RI1 段 1c: xgear.CCWallThin（壁の白い筋を細く）
 bool RiLook(const UWorld* W) { return GFxRi != 0 && Gap(W); }   // 🔴 RI1: xgear.CCFxRi（VFX の刷新の見えの組）
+bool Plain(const UWorld* W) { return GFxPlain != 0 && Gap(W); }   // 🔴 VFX の外しの回: xgear.CCFxPlain
+static int32 NPlain[26] = { 0 };
+void PlainNote(int32 No) { if (No >= 0 && No < 26) { ++NPlain[No]; } }
+FString PlainLine()
+{
+	FString L;
+	for (int32 n = 1; n < 26; ++n) { if (NPlain[n] > 0) { L += FString::Printf(TEXT(" %d:%d"), n, NPlain[n]); } }
+	return FString::Printf(TEXT("外しの回の仮の見え（xgear.CCFxPlain %d）: 表 1 の番号ごとに描いた回り =%s ｜ とがった結晶の網（元 1）を描いた %d 回 ｜ 粒の代わりの系（元 2・3・6）を読んだ %d 回・無くて前の系へ落ちた %d 回"), GFxPlain, L.IsEmpty() ? TEXT(" まだ 0") : *L, NPlain[0], NPlUse, NPlMiss);
+}
+TArrayView<const TCHAR* const> PlainNames()
+{
+	// 既定の試合で通る系のうち、表 1 の元 1（とがった結晶）・元 2（四辺形の板 SM_X1_Shard）・元 3（薄い剥片 SM_CC_VfxShard2）・三角の欠け（BurstC）・菱形の弾の先（TrHead）を含む物の全部。
+	//   作る道具は、この表の名前だけを写し替える（名前が元の表に無い・外す元を 1 つも含まない = 工程を落とす）
+	static const TCHAR* const N[] = {
+		TEXT("Tracer_Pulse"), TEXT("Tracer_Heavy"), TEXT("Tracer_Needle"), TEXT("Tracer_Dart"),
+		TEXT("Hit_Crys_L"), TEXT("Hit_Crys_H"), TEXT("Hit_Hull_H"), TEXT("Kill_Burst"), TEXT("Break_Canopy"),
+		TEXT("Sk_Ray_Strike"), TEXT("Sk_Impact"), TEXT("Sk_Dash"), TEXT("Sk_Split"), TEXT("Sk_Pop"), TEXT("Sk_Heal"), TEXT("Sk_Canopy"), TEXT("Sk_Cloak"), TEXT("Sk_Seal"), TEXT("Sk_Zone_Heal"), TEXT("Sk_Zone_Canopy"),
+		TEXT("Fd_Capture"), TEXT("Fd_End"), TEXT("Fd_Respawn"), TEXT("Fd_NearLead"), TEXT("Fd_ZoneEnd"), TEXT("Fd_Contest"), TEXT("Fd_Bridge_Land"),
+		TEXT("Gp_SkillHit"), TEXT("Gp_DronePop"), TEXT("Gp_CloakBreak") };
+	return MakeArrayView(N);
+}
 bool Tune3Look(const UWorld* W) { return GFxTune3 != 0 && TuneLook(W); }
 int32 PanelLook(const UWorld* W) { return Tune3Look(W) ? FMath::Clamp(GFxPanelLook, 0, 2) : 0; }
 #if !UE_BUILD_SHIPPING
@@ -618,7 +665,7 @@ void Preload(UWorld* W)
 		// 先読みで「無い」と分かった名前（中立の版しか無い効果のチームの版など）は、無い物の数に入れない（出す時は中立の版を読む）
 		UE_LOG(LogTemp, Warning, TEXT("[CC-FX2] 先読み（スキルと場）: 読めた %d・無い名前 %d"), NPre, NMiss2 - NMiss0);
 	}
-	UE_LOG(LogTemp, Warning, TEXT("[CC-FX2] 先読み: 効果の系 %d 個（無い %d 種）・%.0f ms ｜ xgear.CCFxSet %d・xgear.CCFeel %d・崩した版 %d"), N, NMiss2, (FPlatformTime::Seconds() - T0) * 1000.0, GFxSet, GFeel, GFxNeg);
+	UE_LOG(LogTemp, Warning, TEXT("[CC-FX2] 先読み: 効果の系 %d 個（無い %d 種）・%.0f ms ｜ xgear.CCFxSet %d・xgear.CCFeel %d・崩した版 %d ｜ 外しの回の仮の見え（xgear.CCFxPlain %d）: 代わりの系を読んだ %d 回・無くて前の系へ落ちた %d 回"), N, NMiss2, (FPlatformTime::Seconds() - T0) * 1000.0, GFxSet, GFeel, GFxNeg, GFxPlain, NPlUse, NPlMiss);
 }
 
 void Tick(UWorld* W, float Dt)

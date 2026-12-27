@@ -58,6 +58,12 @@ namespace XGearCCFx2
 	bool Gap(const UWorld* W);
 	bool WallThin();                  // 🔴 RI1 段 1c（docs/96 §6.11）: xgear.CCWallThin（壁の白い筋を細く小さくした材を使う・既定 0）
 	bool RiLook(const UWorld* W);     // 🔴 RI1（docs/96 §6.8）: xgear.CCFxRi（VFX の刷新の見えの組・0 = 今の見え = 既定）
+	// 🔴 VFX の外しの回（docs/96 §6.22・docs/78 §5z-79・Rb 2026-12-28）: 禁止の意匠 1〜25（菱形・とがった結晶・三角と四辺形の薄い板）を外した「仮の見え」で描くか
+	//   = xgear.CCFxPlain（1 = 既定 / 0 = 前の見え = この口 1 つで全部 戻る・配る版は 1 に固定）。前の資産とコードは消していない
+	bool Plain(const UWorld* W);
+	void PlainNote(int32 No);         // 計器: 仮の見えを描いた回り（No = 段 5c の表 1 の番号 1〜25・0 = 元 1 のとがった結晶の網を描いた回り = 仮の見えでは 0 のはず）
+	FString PlainLine();              // 計器の行（[CC-GAP] が 10 秒ごとに出す）
+	TArrayView<const TCHAR* const> PlainNames();   // 代わりの粒の系（<名前>_Pl）を持つ効果の名前 = 描く側と、作る道具（XGearCCVfxBuild.cpp）が同じ 1 つの表を読む
 	int32 RiVfx();                    // 🔴 RI1 VFX の磨き込み: xgear.CCRiVfx（ビット 1 床と杭 / 2 オーラ / 4 回復の弾 / 8 壁・既定 15 = Rb 2026-12-25）= XGearCCCombatView9.cpp
 	int32 RiVfxSkip();                // 磨き込みの切り分けの口 xgear.CCRiVfxSkip（開発の版だけ・ビット 16 = 冷気と粉）
 	bool TuneLook(const UWorld* W);   // 🔴 docs/78 §5z-15・§5z-17 段 2: xgear.CCFxTune（機体とスキルの調整の見え・0 = 段 1 までの見え）
