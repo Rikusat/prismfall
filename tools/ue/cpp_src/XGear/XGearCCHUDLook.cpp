@@ -647,6 +647,8 @@ int32 GXGearCCHudAllyShieldBar = 1;
 FAutoConsoleVariableRef CVarXGearCCHudAllyShieldBar(TEXT("xgear.CCHudAllyShieldBar"), GXGearCCHudAllyShieldBar, TEXT("CC HUD4f（測り）: 味方の行のシールドの棒（溝と中身）。1 = 既定 / 0 = 描かない（重さの A-B-A）"));
 int32 GXGearCCHudMockAllyN = 4;
 FAutoConsoleVariableRef CVarXGearCCHudMockAllyN(TEXT("xgear.CCHudMockAllyN"), GXGearCCHudMockAllyN, TEXT("CC HUD4e（見本の場面）: 味方の数（0〜4・既定 4 = 束 / 3 以下 = 1 行ずつの形と撃破の札の位置を撮る）"));
+int32 GXGearCCHudPreFull = 1;
+FAutoConsoleVariableRef CVarXGearCCHudPreFull(TEXT("xgear.CCHudPreFull"), GXGearCCHudPreFull, TEXT("CC（Rb 2026-12-28・台帳 C-481）: 出撃の秒読みの間、まだ届いていない味方の HP を満タン・ディフェンダーの壁の個数を始めの数で描く（手元の HUD だけ・届いた後は届いた値だけ）。1 = 既定 / 0 = 前の見え（棒が空・×0）/ 2 = 陰性対照（開発の版だけ = 秒読みを見ていない人にも仮の満タンを出す = 嘘の見え）"));
 	// 🔴 HUD4e: エナジーシールドの残り（0〜1）= 自分の板と味方の行が同じ所から読む。今は試合にシールドの値が無い（docs/100 = 実装の前）= 0。
 	//    値ができた時はここだけを直す（味方の分は AllyHP と同じく配る値が要る）
 	//    🔴 RI1 段 3: 値が入った。自分 = 持ち主だけの欄 NetSkill.Shield / 味方 = 味方だけに届く器の AllyHP.Sh。敵の分はここで読まない（頭上の棒 = 当てたときに届いた値）。最大 = Ri::ShieldMax
@@ -2275,6 +2277,18 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		}
 		else { GH4RingCx = GH4RingCy = -1.f; }   // 最初の版（0.088）は小さく画面の下で散って見えた / 🔴 見え 5 = お手本の 4 枠の幅（横 0.302〜0.534）に 3 枠 → §5t で 4 枠
 		const int32 Ri = FMath::Clamp(int32(Me->RoleIdx), 0, 4);
+		const int32 ChN = HudCharges(Me, G5t);   // 🔴 VFX の外しの回 B: 壁の個数 = 秒読みの間は始めの数（届いた後は届いた値）
+		if (Me->RoleIdx == 1 && G5t)
+		{
+			const bool bPrePh = G5t->Phase == EXGearCCPhase::PreMatch;
+			if (Me->NetSkill.Charges == 0) { ++HudPreN[ChN > 0 ? (bPrePh ? 3 : 4) : 5]; }
+			else if ((HudPreLog & 2) == 0)
+			{
+				HudPreLog |= 2;   // 証人（1 回だけ）
+				UE_LOG(LogTemp, Warning, TEXT("[CC-HUD4-ALLY] 秒読みの仮の値: 壁の個数が届いた = %d ｜ 秒読みを見ていた %d ｜ 試合 %.2f 秒 ｜ 描いた回り = 仮の %d 個 秒読み %d・出撃の後 %d / 0 のまま %d ｜ 口 xgear.CCHudPreFull %d・%s"),
+				       int32(Me->NetSkill.Charges), HudPreSeenT >= 0.f ? 1 : 0, G5t->MatchStartTime >= 0.f ? G5t->Elapsed() : -1.f, int32(XGearCC::Skill::WallChargeN), HudPreN[3], HudPreN[4], HudPreN[5], GXGearCCHudPreFull, GetNetMode() == NM_Client ? TEXT("クライアント") : TEXT("手元"));
+			}
+		}
 		for (int32 k = 0; k < NSl; ++k)
 		{
 			const float Xc0 = G5 ? (bAlt5 ? W * 0.331f : W * 0.340f) + float(k) * Pitch : W * 0.5f + (float(k) - 0.5f * float(NSl - 1)) * Pitch;
@@ -2332,7 +2346,7 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			else if (Me->StatusBits & 1) { Why = TEXT("麻痺"); WhyC = StatCol[0]; WhyIcon = 0; }
 			else if (bNoSigK) { WhyC = FLinearColor(0.72f, 0.76f, 0.84f); }   /* 🔴 段 5b A-4: 字は下の専用の枝が描く（NO SIGNAL）*/
 			else if (k == 2 && bNoTgt && Me->NetSkill.Ult >= 100) { Why = TEXT("—"); WhyC = FLinearColor(0.62f, 0.66f, 0.74f); }   /* 🔴 docs/78 §5z-15: たまりは満・対象なし = 使えない */ else if (k == 2) { bReady = bUltReady; CdK = float(Me->NetSkill.Ult) / 100.f; Why = (bUltReady || (G5 && GXGearCCHudRingAlt == 0)) ? FString() : FString::Printf(TEXT("%d%%"), int32(Me->NetSkill.Ult)); WhyC = FLinearColor(1.f, 0.9f, 0.55f); }   // 見え 5 = % は右の円へ
-			else if (Me->RoleIdx == 1 && k == 0) { bReady = Me->NetSkill.Charges > 0; if (!bReady) { Why = G5 ? FString() : FString(TEXT("0")); bSec = true; } }   // 批評 1: 0 回でも絵が明るい = 押せると読み違える → 暗く + 0 / p272: 見え 5 = 「×0」の札と二重 = 真ん中の「0」は出さない
+			else if (Me->RoleIdx == 1 && k == 0) { bReady = ChN > 0; if (!bReady) { Why = G5 ? FString() : FString(TEXT("0")); bSec = true; } }   // 批評 1: 0 回でも絵が明るい = 押せると読み違える → 暗く + 0 / p272: 見え 5 = 「×0」の札と二重 = 真ん中の「0」は出さない
 			else
 			{
 				const float RemS = (k == 0 && Me->RoleIdx == 0) ? (Me->Move ? Me->Move->DashCdT : 0.f) : ((k == 0 ? Me->NetSkill.ReadyQ : Me->NetSkill.ReadyE) - Now);
@@ -2355,7 +2369,7 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			float Sweep = -1.f;
 			if (bUltReady) { Sweep = FMath::Fmod(Rt, 1.8f) / 1.8f * 1.6f - 0.3f; }
 			else if (bReady && Since < 0.35f) { Sweep = Since / 0.35f * 1.4f - 0.2f; }
-			const float Dim = (Me->bDead || (Me->StatusBits & 5)) ? 0.75f : (k == 2 && (bNoTgt || bNoSig) && Me->NetSkill.Ult >= 100) ? 0.55f : ((Me->RoleIdx == 1 && k == 0 && Me->NetSkill.Charges == 0) ? 0.6f : 0.f);
+			const float Dim = (Me->bDead || (Me->StatusBits & 5)) ? 0.75f : (k == 2 && (bNoTgt || bNoSig) && Me->NetSkill.Ult >= 100) ? 0.55f : ((Me->RoleIdx == 1 && k == 0 && ChN == 0) ? 0.6f : 0.f);
 			const TCHAR* ArtNew = XGearCCFlow::RoleSkillArtW(GetWorld(), Ri, k);   // 🔴 RI1 段 2b（docs/94 §2.26）: 新しい技の絵 U56〜U58（xgear.CCRi が切 = 前の絵）
 			const FString ArtId = ArtNew ? FString(ArtNew) : (Ri == 2 && k == 0 && bT32h) ? FString(TEXT("U49")) : FString::Printf(TEXT("U%d"), 21 + Ri * 3 + k);   // 🔴 docs/78 §5z-15: サポートの Q = 加速パネル（絵は U49）
 			const bool bArt = HasPart(*ArtId);
@@ -2409,7 +2423,7 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			}
 			if (((Me->RoleIdx == 1) || (Me->RoleIdx == 2 && bT32h && (XGearCCCfg::RiOf(GetWorld()) & 2) == 0)) && k == 0 && !Me->bDead)   // 壁の残りの回数 = 右上の小さな札
 			{
-				const FString Cs = (Me->RoleIdx == 2) ? FString::Printf(TEXT("%d/%d"), int32(Me->NetSkill.Charges), XGearCC::Tune::PanelMax) : FString::Printf(TEXT("×%d"), int32(Me->NetSkill.Charges));   // 🔴 docs/78 §5z-15: サポート = 置いてあるパネルの枚数
+				const FString Cs = (Me->RoleIdx == 2) ? FString::Printf(TEXT("%d/%d"), int32(Me->NetSkill.Charges), XGearCC::Tune::PanelMax) : FString::Printf(TEXT("×%d"), ChN);   // 🔴 docs/78 §5z-15: サポート = 置いてあるパネルの枚数
 				const float Bs = Sb * 0.95f, Bw2 = LTextW(Canvas, F, Cs, Bs) + W * 0.006f;
 				RectLog(TEXT("BADGE"), TEXT("cont"), Xs + S - Bw2 * 0.8f, Ys - H * 0.006f, Bw2, LTextH(Canvas, F, Bs));   // 枠の角に掛ける札（わざと枠から出る）= それ自身が入れ物
 				LPlate(Canvas, Xs + S - Bw2 * 0.8f, Ys - H * 0.006f, Bw2, LTextH(Canvas, F, Bs), FLinearColor(0.03f, 0.05f, 0.10f, 0.90f), FLinearColor(0.85f, 0.94f, 1.f, 0.8f), 0.30f);
@@ -5062,6 +5076,32 @@ void AXGearCCHUD::DrawH4StoreRdm(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	}
 }
 
+// 🔴 VFX の外しの回 B（Rb 2026-12-28・台帳 C-481）: 味方の HP と壁の個数は、出撃の後の技の回りが初めて配る = 秒読みの間は「まだ届いていない」だけで、空でも 0 でもない。
+//    出撃の瞬間から最初の値が届くまで（往復の遅れ + 0.1 秒）は、秒読みを見ていた画面だけ 1.0 秒まで続ける = 満タン → 空 → 満タン と瞬かない。
+//    秒読みを見ていない人（試合の途中で入った人）= 何も足さない = 届いた値だけ（届くまでは前と同じ空）
+bool AXGearCCHUD::PreHold(const AXGearCCGameState* G)
+{
+	const UWorld* W = GetWorld();
+	if (!G || !W || GXGearCCHudPreFull == 0) { return false; }
+	const float Nw = W->GetTimeSeconds();
+	const bool bPre = G->Phase == EXGearCCPhase::PreMatch && G->PreEndTime > 0.f;   // PreEndTime = 秒読みが始まってから入る値（段の既定の値だけでは「秒読み」と読まない）
+	if (bPre) { HudPreSeenT = Nw; }
+#if !UE_BUILD_SHIPPING
+	if (GXGearCCHudPreFull == 2) { return true; }   // 陰性対照: 見ていない人にも出す（嘘の満タン）
+#endif
+	return bPre || (HudPreSeenT >= 0.f && Nw - HudPreSeenT < 1.0f);
+}
+
+int32 AXGearCCHUD::HudCharges(const AXGearCCPawn* Me, const AXGearCCGameState* G)
+{
+	const int32 C = int32(Me->NetSkill.Charges);
+	if (Me->RoleIdx != 1 || !GetWorld()) { return C; }
+	const float Nw = GetWorld()->GetTimeSeconds();
+	if (C > 0) { HudPreChT = Nw; }
+	const bool bHold = C == 0 && PreHold(G) && (HudPreChT < HudPreSeenT || GXGearCCHudPreFull == 2);   // 秒読みの後に一度でも届いた = もう仮の数は出さない
+	return bHold ? int32(XGearCC::Skill::WallChargeN) : C;
+}
+
 void AXGearCCHUD::DrawH4Allies(AXGearCCPawn* Me, const AXGearCCGameState* G)
 {
 	FTopLayer TlResp(GH4RespTop ? &HudListTop : nullptr);   // 🔴 HUD4 段 C: リスポーン待ちの間は上の層（暗い板の上）
@@ -5095,11 +5135,23 @@ void AXGearCCHUD::DrawH4Allies(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		TArray<AXGearCCPawn*> Al;
 		for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It) { if (*It != Me && It->Team == Mine && !(MyTs && MyTs->Decoys.Contains(*It)) && It->MaxHP > 0.f) { Al.Add(*It); } }
 		Al.Sort([](const AXGearCCPawn& A, const AXGearCCPawn& B) { return A.NameTag < B.NameTag; });
+		// 🔴 VFX の外しの回 B: 器の HP がまだ 1 つも届いていない秒読みの間 = 満タン（届いた後は、届いた値だけ）
+		const bool bGotHp = MyTs && MyTs->AllyHP.Num() > 0;
+		const bool bHoldHp = PreHold(G) && (!bGotHp || GXGearCCHudPreFull == 2);
+		const bool bPrePh = G->Phase == EXGearCCPhase::PreMatch;
 		for (const AXGearCCPawn* A : Al)
 		{
 			int32 Hp = -1;
 			if (MyTs) { for (const FXGearCCTeamHP& R : MyTs->AllyHP) { if (R.Who == A) { Hp = R.HP; } } }
-			Rows.Add({ A->NameTag, FMath::Clamp(int32(A->RoleIdx), 0, 4), Hp >= 0 ? FMath::Clamp(float(Hp) / FMath::Max(1.f, A->MaxHP), 0.f, 1.f) : 0.f, A->bDead, H4ShieldOf(A) });   // 🔴 HUD4e: シールド = 自分の板と同じ元（今は 0）
+			const float Kempty = (bHoldHp && !A->bDead) ? 1.f : 0.f;
+			Rows.Add({ A->NameTag, FMath::Clamp(int32(A->RoleIdx), 0, 4), Hp >= 0 ? FMath::Clamp(float(Hp) / FMath::Max(1.f, A->MaxHP), 0.f, 1.f) : Kempty, A->bDead, H4ShieldOf(A) });   // 🔴 HUD4e: シールド = 自分の板と同じ元（今は 0）
+			if (Hp < 0) { ++HudPreN[Kempty > 0.f ? (bPrePh ? 0 : 1) : 2]; }
+		}
+		if (bGotHp && (HudPreLog & 1) == 0 && Al.Num() > 0)
+		{
+			HudPreLog |= 1;   // 証人（1 回だけ）: 最初の値が届いた時
+			UE_LOG(LogTemp, Warning, TEXT("[CC-HUD4-ALLY] 秒読みの仮の値: 味方の HP が届いた ｜ 秒読みを見ていた %d ｜ 試合 %.2f 秒 ｜ 描いた回り = 仮の満タン 秒読み %d・出撃の後 %d / 空のまま %d ｜ 口 xgear.CCHudPreFull %d・%s"),
+			       HudPreSeenT >= 0.f ? 1 : 0, G->MatchStartTime >= 0.f ? G->Elapsed() : -1.f, HudPreN[0], HudPreN[1], HudPreN[2], GXGearCCHudPreFull, GetNetMode() == NM_Client ? TEXT("クライアント") : TEXT("手元"));
 		}
 	}
 	float S = 0.f, X0 = 0.f, Y0 = 0.f;

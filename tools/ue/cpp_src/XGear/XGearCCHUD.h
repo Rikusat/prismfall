@@ -96,6 +96,14 @@ private:
 	// 🔴 HUD4（Ric 2026-12-14・docs/94 §2.15〜2.16）: HUD3 の配置のまま見えを HUD4 の部品へ（本体 = XGearCCHUDLook.cpp の DrawH4*・口 xgear.CCHud4）
 	void DrawH4Top(class AXGearCCPawn* Me, const class AXGearCCGameState* G);
 	void DrawH4Allies(class AXGearCCPawn* Me, const class AXGearCCGameState* G);
+	// 🔴 VFX の外しの回 B（Rb 2026-12-28・台帳 C-481）: 秒読みの間は、味方の HP（器の AllyHP）も壁の個数（NetSkill.Charges）もまだ届いていない = 届くまで、手元の HUD が満タンと始めの個数で描く。
+	//    配る欄・規則には触らない（読むのは試合の段と届いた値だけ・書くのはこの手元の控えだけ）。口 = xgear.CCHudPreFull（1 = 既定 / 0 = 前の見え = 空と ×0）
+	bool PreHold(const class AXGearCCGameState* G);                                       // いま「届くまで」の間か（秒読みの間、または秒読みを見ていた画面の出撃から 1.0 秒まで）
+	int32 HudCharges(const class AXGearCCPawn* Me, const class AXGearCCGameState* G);     // 壁の個数（ディフェンダーだけ・届いたら届いた値）
+	float HudPreSeenT = -99.f;    // 秒読みを見ていた最後の時刻（手元の世界の時計）。一度も見ていない = 途中で入った人 = 仮の値を出さない
+	float HudPreChT = -99.f;      // 壁の個数（1 以上）が届いているのを最後に見た時刻
+	int32 HudPreN[6] = { 0, 0, 0, 0, 0, 0 };   // 計器: 描いた回り = 味方 仮〔秒読み・出撃の後〕・味方 空のまま / 個数 仮〔秒読み・出撃の後〕・個数 0 のまま
+	uint8 HudPreLog = 0;          // 証人の行を出したか（1 = 味方 / 2 = 個数）
 	int32 DrawH4Feed(class AXGearCCPawn* Me, const class AXGearCCGameState* G);
 	void DrawH4Panel(class AXGearCCPawn* Me, const class AXGearCCGameState* G);   // 左下の自分のパネル（ブーストの計器は HUD3 の手のまま = DrawH3Self の後半）
 	void DrawH4Store(class AXGearCCPawn* Me, const class AXGearCCGameState* G);   // 右上のストア（ガワ = 購入の仕組みはまだ無い）
