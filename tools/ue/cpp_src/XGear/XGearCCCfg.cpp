@@ -917,10 +917,10 @@ static FAutoConsoleVariableRef CVarXGearCCTune(TEXT("xgear.CCTune"), GXGearCCTun
 static int32 GXGearCCTuneB = 15;   /* 🔴 tune2: 4 = ジャマーの分身の撃つ量 + 0.15（3 = tune1 の最後の形）/ tune3: 8 = 分身の再使用 16 → 12 秒（7 = tune2 の最後の形）*/
 static FAutoConsoleVariableRef CVarXGearCCTuneB(TEXT("xgear.CCTuneB"), GXGearCCTuneB,
 	TEXT("CC docs/78 §5z-17: 実走の判定の直しの切り分け（サーバー・ビットの和・xgear.CCTune の 128 が入の時だけ）。1 = 衛星攻撃 v2（予告 2 秒・散らす）/ 2 = 巡回する分身 / 4 = ジャマーの分身の撃つ量 + 0.15（tune2）/ 8 = ジャマーの分身の再使用 16 → 12 秒（tune3）。既定 15"), ECVF_Cheat);
-// 🔴 RI1 段 2（DESIGN_ri1.md §14.1・docs/100 §12.1〜§12.2）: 技 3 つの新しい規則の口（サーバー・ビットの和・既定 0 = 今の技 = 同じ種の試合が基準 z5 と文字まで同じ）
-static int32 GXGearCCRi = 0;
+// 🔴 RI1 段 2（DESIGN_ri1.md §14.1・docs/100 §12.1〜§12.2）: 技 3 つの新しい規則の口（サーバー・ビットの和・既定 63〔段 5b D〕・0 = 今の技 = 同じ種の試合が基準 z5 と文字まで同じ）
+static int32 GXGearCCRi = 63;   // 🔴 RI1 段 5b D（Rb 2026-12-27）: 既定 = 63 = 全部 入（前 = 0）。xgear.CCRi 0 = 前の形 = 同じ種の試合が基準 z5 と文字まで同じ
 static FAutoConsoleVariableRef CVarXGearCCRi(TEXT("xgear.CCRi"), GXGearCCRi,
-	TEXT("CC RI1 段 2（サーバー・ビットの和・試合の前に入れる）: 1 = アサルトの E = オーバードライブ（4 秒 連射 × 1.5・過熱 1.5 秒・再使用 14 秒）/ 2 = サポートの Q = 回復の弾（押してロック・離して撃つ・壁越し・250・再使用 12 秒）/ 4 = ディフェンダーの F = スローフィールド（場の床の上に居る間・突き出し 150 を 1 回 / 毎秒 40 / 速さ × 0.60 / 出て 2 秒・場 8 秒 = docs/100 §12.3）。既定 0 = 今の技（アーマーブレイク・加速パネル・アンカー）"));
+	TEXT("CC RI1 段 2（サーバー・ビットの和・試合の前に入れる）: 1 = アサルトの E = オーバードライブ（4 秒 連射 × 1.5・過熱 1.5 秒・再使用 14 秒）/ 2 = サポートの Q = 回復の弾（押してロック・離して撃つ・壁越し・250・再使用 12 秒）/ 4 = ディフェンダーの F = スローフィールド（場の床の上に居る間・突き出し 150 を 1 回 / 毎秒 40 / 速さ × 0.60 / 出て 2 秒・場 8 秒 = docs/100 §12.3）。既定 63 = 全部 入（RI1 段 5b D・Rb 2026-12-27）。0 = 前の形 = 今の技（アーマーブレイク・加速パネル・アンカー）"));
 static FString GXGearCC5tP;
 static FAutoConsoleVariableRef CVarXGearCC5tP(TEXT("xgear.CC5tP"), GXGearCC5tP,
 	TEXT("CC docs/78 §5t の数の上書き（サーバー）: \"名前=値;名前=値\"（区切り = ; か , か空白）。名前 = XGearCCTuning.h の XGearCC::Alt の定数の名前（例 CloneShotK=0.5,BarrierDamageK=0.3）。空 = 表の値"), ECVF_Cheat);
