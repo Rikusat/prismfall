@@ -99,7 +99,8 @@ def check(cl, sv, a, say=True):
         now = a.back
         k, u, nm = NEW[a.role] if (now and a.role != 2) or (now & 2 and a.role == 2) else OLD[a.role]
         art = [l for _t, l in pre_c if "[CC-HUD-PARTS] 技の絵 役 %d の %s = " % (a.role, k) in l]
-        row(art and ("= %s ｜ " % u) in art[-1] and art[-1].endswith("口 xgear.CCRi %d" % now), "出撃の前の最後の技の絵 = %s・口 %d（今 %s）" % (u, now, art[-1].split("技の絵 ")[-1] if art else "行が無い"))
+        # 証人の行は絵が替わった時だけ出る = 63 → 15 では絵が同じ = 新しい行は出ない（最後の行の絵だけを見る）。63 → 0 では替わる = その時の口の数も見る
+        row(art and ("= %s ｜ " % u) in art[-1] and (u == NEW[a.role][1] or art[-1].endswith("口 xgear.CCRi %d" % now)), "出撃の前の最後の技の絵 = %s・口 %d（今 %s）" % (u, now, art[-1].split("技の絵 ")[-1] if art else "行が無い"))
         row(any(("= %s ｜ " % NEW[a.role][1]) in l and l.endswith("口 xgear.CCRi 63") for l in art), "替える前は、今の技の絵が出ていた（%s・口 63）" % NEW[a.role][1])
     elif a.role in NEW:
         k, u, nm = NEW[a.role] if a.want == "deal" else OLD[a.role]
@@ -112,7 +113,9 @@ def check(cl, sv, a, say=True):
         elif a.want == "off":
             row(any(NEW[a.role][1] in l for l in late), "陰性対照: 出撃の後に今の技へ替わる行が在る（%d 行）" % len(late))
         else:
-            row(not late, "口 0: 出撃の後も前の技のまま（替わった行 %d）" % len(late))
+            # 🔸 サポートの Q は、口 2 が切なら前の版から 1 回だけ替わる（xgear.CC5t の写しが出撃の瞬間に届く = U27 → U49。名前はリペアビームのまま）。s5a の 5 本（shot_d5a〜e・口 56）と同じ
+            okl = ["[CC-HUD-PARTS] 技の絵 役 2 の Q = U49 ｜ 名前 リペアビーム・口 xgear.CCRi 0"] if a.role == 2 else []
+            row(late == okl, "口 0: 出撃の後の技の絵 = 前の版と同じ（替わった行 %d・前の版 %d）%s" % (len(late), len(okl), "" if late == okl else " " + " / ".join(l.split("技の絵 ")[-1] for l in late)[:160]))
     # 3 枠（手元に届いた欄 = 「N 番の枠が替わった」の行・規則の側の比べ）
     slot_pre = [l for _t, l in pre_c if re.search(r"\[CC-STORE\] 口 16: \d 番の枠が替わった（サーバーの欄）", l) or "[CC-STORE] 口 16: 枠 = サーバーの欄を読む（初めて）" in l]
     last = re.search(r"= \[([^・\]]*)・([^・\]]*)・([^・\]]*)\]", slot_pre[-1]) if slot_pre else None
@@ -221,7 +224,12 @@ def selftest(cl, sv, a):
         ("出撃の前の買えた行", lambda r: r[:1] + [(r[0][0], "[CC-RDM] t=-1.00 XGearCCPawn_0: 買えた cond（1000）→ 0 番の口 ｜ 残高 0・")] + r[1:], "s"),
         ("ストアの HUD の行が無い", lambda r: drop(r, r"^\[CC-STORE\] 口 16 の HUD:"), "c"),
     ]
-    if a.role in NEW:
+    if a.want == "none":   # 口 0: 配った・枠が見えた・今の技へ替わった
+        cases = [("口 0 なのに配った行が在る", lambda r: r[:1] + [(r[0][0], "[CC-RULE] t=-7.90 出撃の前: 口の写しを配った（xgear.CCRi 0・xgear.CC5t 175・xgear.CCTune 255）・初めの枠を見せた機体 0 / 8")] + r[1:], "s"),
+                 ("口 0 なのに出撃の前の枠の行が在る", lambda r: r[:1] + [(r[0][0], "[CC-STORE] 口 16: 枠 = サーバーの欄を読む（初めて）= [cond・mega・brk]")] + r[1:], "c")]
+        if a.role in NEW:
+            cases.append(("口 0 なのに今の技へ替わる", lambda r: r + [(late, "[CC-HUD-PARTS] 技の絵 役 %d の %s = %s ｜ 名前 %s・口 xgear.CCRi 0" % ((a.role,) + NEW[a.role]))], "c"))
+    if a.role in NEW and a.want == "deal":
         cases.append(("技の絵が出撃の後に替わる", lambda r: [((late if (t < d and "技の絵 役 %d の %s = %s" % (a.role, NEW[a.role][0], NEW[a.role][1]) in l) else t), l) for t, l in r], "c"))
     if a.rig == "hold":
         cases.append(("秒読みの間に長押しが始まる", lambda r: sub(r, lambda l: l.replace("= 出撃の前は買えない = 長押しは始まらない", "= 長押し")), "c"))
