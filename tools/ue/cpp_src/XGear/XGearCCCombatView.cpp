@@ -957,7 +957,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 					const FX2Seen* Sn1 = X2FieldSeen.Find(XGearCCFieldKey(Fd));
 					const float Oa1 = FMath::Clamp((Fd.EndTime - GSv->Now()) / 0.40f, 0.f, 1.f);
 					const FLinearColor Tf1 = XGearCCCfg::TeamColor(Fd.Team, LocalTeam);
-					DashRing(FVector(Fd.Pos.X, Fd.Pos.Y, (Sn1 ? Sn1->FloorZ : float(Fd.Pos.Z) - 60.f) + 18.f), Fd.R * 100.f, 26, 0.62f, 13.f, FLinearColor(Tf1.R * 2.0f, Tf1.G * 2.0f, Tf1.B * 2.0f, 0.95f * Oa1), W->GetTimeSeconds() * 0.05f, 0.f);
+					DashRing(FVector(Fd.Pos.X, Fd.Pos.Y, (Sn1 ? Sn1->FloorZ : float(Fd.Pos.Z) - 60.f) + 18.f), Fd.R * 100.f, 30, 0.60f, 6.5f, FLinearColor(Tf1.R * 2.0f, Tf1.G * 2.0f, Tf1.B * 2.0f, 0.95f * Oa1), W->GetTimeSeconds() * 0.05f, 0.f);
 				}
 				if (bTnF && (Fd.Kind == 1 || Fd.Kind == 3 || Fd.Kind == 7 || (Fd.Kind == 4 && Fd.StartTime > 0.f))) { continue; }   // 🔴 段 2: 新しい見えが描く
 				if (Fd.Kind == 8 && bGapX2 && X3Ready()) { continue; }   // 🔴 RI1 段 2: スローフィールドは X3 の見え（XGearCCCombatView8.cpp の TickX3Real）が描く
@@ -1162,7 +1162,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 						const float D5 = 0.16f * float(j), Kj = FMath::Clamp((K5p - D5) / (1.f - D5), 0.f, 1.f);
 						if (Kj <= 0.f) { continue; }
 						const float Aj = (1.f - 0.18f * float(j)) * (1.f - FMath::Square(FMath::Clamp((Kj - 0.55f) / 0.45f, 0.f, 1.f)));
-						DashRing(Ct + FVector(0.f, 0.f, 34.f * float(j)), Fd.R * 100.f * (0.25f + 0.75f * (1.f - FMath::Square(1.f - Kj))), 20, 0.58f, 9.f - 2.f * float(j), FLinearColor(Tcf.R * 3.f, Tcf.G * 3.f, Tcf.B * 3.f, 0.95f * Aj), ((j & 1) ? -1.f : 1.f) * (0.35f * float(j) + Kj * 0.25f), 0.025f);
+						DashRing(Ct + FVector(0.f, 0.f, 34.f * float(j)), Fd.R * 100.f * (0.25f + 0.75f * (1.f - FMath::Square(1.f - Kj))), 20, 0.58f, 5.f - 1.f * float(j), FLinearColor(Tcf.R * 3.f, Tcf.G * 3.f, Tcf.B * 3.f, 0.95f * Aj), ((j & 1) ? -1.f : 1.f) * (0.35f * float(j) + Kj * 0.25f), 0.025f);
 					}
 				}
 				if (Fd.Kind == 4 && Fd.StartTime > 0.f)

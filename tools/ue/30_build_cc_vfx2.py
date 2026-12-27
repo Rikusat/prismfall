@@ -494,6 +494,17 @@ def x2_input(m, nm, x, y, d, team, name):
         tp.set_editor_property("transform_type", unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_LOCAL)
         link(wp, "", tp, "", name)
         return tp
+    if nm == "Sop":
+        # 🔴 外しの回: 画面に見えている面（奥行きの画）の位置を、部品の中の位置へ = 粗い写しでなく本物の機体の面に線を描く
+        wp = ex(m, unreal.MaterialExpressionWorldPosition, x - 520, y); cp = ex(m, unreal.MaterialExpressionCameraPositionWS, x - 520, y + 60)
+        pd = ex(m, unreal.MaterialExpressionPixelDepth, x - 520, y + 120); sd = ex(m, unreal.MaterialExpressionSceneDepth, x - 520, y + 180)
+        cu = custom(m, "return Cp + (Wp - Cp) * (Sdp / max(Pd, 1.0));", unreal.CustomMaterialOutputType.CMOT_FLOAT3, ["Wp", "Cp", "Pd", "Sdp"], x - 260, y, "X2SurfPos")
+        link(wp, "", cu, "Wp", name); link(cp, "", cu, "Cp", name); link(pd, "", cu, "Pd", name); link(sd, "", cu, "Sdp", name)
+        tp = ex(m, unreal.MaterialExpressionTransformPosition, x, y)
+        tp.set_editor_property("transform_source_type", unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_WORLD)
+        tp.set_editor_property("transform_type", unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_LOCAL)
+        link(cu, "", tp, "", name)
+        return tp
     cls = {"Tm": unreal.MaterialExpressionTime, "N": unreal.MaterialExpressionVertexNormalWS, "V": unreal.MaterialExpressionCameraVectorWS, "Wp": unreal.MaterialExpressionWorldPosition,
            "Ts": unreal.MaterialExpressionTwoSidedSign, "Cp": unreal.MaterialExpressionCameraPositionWS, "Pd": unreal.MaterialExpressionPixelDepth, "Sdp": unreal.MaterialExpressionSceneDepth, "Lp": unreal.MaterialExpressionPreSkinnedPosition}.get(nm)
     if cls is None:
@@ -692,7 +703,7 @@ def main():
 # 🔴 VFX の外しの回（docs/96 §6.22・docs/78 §5z-79・Rb 2026-12-28）: 仮の見えの系（<名前>_Pl）と、その材だけを作る道 = 環境の口 XG_PL_ONLY=1。
 #    在る資産は 1 つも作り直さない（前の見え = xgear.CCFxPlain 0 の物はそのまま残る）。全部を作り直す道（main / x2_main）でも同じ系が一緒に出来る
 PL_MATS = ("Dot", "TrHeadR", "TrHeadWR", "TrPulseR", "TrHeavyR", "TrDartR", "TrNeedleR",
-           "PlFlash", "PlFlashS", "PlCharge", "PlStreakM", "PlStreak", "PlStreakG", "PlSpark", "PlSparkC", "PlSparkW", "PlRing", "PlRingG", "PlDotF", "PlDotG", "PlDotH")
+           "PlFlash", "PlFlashS", "PlCharge", "PlStreakM", "PlStreak", "PlStreakG", "PlStreakR", "PlStreakGR", "PlSpark", "PlSparkC", "PlSparkW", "PlRing", "PlRingG", "PlDotF", "PlDotG", "PlDotH")
 
 
 def pl_main():

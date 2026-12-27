@@ -1364,32 +1364,38 @@ namespace
 		const bool bX1 = E.Mat.StartsWith(TEXT("^"));
 		const FString Mb = bX1 ? E.Mat.RightChop(1) : E.Mat;
 		auto To = [&](const TCHAR* Nm) { E.Mat = ((bX1 || bGp) ? FString(TEXT("^")) : FString()) + Nm; return 1; };
+		auto Len = [&](float S) { for (FOv& O : E.Ov) { if (O.Key == TEXT("InitializeParticle.Sprite Size Min") || O.Key == TEXT("InitializeParticle.Sprite Size Max")) { O.B *= S; } } };   // 筋の長さだけ
 		auto Card = [&](float S) { XgScale2(E, TEXT("InitializeParticle.Uniform Sprite Size Min"), S); XgScale2(E, TEXT("InitializeParticle.Uniform Sprite Size Max"), S); };
 		// 三角の欠けの層 = 飾り（主の閃光・輪・筋が残る）→ 外す。影分身が割れた所だけは主の光が無くなる = 丸い閃光に替える
 		if (Mb == TEXT("BurstC@N"))
 		{
-			if (Sys == TEXT("Sk_Pop")) { E = X1Card(TEXT("PlFlash"), 1, 170.f, 200.f, 0.15f, 0.17f); return 1; }
+			if (Sys == TEXT("Sk_Pop")) { E = X1Card(TEXT("PlFlash"), 1, 120.f, 140.f, 0.15f, 0.17f); return 1; }
 			return 2;
 		}
 		if (Sys == TEXT("Kill_Burst") && Mb == TEXT("BurstL")) { return 2; }                                                  // 撃破 = 閃光 + 筋 + 塵 + 床の跡 + 機体の残骸だけ（後から弾ける小さな星は出さない）
 		if (Mb == TEXT("Tongue") && Sys.StartsWith(TEXT("Muzzle")) && Cone0 > 80.f) { return 2; }                            // 砲口 = 丸い閃光 + 前へ走る短い筋（横へ開く刃 = 十字の星に見えた）
-		if (Mb == TEXT("FbBurst")) { Card(0.60f); return To(TEXT("PlFlash")); }
+		if (Mb == TEXT("FbBurst")) { Card(0.45f); return To(TEXT("PlFlash")); }   // 星は面の大半が空・丸は全部が面 = 同じ径だと大きく光る → 径を半分ほどに
 		if (Mb == TEXT("Charge")) { Card(0.80f); return To(TEXT("PlCharge")); }
 		if (Mb == TEXT("BurstG@N")) { Card(0.24f); return To(TEXT("PlDotG@N")); }                                           // 琥珀の昇る粒・沈む粒
 		if (Mb.StartsWith(TEXT("Burst")))
 		{
-			if (Sys == TEXT("Sk_Zone_Heal")) { E = X1Puff(TEXT("PlDotH@N"), 28, 15.f, 33.f, 1.1f, 1.7f, 1200.f, 8.f, 30.f, 320.f); return 1; }   // 回復フィールドの昇る粒 = 回復の緑の丸い粒（湧く所は C++ が床の近くの薄い円盤につぶす = XGearCCFx2::Skill）
-			if (Mb == TEXT("BurstF")) { Card(N0 > 1 ? 0.22f : 0.60f); return To(N0 > 1 ? TEXT("PlDotF") : TEXT("PlFlashS")); }   // 場の昇る粒（チームの色）
+			if (Sys == TEXT("Sk_Zone_Heal")) { E = X1Puff(TEXT("PlDotH@N"), 28, 13.f, 27.f, 1.1f, 1.7f, 1200.f, 8.f, 30.f, 320.f); return 1; }   // 回復フィールドの昇る粒 = 回復の緑の丸い粒（湧く所は C++ が床の近くの薄い円盤につぶす = XGearCCFx2::Skill）
+			if (Mb == TEXT("BurstF")) { Card(N0 > 1 ? 0.22f : 0.45f); return To(N0 > 1 ? TEXT("PlDotF") : TEXT("PlFlashS")); }   // 場の昇る粒（チームの色）
 			if (N0 > 1) { Card(0.30f); return To(TEXT("Dot")); }                                                              // 散らばる小さな星 → 丸い粒
-			Card(Mb == TEXT("BurstK") ? 0.50f : 0.60f);
+			Card(Mb == TEXT("BurstK") ? 0.38f : 0.45f);
 			return To(Mb == TEXT("BurstS") ? TEXT("PlFlashS") : TEXT("PlFlash"));
 		}
 		if (Mb == TEXT("Tongue")) { return To(TEXT("PlStreakM")); }
-		if (Mb == TEXT("TongueS") || Mb == TEXT("TongueF")) { return To(TEXT("PlStreak")); }
-		if (Mb == TEXT("TongueG@N")) { return To(TEXT("PlStreakG@N")); }
-		if (Mb == TEXT("Spark")) { return To(TEXT("PlSpark")); }
-		if (Mb == TEXT("SparkC@N")) { return To(TEXT("PlSparkC@N")); }
-		if (Mb == TEXT("SparkW@N") || Mb == TEXT("SparkR@N")) { return To(TEXT("PlSparkW@N")); }
+		// 1 本 = 柱（床まで届く）/ 4 本より多い = 扇に開く筋（根元を消す・長さも 7 割）
+		if (Mb == TEXT("TongueS") || Mb == TEXT("TongueF")) { if (N0 >= 4) { Len(0.70f); return To(TEXT("PlStreakR")); } return To(TEXT("PlStreak")); }
+		if (Mb == TEXT("TongueG@N")) { if (N0 >= 4) { Len(0.70f); return To(TEXT("PlStreakGR@N")); } return To(TEXT("PlStreakG@N")); }
+		// 飛ぶ火花 = 短い筋（前のくさびは先が細く消える絵 = 同じ長さの線は長い棒に見える）。ジャミングパルスの 26 本は、画面いっぱいの棒の束になった = 数も長さも減らす
+		if (Mb.StartsWith(TEXT("Spark")))
+		{
+			Len(Sys == TEXT("Sk_Pulse") ? 0.30f : 0.62f);
+			if (Sys == TEXT("Sk_Pulse")) { for (FOv& O : E.Ov) { if (O.Key == TEXT("SpawnBurst_Instantaneous.Spawn Count")) { O.A = FMath::Min(O.A, 14.f); } } }
+			return To(Mb == TEXT("Spark") ? TEXT("PlSpark") : (Mb == TEXT("SparkC@N") ? TEXT("PlSparkC@N") : TEXT("PlSparkW@N")));
+		}
 		if (Mb == TEXT("RingG@N")) { return To(TEXT("PlRingG@N")); }
 		if (Mb == TEXT("RingH") || Mb == TEXT("RingK") || Mb == TEXT("RingF") || Mb == TEXT("RingS") || Mb == TEXT("RingT")) { return To(TEXT("PlRing")); }
 		if (Mb == TEXT("Glint")) { Card(0.45f); return To(TEXT("Dot")); }

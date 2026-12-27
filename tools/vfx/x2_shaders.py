@@ -593,6 +593,50 @@ HULLFX = HULLH + (
     " return float4(col, saturate(al) * k);"
 )
 HULLFX_WPO = "return normalize(N) * (P1 > 6.5 ? (P1 > 7.5 ? (P1 > 8.5 ? 5.0 : 9.0) : 6.5) : (P1 > 5.5 ? 0.5 : 5.0));"   # 機体の面から外へ。🔴 g1: 写しは Nanite の代わりの粗いメッシュ = 1.6 cm では本体の細かい面の内に沈んで隠れた → 5 cm
+# ---- 🔴 VFX の外しの回（docs/96 §6.22）: 見えている機体の面に描く線（P1 = 種類: 0 破甲の割れ目 / 1 麻痺の稲妻 / 2 免疫の丸い殻）
+#      足りない訳 = 在る HullFx は粗い写しの面に描く = 本物の面の内に沈んで、ところどころの白い染みにしか写らなかった（昼の撮影 n3 の C03）。ここでは写しを「描く範囲」にだけ使い、線は奥行きの画から戻した本物の面の位置に描く
+#      （奥行きは自分で比べる = 写しの面から 42 cm より離れた物・壁の向こうは描かない）。線の太さは画素の傾きでそろえる（面が斜めの所で太いにじみにならない）
+#      P0 = 部品の倍率（cm に直す）/ P2 = 強さ 0〜1 / P3 = ひびの広がり 0〜1（種類 0）・色 = Col
+HULLLINE = HULLH + (
+    " float k = saturate(P2) * Col.a; float3 col = Col.rgb; float al = 0.0;"
+    " float pxc = max(Pd * 0.00115, 0.05);"
+    " float3 p = Sop * max(P0, 0.01);"
+    " float jump = max(length(ddx(p)), length(ddy(p)));"
+    " if (P1 < 1.5) {"
+    "  float win = (1.0 - smoothstep(24.0, 42.0, abs(Sdp - Pd))) * (1.0 - smoothstep(pxc * 6.0, pxc * 10.0, jump));"   # 奥行きが飛ぶ所（部品の縁）は線にしない
+    "  if (P1 < 0.5) {"
+    "   float3 w3 = float3(H.vn3(p * 0.10), H.vn3(p * 0.10 + 17.3), H.vn3(p * 0.10 + 31.7)) - 0.5;"
+    "   float3 q = (p + w3 * 8.0) / 46.0; float3 ip = floor(q); float3 fp = q - ip; float d1 = 8.0; float d2 = 8.0; float3 v1 = float3(1, 0, 0); float3 v2 = float3(0, 1, 0); float3 qx = ddx(q); float3 qy = ddy(q);"
+    "   [loop] for (int zz = -1; zz <= 1; zz++) { for (int yy = -1; yy <= 1; yy++) { for (int xx = -1; xx <= 1; xx++) {"
+    "    float3 g = float3(xx, yy, zz); float3 v = g + H.h33(ip + g) - fp; float d = length(v); if (d < d1) { d2 = d1; v2 = v1; d1 = d; v1 = v; } else if (d < d2) { d2 = d; v2 = v; } } } }"
+    "   float f = d2 - d1; float3 g3 = v1 / max(d1, 1e-4) - v2 / max(d2, 1e-4);"   # 境の線までの距離の傾きを式で出す（画素の差で出すと、線の真ん中で向きが反転して点線になる）
+    "   float e = f / max(length(float2(dot(g3, qx), dot(g3, qy))), 1e-5);"
+    "   float keep = smoothstep(0.40, 0.56, H.vn3(p * 0.040 + 5.0));"
+    "   float w = max(1.0, 1.15 / pxc) * (0.5 + 0.7 * keep);"
+    "   float nearl = 1.0 - smoothstep(0.10, 0.22, f);"
+    "   float core = (1.0 - smoothstep(w * 0.6, w * 1.5, e)) * keep * nearl; float burn = (1.0 - smoothstep(w * 1.6, w * 3.4, e)) * keep * nearl * 0.75;"
+    "   float rr = P3 * 260.0; float reach = 1.0 - smoothstep(rr - 40.0, rr, length(p));"
+    "   al = max(core, burn) * reach * win;"
+    "   col = lerp(float3(0.02, 0.012, 0.03), Col.rgb * (2.0 + 0.9 * sin(Tm * 4.4)), saturate(core / max(max(core, burn), 1e-4)));"
+    "  } else {"
+    "   float tq = floor(Tm * 14.0); float3 o = float3(tq * 0.73, tq * 1.31, tq * 0.47);"
+    "   float nn = H.vn3(p * 0.018 + o) * 0.70 + H.vn3(p * 0.052 + o * 1.7 + 3.1) * 0.21 + H.vn3(p * 0.13 + 7.7 + o) * 0.09;"
+    "   float f = abs(nn - 0.5); float e = f / max(length(float2(ddx(nn), ddy(nn))), 1e-5);"
+    "   float msk = smoothstep(0.38, 0.52, H.vn3(p * 0.015 + o * 0.9 + 11.0));"
+    "   float w = max(1.1, 1.3 / pxc); float nearl = 1.0 - smoothstep(0.03, 0.09, f);"
+    "   float core = (1.0 - smoothstep(w * 0.6, w * 1.6, e)) * msk * nearl; float glow = (1.0 - smoothstep(w * 1.4, w * 4.2, e)) * msk * nearl * 0.85;"
+    "   al = max(core, glow) * win;"
+    "   col = lerp(Col.rgb * 1.7, float3(1.0, 0.92, 0.60) * 3.2, saturate(core / max(max(core, glow), 1e-4)));"
+    "  }"
+    " } else {"
+    # 丸い殻 = 縁の線（カメラに対して寝た所）+ ごく薄い面。床や機体に触れる所はやわらかく消える
+    "  float ndv = abs(dot(normalize(N), normalize(V)));"
+    "  float rim = smoothstep(0.50, 0.80, 1.0 - ndv);"
+    "  al = (0.10 + 0.90 * rim) * saturate((Sdp - Pd) / 14.0);"
+    "  col = Col.rgb * (1.2 + 1.0 * rim);"
+    " }"
+    " return float4(col, saturate(al) * k);"
+)
 # ---- 壁越しの輪郭（奥行きを見ない = 壁の向こうでも描く）: 縁 + 上から下へ走る走査の線。P2 = 強さ
 XRAY = (
     "float3 n = normalize(N); float ndv = abs(dot(n, normalize(V)));"
@@ -635,6 +679,7 @@ GAPC = {"H": (0.30, 1.0, 0.45), "P": (0.72, 0.52, 1.0), "B": (0.55, 0.85, 1.0), 
         "I": (0.42, 0.84, 1.0), "L": (0.60, 1.0, 0.18)}   # RI1 段 1（X3）: 氷の白い水色（スローフィールド）・黄緑（回復の弾 #B2FF48 = HP の緑 H と別）。前の 4 つ =   # 回復 緑・封印 紫・減速 水色・破甲 橙赤（docs/92 §2）
 MATS.update({
     "HullFx": dict(code=HULLFX, inputs=["Wp", "N", "V", "Tm", "Op"], params=dict(P4), vparams=dict(COLP), wpo=HULLFX_WPO, wpo_inputs=["N"], team=False, usage="mesh", nf=(40.0, 90.0), onesided=True),
+    "HullLine": dict(code=HULLLINE, inputs=["N", "V", "Tm", "Pd", "Sdp", "Sop"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(40.0, 90.0), onesided=True, nodepth=True),   # 🔴 外しの回
     "Xray": dict(code=XRAY, inputs=["Wp", "N", "V", "Tm"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(40.0, 90.0), onesided=True, nodepth=True),
     "Glyph": dict(code=GLYPH, inputs=["UV", "Tm"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(60.0, 140.0)),
     "PlusH": dict(code=sub(PLUS, SATC=v3(*GAPC["H"]), GB=2.6, GC=5.5), inputs=["UV", "Rt", "Sd", "Lin", "Tm"], tex=["Plus"], team=False, seed="world", usage="particle", cap=1.6, nf=(200.0, 300.0)),
@@ -1343,7 +1388,7 @@ MATS.update({
                    team=False, usage="mesh", nf=(60.0, 160.0)),
     "OdPool": dict(code=OD_POOL, inputs=["UV"], tex=["Noise"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(60.0, 140.0)),
 })
-VER = "x2-v57"   # 段 2（docs/78 §5z-15・§5z-17）: 防弾ドーム Dome（絵 Cell・網 DomeS）・オーラの炎 Aura・スキャンの光の壁 ScanWall・機体の写しの種類 7 突進の金 / 8 構えの紫 / 9 破甲の割れ目 ｜ v49（tune3・docs/78 §5z-20）: 防弾ドームの柄 3 種の溶かし切り替え・稲妻・当たった所の白い光（Q0〜Q2）・道の式の視認性の段（P3）
+VER = "x2-v58"   # 段 2（docs/78 §5z-15・§5z-17）: 防弾ドーム Dome（絵 Cell・網 DomeS）・オーラの炎 Aura・スキャンの光の壁 ScanWall・機体の写しの種類 7 突進の金 / 8 構えの紫 / 9 破甲の割れ目 ｜ v49（tune3・docs/78 §5z-20）: 防弾ドームの柄 3 種の溶かし切り替え・稲妻・当たった所の白い光（Q0〜Q2）・道の式の視認性の段（P3）
 
 # 式の入力の型（確かめ用）
 _TYPES = {"UV": "float2", "UV1": "float2", "UV2": "float2", "UV3": "float2", "Rt": "float", "Sd": "float", "Team": "float3", "Lin": "float", "Tm": "float",

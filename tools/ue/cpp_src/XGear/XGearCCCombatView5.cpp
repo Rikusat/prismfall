@@ -248,13 +248,17 @@ void AXGearCCCombatView::DrawX2Drone(const AXGearCCDrone* D, int32 LocalTeam)
 	// 胴 = 立てた結晶（ゆっくり回る）+ 傾いて回る輪 2 本（張り付いている間は速く・大きく）
 	if (XGearCCFx2::Plain(W) && !XGearCCFx2::On(W, 4))
 	{
-		// 🔴 外しの回 12: 平たく丸い暗い胴（機械）+ それを囲む、チームの色の明るい輪 1 本（張り付いている間は速く + 逆に傾いた 2 本目）。当たりの球（半径 70 cm）の内に収まる大きさ
-		X2Draw(K0 | 1, TEXT("X5Ell"), TEXT("ThreadFlat_N"), FTransform(FRotator(0.f, Tm * 40.f, 0.f), P, FVector(0.20f, 0.235f, 0.20f) * K), FLinearColor(0.10f, 0.10f, 0.14f, 1.f), 0.f, 0.f, 1.3f, 0.f);
-		const float SpP = D->bAttached ? 300.f : 140.f, Hr = 10.f * K;
-		for (int32 r = 0; r < (D->bAttached ? 2 : 1); ++r)
+		// 🔴 外しの回 12: 小さく平たい暗い胴（機械）+ それを囲む、チームの色の明るい輪 1 本。輪はいつもカメラの側へ 30° 傾く = 低い追いカメラからも開いた輪に見える。
+		//   張り付いている間は輪が 0.5 秒ごとに締まる。カメラのすぐ前（撃ち出した瞬間・1.5 m）では描かない（黒い円盤が画面の上を覆った）。当たりの球（半径 70 cm）の内に収まる大きさ
+		FVector CamD = P + FVector(1000.f, 0.f, 0.f);
+		if (const APlayerController* PcD = W->GetFirstPlayerController()) { if (PcD->PlayerCameraManager) { CamD = PcD->PlayerCameraManager->GetCameraLocation(); } }
+		const float Kn = K * FMath::Clamp((float(FVector::Dist(CamD, P)) - 150.f) / 250.f, 0.f, 1.f);
+		if (Kn > 0.05f)
 		{
-			const FRotator Rr(r ? -30.f : 18.f, r ? -Tm * SpP * 0.7f + 60.f : Tm * SpP, 0.f);
-			X2Draw(K0 | (2 + r), TEXT("Tube"), TEXT("ThreadFlat_N"), FTransform(Rr, P - Rr.RotateVector(FVector(0.f, 0.f, Hr * 0.5f)), FVector(0.60f * K, 0.60f * K, Hr / 100.f)), FLinearColor(Tc.R, Tc.G, Tc.B, 1.f), 0.f, 0.f, 2.4f, 0.f);
+			X2Draw(K0 | 1, TEXT("X5Ell"), TEXT("ThreadFlat_N"), FTransform(FRotator(0.f, Tm * 40.f, 0.f), P, FVector(0.145f, 0.17f, 0.125f) * Kn), FLinearColor(0.10f, 0.10f, 0.14f, 1.f), 0.f, 0.f, 1.3f, 0.f);
+			const float Bd = D->bAttached ? FMath::Frac(Tm * 2.f) : 1.f, Rd = (0.58f - 0.10f * (1.f - Bd) * (1.f - Bd)) * Kn, Hr = 11.f * Kn;
+			const FRotator Rr(-30.f, float((CamD - P).Rotation().Yaw), 0.f);
+			X2Draw(K0 | 2, TEXT("Tube"), TEXT("ThreadFlat_N"), FTransform(Rr, P - Rr.RotateVector(FVector(0.f, 0.f, Hr * 0.5f)), FVector(Rd, Rd, Hr / 100.f)), FLinearColor(Tc.R, Tc.G, Tc.B, 1.f), 0.f, 0.f, 2.4f, 0.f);
 		}
 		XGearCCFx2::PlainNote(12);
 		return;
