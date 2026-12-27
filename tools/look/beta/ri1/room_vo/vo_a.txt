@@ -1,0 +1,168 @@
+# VFX の外しの回 確認部屋 ②③: 表 1 の 1〜13（作る台本 = tools/look/beta/ri1/scripts/mk_room_vo.py・手で直さない）
+2.50 xgear.CCDemoLabel "はじめ: 次から 1 つずつ出す（押す物なし）"
+# ---- 1  防御崩しの構え（自分と敵）（7.2 秒）
+4.00 xgear.CCDemoLabel "1  防御崩しの構え（自分と敵）"
+4.00 xgear.CCVfxDo me:0:-104:0
+4.05 xgear.CCVfxDo foe:9:2.2
+4.05 xgear.CCVfxDo ally:-14:9
+4.20 xgear.CCVfxDo rdm:me:role:0
+4.20 xgear.CCVfxDo rdm:foe:role:0
+4.60 xgear.CCVfxDo rdm:me:give:brk
+4.60 xgear.CCVfxDo rdm:foe:give:brk
+# ---- 2  加速パネル（自分の物）（5.0 秒）
+11.20 xgear.CCDemoLabel "2  加速パネル（自分の物）"
+11.20 xgear.CCVfxDo me:-14:-100:180
+11.25 xgear.CCVfxDo foe:46:9
+11.25 xgear.CCVfxDo ally:46:-9
+11.40 xgear.CCVfxDo rdm:me:role:2
+11.70 xgear.CCVfxDo rdm:me:give:pan
+11.80 xgear.CCVfxDo rdm:me:use:0
+12.10 xgear.CCVfxDo me:-8:-100:180
+# ---- 3  加速パネル（敵の物 = 縁に線）（5.0 秒）
+16.20 xgear.CCDemoLabel "3  加速パネル（敵の物 = 縁に線）"
+16.20 xgear.CCVfxDo me:-10:-108:180
+16.25 xgear.CCVfxDo foe:9:0
+16.40 xgear.CCVfxDo rdm:foe:role:2
+16.70 xgear.CCVfxDo rdm:foe:give:pan
+16.80 xgear.CCVfxDo rdm:foe:use:0
+17.10 xgear.CCVfxDo foe:26:4
+# ---- 4  回復フィールド（自分の物 = 切れ目の無い線）（5.4 秒）
+21.20 xgear.CCDemoLabel "4  回復フィールド（自分の物 = 切れ目の無い線）"
+21.20 xgear.CCVfxDo me:-14:-104:180
+21.25 xgear.CCVfxDo foe:46:9
+21.25 xgear.CCVfxDo ally:7:4
+21.40 xgear.CCVfxDo rdm:me:role:2
+21.50 xgear.CCVfxDo ult:me:100
+21.70 xgear.CCVfxDo key:f:0.15
+# ---- 4  回復フィールド（敵の物 = 途切れた線）（5.6 秒）
+26.60 xgear.CCDemoLabel "4  回復フィールド（敵の物 = 途切れた線）"
+26.60 xgear.CCVfxDo me:6:-104:0
+26.65 xgear.CCVfxDo foe:19:0
+26.65 xgear.CCVfxDo ally:-14:9
+27.00 xgear.CCVfxDo foeskill:f:2:0.15
+# ---- 5  封印（敵に）（5.0 秒）
+32.20 xgear.CCDemoLabel "5  封印（敵に）"
+32.20 xgear.CCVfxDo me:0:-104:0
+32.25 xgear.CCVfxDo foe:6:2
+32.70 xgear.CCVfxDo skill:e:4:0.15
+# ---- 7  麻痺 → 6  減速 → 8  麻痺の後の免疫（敵に）（7.6 秒）
+37.20 xgear.CCDemoLabel "7  麻痺 → 6  減速 → 8  麻痺の後の免疫（敵に）"
+37.20 xgear.CCVfxDo me:0:-104:0
+37.25 xgear.CCVfxDo foe:6.5:1.2
+37.60 xgear.CCVfxDo skill:e:2:1.7:foe
+# ---- 7  麻痺 → 8  免疫（自分が受けた時）（6.0 秒）
+44.80 xgear.CCDemoLabel "7  麻痺 → 8  免疫（自分が受けた時）"
+44.80 xgear.CCVfxDo me:0:-104:0
+44.85 xgear.CCVfxDo foe:9:0.6
+45.20 xgear.CCVfxDo foeskill:e:2:1.7
+# ---- 9  制圧 2 倍の印（自分と味方の足元）（6.4 秒）
+50.80 xgear.CCDemoLabel "9  制圧 2 倍の印（自分と味方の足元）"
+50.80 xgear.CCVfxDo me:0:-104:0
+50.85 xgear.CCVfxDo foe:24:9
+50.85 xgear.CCVfxDo ally:8:-4
+51.30 xgear.CCVfxDo skill:f:0:0.15
+# ---- 10  透明になれない 3 秒（自機だけに見える）（5.4 秒）
+57.20 xgear.CCDemoLabel "10  透明になれない 3 秒（自機だけに見える）"
+57.20 xgear.CCVfxDo me:0:-104:0
+57.25 xgear.CCVfxDo foe:20:4
+57.25 xgear.CCVfxDo ally:-14:9
+57.50 xgear.CCVfxDo skill:alt:4:1.5
+58.70 xgear.CCVfxDo hit:me:60
+# ---- 11  着地を指す 5 秒（自機だけに見える）（9.4 秒）
+62.60 xgear.CCDemoLabel "11  着地を指す 5 秒（自機だけに見える）"
+62.60 xgear.CCVfxDo me:0:-104:40
+62.65 xgear.CCVfxDo foe:46:9
+62.70 xgear.CCVfxDo rdm:me:role:3
+63.10 xgear.CCVfxDo key:alt:0.25
+64.20 xgear.CCProtoKeys w
+65.80 xgear.CCProtoKeys
+66.00 xgear.CCVfxDo en:me:4
+# ---- 12  追尾ドローン → 13  張り付き（敵に）（7.0 秒）
+72.00 xgear.CCDemoLabel "12  追尾ドローン → 13  張り付き（敵に）"
+72.00 xgear.CCVfxDo me:0:-104:0
+72.05 xgear.CCVfxDo foe:9:2
+72.50 xgear.CCVfxDo skill:e:3:0.15:foe
+79.00 xgear.CCDemoLabel "1 巡 終わり = もう 1 巡 出す"
+# ---- 1  防御崩しの構え（自分と敵）（7.2 秒）
+82.00 xgear.CCDemoLabel "1  防御崩しの構え（自分と敵）"
+82.00 xgear.CCVfxDo me:0:-104:0
+82.05 xgear.CCVfxDo foe:9:2.2
+82.05 xgear.CCVfxDo ally:-14:9
+82.20 xgear.CCVfxDo rdm:me:role:0
+82.20 xgear.CCVfxDo rdm:foe:role:0
+82.60 xgear.CCVfxDo rdm:me:give:brk
+82.60 xgear.CCVfxDo rdm:foe:give:brk
+# ---- 2  加速パネル（自分の物）（5.0 秒）
+89.20 xgear.CCDemoLabel "2  加速パネル（自分の物）"
+89.20 xgear.CCVfxDo me:-14:-100:180
+89.25 xgear.CCVfxDo foe:46:9
+89.25 xgear.CCVfxDo ally:46:-9
+89.40 xgear.CCVfxDo rdm:me:role:2
+89.70 xgear.CCVfxDo rdm:me:give:pan
+89.80 xgear.CCVfxDo rdm:me:use:0
+90.10 xgear.CCVfxDo me:-8:-100:180
+# ---- 3  加速パネル（敵の物 = 縁に線）（5.0 秒）
+94.20 xgear.CCDemoLabel "3  加速パネル（敵の物 = 縁に線）"
+94.20 xgear.CCVfxDo me:-10:-108:180
+94.25 xgear.CCVfxDo foe:9:0
+94.40 xgear.CCVfxDo rdm:foe:role:2
+94.70 xgear.CCVfxDo rdm:foe:give:pan
+94.80 xgear.CCVfxDo rdm:foe:use:0
+95.10 xgear.CCVfxDo foe:26:4
+# ---- 4  回復フィールド（自分の物 = 切れ目の無い線）（5.4 秒）
+99.20 xgear.CCDemoLabel "4  回復フィールド（自分の物 = 切れ目の無い線）"
+99.20 xgear.CCVfxDo me:-14:-104:180
+99.25 xgear.CCVfxDo foe:46:9
+99.25 xgear.CCVfxDo ally:7:4
+99.40 xgear.CCVfxDo rdm:me:role:2
+99.50 xgear.CCVfxDo ult:me:100
+99.70 xgear.CCVfxDo key:f:0.15
+# ---- 4  回復フィールド（敵の物 = 途切れた線）（5.6 秒）
+104.60 xgear.CCDemoLabel "4  回復フィールド（敵の物 = 途切れた線）"
+104.60 xgear.CCVfxDo me:6:-104:0
+104.65 xgear.CCVfxDo foe:19:0
+104.65 xgear.CCVfxDo ally:-14:9
+105.00 xgear.CCVfxDo foeskill:f:2:0.15
+# ---- 5  封印（敵に）（5.0 秒）
+110.20 xgear.CCDemoLabel "5  封印（敵に）"
+110.20 xgear.CCVfxDo me:0:-104:0
+110.25 xgear.CCVfxDo foe:6:2
+110.70 xgear.CCVfxDo skill:e:4:0.15
+# ---- 7  麻痺 → 6  減速 → 8  麻痺の後の免疫（敵に）（7.6 秒）
+115.20 xgear.CCDemoLabel "7  麻痺 → 6  減速 → 8  麻痺の後の免疫（敵に）"
+115.20 xgear.CCVfxDo me:0:-104:0
+115.25 xgear.CCVfxDo foe:6.5:1.2
+115.60 xgear.CCVfxDo skill:e:2:1.7:foe
+# ---- 7  麻痺 → 8  免疫（自分が受けた時）（6.0 秒）
+122.80 xgear.CCDemoLabel "7  麻痺 → 8  免疫（自分が受けた時）"
+122.80 xgear.CCVfxDo me:0:-104:0
+122.85 xgear.CCVfxDo foe:9:0.6
+123.20 xgear.CCVfxDo foeskill:e:2:1.7
+# ---- 9  制圧 2 倍の印（自分と味方の足元）（6.4 秒）
+128.80 xgear.CCDemoLabel "9  制圧 2 倍の印（自分と味方の足元）"
+128.80 xgear.CCVfxDo me:0:-104:0
+128.85 xgear.CCVfxDo foe:24:9
+128.85 xgear.CCVfxDo ally:8:-4
+129.30 xgear.CCVfxDo skill:f:0:0.15
+# ---- 10  透明になれない 3 秒（自機だけに見える）（5.4 秒）
+135.20 xgear.CCDemoLabel "10  透明になれない 3 秒（自機だけに見える）"
+135.20 xgear.CCVfxDo me:0:-104:0
+135.25 xgear.CCVfxDo foe:20:4
+135.25 xgear.CCVfxDo ally:-14:9
+135.50 xgear.CCVfxDo skill:alt:4:1.5
+136.70 xgear.CCVfxDo hit:me:60
+# ---- 11  着地を指す 5 秒（自機だけに見える）（9.4 秒）
+140.60 xgear.CCDemoLabel "11  着地を指す 5 秒（自機だけに見える）"
+140.60 xgear.CCVfxDo me:0:-104:40
+140.65 xgear.CCVfxDo foe:46:9
+140.70 xgear.CCVfxDo rdm:me:role:3
+141.10 xgear.CCVfxDo key:alt:0.25
+142.20 xgear.CCProtoKeys w
+143.80 xgear.CCProtoKeys
+144.00 xgear.CCVfxDo en:me:4
+# ---- 12  追尾ドローン → 13  張り付き（敵に）（7.0 秒）
+150.00 xgear.CCDemoLabel "12  追尾ドローン → 13  張り付き（敵に）"
+150.00 xgear.CCVfxDo me:0:-104:0
+150.05 xgear.CCVfxDo foe:9:2
+150.50 xgear.CCVfxDo skill:e:3:0.15:foe
+157.00 xgear.CCDemoLabel "終わり（窓を閉じてよい）"

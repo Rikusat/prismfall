@@ -1391,11 +1391,11 @@ void AXGearCCCombatView::TickGap(float Dt)
 							if (bPl)
 							{
 								// 🔴 外しの回 13: 爪の代わりに、平行に下りる細い線 2 本（輪の左右の端 → 船体）+ 吸い付いた所の小さい輪。ひじで折れた線は、相手の頭の上の五角形の囲みに見えた
-								const FVector Tp2 = Dp + Sv * (30.f * Szd), Bt2 = Hc + Sv * (30.f * Szd) - FVector(0.f, 0.f, 8.f);
-								// 自機に付いた時だけ、線は船体の側の 3 割・細く・薄く（追いカメラでは、照準の左右に太い縦の棒が 2 本立った）。吸い付いた所の輪は小さく残す
 								const bool bMeT = (Tg == Me);
-								const FVector Up2 = bMeT ? FMath::Lerp(Bt2, Tp2, 0.28f) : Tp2;
-								LineT(GK(D, 64 + sd * 8), Up2, FMath::Lerp(Up2, Bt2, Grip), A1(Tc, bMeT ? 0.65f : 1.f), (bMeT ? 3.4f : 5.f) * Szd, bMeT ? 1.f : 0.f);
+								const float Sp2 = (bMeT ? 62.f : 30.f) * Szd;   // 自機に付いた時は、線を輪の端の外（照準の左右から離す）へ広げる
+								const FVector Tp2 = Dp + Sv * Sp2, Bt2 = Hc + Sv * Sp2 - FVector(0.f, 0.f, 8.f);
+								// 自機に付いた時だけ、細く薄く（追いカメラでは、照準の左右に太い縦の棒が 2 本立った）。船体の側だけに短く切ると「棒の付いた輪」に見えた = ドローンの輪から船体まで通す
+								LineT(GK(D, 64 + sd * 8), Tp2, FMath::Lerp(Tp2, Bt2, Grip), A1(Tc, bMeT ? 0.60f : 1.f), (bMeT ? 2.2f : 5.f) * Szd, 0.f);
 								const FVector Tc2 = (CamP - Bt2).GetSafeNormal();
 								X2Draw(GK(D, 60 + sd), TEXT("Ring"), TEXT("ThreadFlat_N"), FTransform(FaceZ(Tc2), Bt2 + Tc2 * 25.f, FVector((0.15f + 0.06f * (1.f - Bu)) * Szd * (bMeT ? 0.62f : 1.f))), A1(Tc, Grip), 0.f, 0.f, 2.4f, 0.f);
 								if (sd == 0) { XGearCCFx2::PlainNote(13); }
@@ -1592,8 +1592,9 @@ void AXGearCCCombatView::TickGap(float Dt)
 				if (bPl)
 				{
 					// 🔴 外しの回 11: 残りの秒で両端から縮む弧の線（自機の後ろの上・カメラへ向く・最後の 1/6 で瞬く）
-					const FVector Oc = OwnOn(0.5f, 0.30f, Mp + FVector(0.f, 0.f, 40.f));
-					const float Ra = 27.f * OwnSz(Oc), Ha = 1.75f * Rem, Bl = (Fr6 < 1.f) ? (0.3f + 0.7f * float(FMath::Frac(Tw * 7.f) > 0.5f)) : 1.f;
+					const FVector Oh = OwnOn(0.5f, 0.30f, Mp + FVector(0.f, 0.f, 40.f));
+					const FVector Oc = Oh - OwnCU * (11.f * OwnSz(Oh));   // 弧の頂が案内の字（着地の場所を照準で指す）に重なっていた = 字の下へ
+					const float Ra = 26.f * OwnSz(Oc), Ha = 1.75f * Rem, Bl = (Fr6 < 1.f) ? (0.3f + 0.7f * float(FMath::Frac(Tw * 7.f) > 0.5f)) : 1.f;
 					auto Ap = [&](float u) { const float a = Ha * (2.f * u - 1.f); return Oc + (OwnCR * FMath::Sin(a) + OwnCU * FMath::Cos(a)) * Ra; };
 					for (int32 q = 0; q < 8 && Ha > 0.02f; ++q) { LineT(GK(Me, 310 + q), Ap(float(q) / 8.f), Ap(float(q + 1) / 8.f), A1(CEnergy, Bl), 4.6f * OwnSz(Oc)); }
 					XGearCCFx2::PlainNote(11);
