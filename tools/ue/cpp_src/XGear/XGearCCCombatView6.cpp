@@ -313,6 +313,24 @@ void AXGearCCCombatView::TickGap(float Dt)
 		if (L < 1.f) { return; }
 		X2Draw(Key, TEXT("Ribbon"), TEXT("Thread_N"), FTransform(D.Rotation(), A, FVector(L / 100.f, WCm / 100.f, 1.f)), C, FMath::Max(L, 100.f), Tp, Core, 0.f);
 	};
+	// 塗りの稲妻 = 折れ線（節ごとに 1 本の塗りの線）。前の光の帯（Bolt）は明るい床の前で淡いクリーム色に溶けた
+	auto BoltT = [&](uint64 Key, const FVector& A, const FVector& B, const FLinearColor& C, float WCm, int32 N, float Amp, float Seed)
+	{
+		const FVector D = B - A; const float L = float(D.Size());
+		if (L < 5.f) { return; }
+		const FVector Dn = D / L;
+		FVector Sd = FVector::CrossProduct(Dn, (CamP - A).GetSafeNormal()).GetSafeNormal();
+		if (Sd.IsNearlyZero()) { Sd = FVector::CrossProduct(Dn, FVector::UpVector).GetSafeNormal(); }
+		FVector Pv = A;
+		for (int32 k = 1; k <= N; ++k)
+		{
+			const float U = float(k) / float(N);
+			const float J = (k == N) ? 0.f : (((k & 1) ? 1.f : -1.f) * (0.45f + 0.55f * FMath::Frac(FMath::Sin(float(k) * 12.9898f + Seed * 78.233f) * 43758.5f))) * Amp;
+			const FVector Cu = A + D * U + Sd * J;
+			LineT(Key + uint64(k - 1), Pv, Cu, C, WCm, 0.f, 2.6f);
+			Pv = Cu;
+		}
+	};
 	// 🔴 r4: 自機に付ける印は画面の位置から置く（批評 r3: 船体の上 22 cm・翼の外 30 cm の灯は、追いカメラ〔アーム 3 m・ピッチ −8°〕から地平の高さ =
 	//   照準の真上・遠くの味方の横に写り、「どの機体にも付かず遠くに浮く結晶」に読まれた）。画面の割合（Fx 左 0 → 右 1・Fy 上 0 → 下 1）の視線と、
 	//   自機の船体の上面の高さの水平面の交わる所に置く = その視線で面より手前は船体より上 = 自機の陰に隠れない。外れた時（壁でカメラが寄った等）は前の置き方
@@ -474,29 +492,15 @@ void AXGearCCCombatView::TickGap(float Dt)
 				if (St & 8)
 				{
 					const float Ag = Tw - G.BreakAt;
-					if (GXGearCCFxStatusShell != 0) X2DrawSM(GK(P, 1), Bm, TEXT("HullFx_N"), Bt, bTn ? CBreakW : CBreak, 0.f, bTn ? 9.f : 0.f, (bTn ? 0.85f : 0.70f) * OwnK, GEo(Ag / 0.25f));   // r4: 相手の赤を残す
+					// 🔴 外しの回 18: 機体の表面の割れ目の光だけを出す（線 0.90 + 縁 0.10 = 機体をかたどるもや〔tune9 で切った物〕ではない）。飛ぶ結晶は出さない
+					if (bPl || GXGearCCFxStatusShell != 0) X2DrawSM(GK(P, 1), Bm, TEXT("HullFx_N"), Bt, bTn ? CBreakW : CBreak, 0.f, bTn ? 9.f : 0.f, (bPl ? 1.f : (bTn ? 0.85f : 0.70f)) * OwnK, GEo(Ag / 0.25f));   // r4: 相手の赤を残す
+					if (bPl) { XGearCCFx2::PlainNote(18); }
 					if (bTn) { ++NTn[11]; }
 					if (!bOwn)   // 🔴 段 2: 浮く板は色を付けない（Ric「相手が金色になる」= 白に近い薄紫）
 					{
 						const float Pk = GEo(Ag / 0.35f);   // 剥がれる（減速）
 						const float Fl7 = bTn ? FMath::Clamp(Ag / 0.7f, 0.f, 1.f) : 0.f;   // 批評 r2・敵役: 段 2 = はがれて落ちる（浮いたままは砂利に見えた）
-						if (bPl)
-						{
-							// 🔴 外しの回 18: 船体の上に止まった、短い割れ目の線 2 本（前の左の角と後ろの右の角 = どちらから見ても 1 本は見える）。飛ぶ結晶は出さない
-							const float Ca = 0.80f + 0.20f * FMath::Sin(Tw * 5.f);
-							for (int32 c = 0; c < 2; ++c)
-							{
-								const float Sg = (c == 0) ? 1.f : -1.f;
-								const FVector Qc[4] = { FVector(Sg * Ext.X * 0.06f, -Sg * Ext.Y * 0.10f, Ext.Z + 6.f), FVector(Sg * Ext.X * 0.40f, -Sg * Ext.Y * 0.28f, Ext.Z + 6.f),
-								                        FVector(Sg * Ext.X * 0.46f, -Sg * Ext.Y * 0.62f, Ext.Z * 0.9f + 6.f), FVector(Sg * Ext.X * 0.86f, -Sg * Ext.Y * 0.84f, Ext.Z * 0.35f) };
-								for (int32 s = 0; s < 3; ++s)
-								{
-									const float Gs = FMath::Clamp(Pk * 3.f - float(s), 0.f, 1.f);   // 走る = 根元から先へ伸びる
-									if (Gs > 0.02f) { LineT(GK(P, 300 + c * 3 + s), Pos + Yq.RotateVector(Qc[s]), Pos + Yq.RotateVector(FMath::Lerp(Qc[s], Qc[s + 1], Gs)), A1(CBreakW, Ca), (6.5f - 1.4f * float(s)) * Sz, 0.f, 2.2f); }
-								}
-							}
-							XGearCCFx2::PlainNote(18);
-						}
+
 						for (int32 k = 0; k < 4 && Fl7 < 1.f && !bPl; ++k)
 						{
 							const float An = float(k) * 1.5708f + 0.6f + 0.22f * FMath::Sin(Tw * 0.9f + float(k));
@@ -571,8 +575,16 @@ void AXGearCCCombatView::TickGap(float Dt)
 								const float Sg = (sd == 0) ? -1.f : 1.f;
 								const FVector Wa = OwnOn(0.5f + Sg * (0.22f + 0.04f * Hs(1.f + float(sd))), 0.38f + 0.04f * Hs(2.f + float(sd)), Pos + Yq.RotateVector(La));
 								const FVector Wb = OwnOn(0.5f + Sg * (0.11f + 0.03f * Hs(3.f + float(sd))), 0.28f + 0.04f * Hs(4.f + float(sd)), Pos + Yq.RotateVector(Lb));
-								Bolt(GK(P, 88 + sd * 4), Wa, Wb, FLinearColor(CStun.R * 0.80f, CStun.G * 0.62f, CStun.B * 0.5f, 1.f), 5.f, 3, 9.f, Tq + float(sd) * 3.1f, 0.85f);
+								if (bPl) { BoltT(GK(P, 88 + sd * 4), Wa, Wb, FLinearColor(1.f, 0.44f, 0.03f, 1.f), 5.f, 3, 10.f, Tq + float(sd) * 3.1f); }
+								else Bolt(GK(P, 88 + sd * 4), Wa, Wb, FLinearColor(CStun.R * 0.80f, CStun.G * 0.62f, CStun.B * 0.5f, 1.f), 5.f, 3, 9.f, Tq + float(sd) * 3.1f, 0.85f);
 							}
+							continue;
+						}
+						if (bPl)
+						{
+							// 🔴 外しの回 7: 機体に走る稲妻（琥珀の塗りの折れ線 3 本・1/12 秒ごとに場所が替わる）。見える船体は当たりの箱より小さい = 箱の 0.78 倍の内・上の面の近くを通す
+							const FVector Lk(0.78f, 0.78f, 0.62f);
+							BoltT(GK(P, 88 + b * 4), Pos + Yq.RotateVector(La * Lk), Pos + Yq.RotateVector(Lb * Lk), FLinearColor(1.f, 0.44f, 0.03f, 1.f), 9.f * Sz, 4, 26.f, Tq + float(b) * 3.1f);
 							continue;
 						}
 						Bolt(GK(P, 88 + b * 4), Pos + Yq.RotateVector(La), Pos + Yq.RotateVector(Lb), A1(CStun, 1.f), 10.f * Sz, 4, 24.f, Tq + float(b) * 3.1f);
@@ -602,11 +614,11 @@ void AXGearCCCombatView::TickGap(float Dt)
 					{
 						// 🔴 外しの回 5: 船体を締める帯の輪 2 本（逆に傾いた 2 本。付いた瞬間に外から締まって止まる・1 秒ごとに軽く締め直す）= 足元の斜線の輪・杭・鎖の代わり
 						const float Sq = 1.f - 0.06f * FMath::Exp(-6.f * FMath::Frac(Tw - G.SealAt));
-						const float Rb = Rh * (bOwn ? 0.96f : 1.02f) * (1.f + 1.1f * (1.f - In)) * Sq;
+						const float Rb = Rh * (bOwn ? 0.80f : 1.02f) * (1.f + 1.1f * (1.f - In)) * Sq;
 						for (int32 b = 0; b < 2; ++b)
 						{
 							const float Sg = b ? -1.f : 1.f;
-							Belt(GK(P, 104 + b), Pos + FVector(0.f, 0.f, Ext.Z * 0.15f), FRotator(15.f * Sg, float(P->GetActorRotation().Yaw) + 40.f + Tw * 24.f * Sg, 0.f), Rb, bOwn ? 6.f : 11.f * Sz, A1(CSealD, (bOwn ? 0.8f : 1.f) * In));
+							Belt(GK(P, 104 + b), Pos + FVector(0.f, 0.f, Ext.Z * (bOwn ? -0.60f : 0.15f)), FRotator((bOwn ? 8.f : 15.f) * Sg, float(P->GetActorRotation().Yaw) + 40.f + Tw * 24.f * Sg, 0.f), Rb, bOwn ? 6.f : 11.f * Sz, A1(CSealD, (bOwn ? 0.8f : 1.f) * In));
 						}
 						XGearCCFx2::PlainNote(5);
 					}
@@ -641,7 +653,8 @@ void AXGearCCCombatView::TickGap(float Dt)
 						// 🔴 外しの回 8: 船体を覆う低い丸い殻の光 1 枚（機体の形はなぞらない）。残りの秒で低くなり、最後の 0.8 秒は瞬く
 						const float Bl8 = (Rem < 0.16f) ? (0.35f + 0.65f * float(FMath::Frac(Tw * 6.f) > 0.5f)) : 1.f;
 						const float Rs8 = Rh * 1.14f;
-						X2Draw(GK(P, 108), TEXT("DomeS"), TEXT("HullFx_N"), FTransform(FRotator(0.f, Tw * 14.f, 0.f), Pos - FVector(0.f, 0.f, Ext.Z * 0.95f), FVector(Rs8 / 100.f, Rs8 / 100.f, (Ext.Z * 2.f + 34.f) * (0.50f + 0.50f * Rem) / 100.f)), CImmune, 0.f, 6.f, (0.55f + 0.45f * Fl) * Bl8 * (bOwn ? 0.35f : 1.f), 0.f);
+						X2Draw(GK(P, 108), TEXT("DomeS"), TEXT("HullFx_N"), FTransform(FRotator(0.f, Tw * 14.f, 0.f), Pos - FVector(0.f, 0.f, Ext.Z * 0.95f), FVector(Rs8 / 100.f, Rs8 / 100.f, (Ext.Z * 2.f + 34.f) * (0.50f + 0.50f * Rem) / 100.f)), FLinearColor(1.f, 0.56f, 0.05f, 1.f), 0.f, 6.f, (0.80f + 0.20f * Fl) * Bl8 * (bOwn ? 0.35f : 1.f), 0.f);
+						Belt(GK(P, 109), Pos - FVector(0.f, 0.f, Ext.Z * 0.95f), FRotator::ZeroRotator, Rs8, bOwn ? 5.f : 6.f * Sz, FLinearColor(1.f, 0.56f, 0.05f, (bOwn ? 0.6f : 1.f) * Bl8), 2.0f);   // 殻の縁（床の側）の細い線 = 明るい床の前でも殻の形が読める
 						XGearCCFx2::PlainNote(8);
 					}
 					if (Nv < G.ImmuneN && !bPl) { Shards(Pos + FVector(0.f, 0.f, Ext.Z * 0.5f + 30.f), 3, 260.f, 0.18f, 0.45f, CImmune); }
@@ -790,7 +803,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 				if (bPl)
 				{
 					// 🔴 外しの回 17: 後ろへ伸びる光の帯（真ん中の太い 1 本 + 下の翼の端の細い 2 本）
-					X2Draw(GK(P, 220), TEXT("Ribbon"), TEXT("HoloThread_N"), FTransform(Rb8, Pos - Vd * (Ext.X * 0.55f) + FVector(0.f, 0.f, Ext.Z * 0.35f), FVector(FMath::Max(4.8f * Kd, 0.05f), 1.05f, 1.f)), FLinearColor(CGoldA.R, CGoldA.G, CGoldA.B, 0.90f * Kd), 480.f, 1.f, 1.f, 0.f);
+					X2Draw(GK(P, 220), TEXT("Ribbon"), TEXT("HoloThread_N"), FTransform(Rb8, Pos - Vd * (Ext.X * 0.55f) + FVector(0.f, 0.f, Ext.Z * 0.35f), FVector(FMath::Max(4.8f * Kd, 0.05f), 0.62f, 1.f)), FLinearColor(CGoldA.R, CGoldA.G, CGoldA.B, 0.80f * Kd * FMath::Clamp((float(FVector::Dist(CamP, Pos)) - 250.f) / 500.f, 0.f, 1.f)), 480.f, 1.f, 1.f, 0.f);   // すぐ横を抜ける 0.1 秒、金の帯が画面の左を覆った = 細く・2.5〜7.5 m で薄く
 					XGearCCFx2::PlainNote(17);
 				}
 				for (int32 k = 0; k < 4 && !bPl; ++k)
@@ -818,7 +831,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 						Belt(GK(P, 230), Bf + FVector(0.f, 0.f, 5.f), FRotator::ZeroRotator, Rh * 1.26f * (0.55f + 0.45f * EndA) * (1.5f - 0.5f * InA), bOwn ? 7.f : 9.f * Sz, FLinearColor(0.42f, 0.16f, 1.f, (bOwn ? 0.85f : 1.f) * InA));
 						const FVector Md = bOwn ? CamR.Vector() : P->GetActorForwardVector();
 						const FVector Mz = P->MuzzleWorld(Md);
-						X2Draw(GK(P, 231), TEXT("Ring"), TEXT("HoloFlat_N"), FTransform(FaceZ(Md), Mz, FVector((bOwn ? 0.17f : 0.24f * Sz) * (0.92f + 0.08f * FMath::Sin(Tw * 9.f)) * (0.4f + 0.6f * EndA) * (1.8f - 0.8f * InA))), FLinearColor(0.62f, 0.36f, 1.f, (bOwn ? 0.8f : 1.f) * InA), 0.f, 0.f, 1.8f, 0.f);
+						X2Draw(GK(P, 231), TEXT("Ring"), TEXT("ThreadFlat_N"), FTransform(FaceZ(Md), Mz, FVector((bOwn ? 0.17f : 0.24f * Sz) * (0.92f + 0.08f * FMath::Sin(Tw * 9.f)) * (0.4f + 0.6f * EndA) * (1.8f - 0.8f * InA))), FLinearColor(0.42f, 0.16f, 1.f, (bOwn ? 0.7f : 1.f) * InA), 0.f, 0.f, 2.6f, 0.f);
 						XGearCCFx2::PlainNote(1);
 					}
 					for (int32 k = 0; k < 6 && !bPl; ++k)
@@ -876,7 +889,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 		{
 			// 🔴 外しの回 14: 頭上の小さい輪（カメラへ向く・味方にだけ出る所は前と同じ）
 			const FVector Hp4 = Pos + FVector(0.f, 0.f, Ext.Z + 70.f + 6.f * FMath::Sin(Tw * 3.f));
-			X2Draw(GK(P, 241), TEXT("Ring"), TEXT("ThreadFlat_N"), FTransform(FaceZ(CamP - Hp4), Hp4, FVector(0.27f * Sz * (1.f + 0.06f * FMath::Sin(Tw * 4.f)))), FLinearColor(0.80f, 0.92f, 1.f, 1.f), 0.f, 0.f, 1.7f, 0.f);
+			X2Draw(GK(P, 241), TEXT("Ring"), TEXT("ThreadFlat_N"), FTransform(FaceZ(CamP - Hp4), Hp4, FVector(0.27f * Sz * (1.f + 0.06f * FMath::Sin(Tw * 4.f)))), FLinearColor(0.80f, 0.92f, 1.f, 1.f), 0.f, 0.f, 3.4f, 0.f);
 			XGearCCFx2::PlainNote(14);
 		}
 		else X2Draw(GK(P, 241), TEXT("Crystal_0"), TEXT("CrystalS_N"), FTransform(FRotator(90.f, Tw * 120.f, 0.f), Pos + FVector(0.f, 0.f, Ext.Z + 70.f + 6.f * FMath::Sin(Tw * 3.f)), FVector(1.25f, 1.5f, 1.5f)), FLinearColor(0.80f, 0.92f, 1.f, 1.f));
@@ -1268,9 +1281,9 @@ void AXGearCCCombatView::TickGap(float Dt)
 			const float In = GEo((Tw - L.T0) / 0.30f);
 			const FLinearColor Tc = A1(XGearCCCfg::TeamColor(Lt, Lt), 1.f);
 			const FVector Lc(Lp.Pos.X, Lp.Pos.Y, L.FloorZ + 6.f);
-			X2Draw(GK(Who, 40), TEXT("RingMid"), TEXT("FloorRing_N"), FTransform(FRotator(0.f, Tw * 25.f, 0.f), Lc + FVector(0.f, 0.f, 10.f), FVector(2.5f * (1.f + 0.6f * (1.f - In)))), Tc, 20.f, -1.4f, 0.85f * In, 1.f);
+			X2Draw(GK(Who, 40), TEXT("RingMid"), TEXT("FloorRing_N"), FTransform(FRotator(0.f, Tw * 25.f, 0.f), Lc + FVector(0.f, 0.f, 10.f), FVector(2.5f * (1.f + 0.6f * (1.f - In)))), Tc, 20.f, -1.4f, (bPl ? 1.15f : 0.85f) * In, 1.f);
 			X2Draw(GK(Who, 41), TEXT("Disc"), TEXT("FloorDisc_N"), FTransform(FRotator::ZeroRotator, Lc - FVector(0.f, 0.f, 2.f), FVector(1.15f + 0.12f * FMath::Sin(Tw * 6.f))), A1(Tc, 0.6f), 12.f, -1.0f, 0.75f * In, 0.8f);
-			Strip(GK(Who, 42), Lc, Lc + FVector(0.f, 0.f, 300.f * In), FLinearColor(Tc.R * 0.6f, Tc.G * 0.6f, Tc.B * 0.6f, 0.55f), 40.f, 2.f, 1.f, 0.85f);   // r5: 「照準の縦の線に重なって照準の一部に見える」（批評 r4）= 低く薄く   // r3: Column_N は写らなかった（段の下でも柱の上が見える）
+			Strip(GK(Who, 42), Lc, Lc + FVector(0.f, 0.f, 300.f * In), FLinearColor(Tc.R * 0.6f, Tc.G * 0.6f, Tc.B * 0.6f, bPl ? 0.85f : 0.55f), 40.f, 2.f, 1.f, 0.85f);   // r5: 「照準の縦の線に重なって照準の一部に見える」（批評 r4）= 低く薄く   // r3: Column_N は写らなかった（段の下でも柱の上が見える）
 			// 🔴 r4: 「相手の飛行と同じ縦の帯・地面のどこを指すか見えない」（批評 r3）= 柱を下る矢じり 3 つ（下向きの結晶・加速して床へ）= 「ここへ降りる」
 			if (bPl) { XGearCCFx2::PlainNote(15); }   // 🔴 外しの回 15: 床の輪 + 薄い光の柱だけ（下る結晶 3 つを外した）
 			for (int32 k = 0; k < 3 && !bPl; ++k)
@@ -1905,7 +1918,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 			case GxDronePop:
 			{
 				const float S = 1.f - GEi(FMath::Clamp(K / 0.38f, 0.f, 1.f));
-				if (bPl) { if (S > 0.02f) { X2Draw(F.Key, TEXT("X5Ell"), TEXT("ThreadFlat_N"), FTransform(FRotator(0.f, Tw * 360.f, 0.f), F.A, FVector(0.26f, 0.30f, 0.30f) * S), F.Col, 0.f, 0.f, 1.5f, 0.f); } }   // 🔴 外しの回 12: 丸い胴が縮んで消える
+				if (bPl) { if (S > 0.02f) { X2Draw(F.Key, TEXT("X5Ell"), TEXT("ThreadFlat_N"), FTransform(FRotator(0.f, Tw * 360.f, 0.f), F.A, FVector(0.20f, 0.235f, 0.20f) * S), FLinearColor(0.10f, 0.10f, 0.14f, 1.f), 0.f, 0.f, 1.3f, 0.f); } }   // 🔴 外しの回 12: 丸い胴が縮んで消える
 				else if (S > 0.02f) { X2Draw(F.Key, TEXT("Crystal_2"), TEXT("CrystalS_N"), FTransform(FRotator(90.f, Tw * 360.f, 0.f), F.A, FVector(1.5f * S, 2.1f * S, 2.1f * S)), F.Col); }
 				X2Draw(F.Key + 1, TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(FRotator::ZeroRotator, F.A, FVector(0.4f + 1.4f * GEo(K))), F.Col, 8.f, 0.f, 0.8f * (1.f - GEi(K)), 0.f);
 				break;

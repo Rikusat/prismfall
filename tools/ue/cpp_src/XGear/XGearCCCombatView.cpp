@@ -651,6 +651,25 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 		for (int32 k = 0; k < 4; ++k) { Nrm.Add(FVector::UpVector); UV.Add(FVector2D::ZeroVector); Tan.Add(FProcMeshTangent(1.f, 0.f, 0.f)); }
 		Tri.Append({ B0, B0 + 1, B0 + 2, B0, B0 + 2, B0 + 3, B0, B0 + 2, B0 + 1, B0, B0 + 3, B0 + 2 });
 	};
+	// 🔴 外しの回: 途切れた輪（点線の 1 つ = 3 節・両端は透けて消える = 角のある板に見えない）。1 つの描画に束ねる
+	auto DashRing = [&](const FVector& Cn, float RCm, int32 Nd, float Duty, float HalfH, const FLinearColor& Cc, float Spin, float Jit)
+	{
+		const float Tj = FMath::FloorToFloat(W->GetTimeSeconds() * 24.f);
+		for (int32 k = 0; k < Nd; ++k)
+		{
+			const float Ab = 6.2831853f * float(k) / float(Nd) + Spin, Aw = 6.2831853f * Duty / float(Nd);
+			const float Rk = RCm * (1.f + Jit * (FMath::Frac(FMath::Abs(FMath::Sin(float(k) * 12.9898f + Tj * 78.233f)) * 43758.5f) - 0.5f));
+			static const float U[4] = { 0.f, 0.25f, 0.75f, 1.f }, Al[4] = { 0.f, 1.f, 1.f, 0.f };
+			FVector Pd = Cn + FVector(FMath::Cos(Ab), FMath::Sin(Ab), 0.f) * Rk;
+			for (int32 s = 1; s < 4; ++s)
+			{
+				const float As = Ab + Aw * U[s];
+				const FVector Cu = Cn + FVector(FMath::Cos(As), FMath::Sin(As), 0.f) * Rk;
+				Quad(Pd, Cu, FVector(0.f, 0.f, HalfH), FLinearColor(Cc.R, Cc.G, Cc.B, Cc.A * Al[s - 1]), FLinearColor(Cc.R, Cc.G, Cc.B, Cc.A * Al[s]));
+				Pd = Cu;
+			}
+		}
+	};
 	for (const FTracer& T : Tracers)
 	{
 		const FWeapon& Wp = XGearCCCfg::WeaponOf(T.Weapon, XGearCCCfg::TuneOf(GetWorld()));
@@ -932,6 +951,14 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 				if (bGapX2 && Fd.Kind == 6) { continue; }   // 技の抜けを埋める回: 道はメッシュで描いた（天蓋は前の線の見えのまま + 波紋の層 = G15）
 				if (GSv->Now() >= Fd.EndTime) { continue; }   // 終わった区画は描かない（配り直しが届く前でも）
 				if (Fd.Kind == 9 || Fd.Kind == 10) { continue; }   // 🔴 RI1 段 5a: 置く物（ビーコン・センサー）は自分の見えが描く（既定の輪を出さない）
+				if (Fd.Kind == 1 && int32(Fd.Team) != LocalTeam && XGearCCFx2::Plain(W))
+				{
+					// 🔴 外しの回 4: 敵の回復フィールドの縁 = 途切れた帯（持ち主の色。味方の縁 = 切れ目の無い帯 = XGearCCCombatView7.cpp）
+					const FX2Seen* Sn1 = X2FieldSeen.Find(XGearCCFieldKey(Fd));
+					const float Oa1 = FMath::Clamp((Fd.EndTime - GSv->Now()) / 0.40f, 0.f, 1.f);
+					const FLinearColor Tf1 = XGearCCCfg::TeamColor(Fd.Team, LocalTeam);
+					DashRing(FVector(Fd.Pos.X, Fd.Pos.Y, (Sn1 ? Sn1->FloorZ : float(Fd.Pos.Z) - 60.f) + 18.f), Fd.R * 100.f, 26, 0.62f, 13.f, FLinearColor(Tf1.R * 2.0f, Tf1.G * 2.0f, Tf1.B * 2.0f, 0.95f * Oa1), W->GetTimeSeconds() * 0.05f, 0.f);
+				}
 				if (bTnF && (Fd.Kind == 1 || Fd.Kind == 3 || Fd.Kind == 7 || (Fd.Kind == 4 && Fd.StartTime > 0.f))) { continue; }   // 🔴 段 2: 新しい見えが描く
 				if (Fd.Kind == 8 && bGapX2 && X3Ready()) { continue; }   // 🔴 RI1 段 2: スローフィールドは X3 の見え（XGearCCCombatView8.cpp の TickX3Real）が描く
 				const float Dur4 = (Fd.StartTime > 0.f) ? FMath::Max(Fd.EndTime - Fd.StartTime, 0.1f) : Skill::RayWindupSec;   // 🔴 docs/78 §5z-15: 衛星攻撃の予告は自分の長さを持つ（StartTime > 0）
@@ -1124,6 +1151,18 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 						const float Hc = (130.f + 240.f * Hh) * Pl * GrowK;   // r5・敵役: 縮めた画（390 px）で写らなかった = 太く高く
 						const FLinearColor Sc0(C.R * 1.3f, C.G * 1.3f, C.B * 1.3f, FMath::Min(C.A + 0.3f, 0.95f) * Nk), Sc1(C.R * 0.3f, C.G * 0.3f, C.B * 0.3f, 0.f);
 						QuadT(B0, B0 + FVector(0.f, 0.f, Hc) - Dv * (14.f * Hh), Tg * (22.f + 24.f * Hh), Tg * 2.0f, Sc0, Sc1);
+					}
+				}
+				if (bS2v && Fd.Kind == 5 && FMath::IsNearlyEqual(Fd.R, Skill::PulseRM, 0.5f) && XGearCCFx2::Plain(W))
+				{
+					// 🔴 外しの回 20: ジャミングパルス = 途切れた細い輪 3 本が、遅れて追いながら広がる（広がりの式は前の板と同じ 0.25 → 1 倍・減速。輪ごとに高さを変える = 低い追いカメラでも 3 本と分かる・小さく揺れる = 電波の乱れ）
+					const float K5p = FMath::Clamp(1.f - (Fd.EndTime - GSv->Now()) / 0.45f, 0.f, 1.f);
+					for (int32 j = 0; j < 3; ++j)
+					{
+						const float D5 = 0.16f * float(j), Kj = FMath::Clamp((K5p - D5) / (1.f - D5), 0.f, 1.f);
+						if (Kj <= 0.f) { continue; }
+						const float Aj = (1.f - 0.18f * float(j)) * (1.f - FMath::Square(FMath::Clamp((Kj - 0.55f) / 0.45f, 0.f, 1.f)));
+						DashRing(Ct + FVector(0.f, 0.f, 34.f * float(j)), Fd.R * 100.f * (0.25f + 0.75f * (1.f - FMath::Square(1.f - Kj))), 20, 0.58f, 9.f - 2.f * float(j), FLinearColor(Tcf.R * 3.f, Tcf.G * 3.f, Tcf.B * 3.f, 0.95f * Aj), ((j & 1) ? -1.f : 1.f) * (0.35f * float(j) + Kj * 0.25f), 0.025f);
 					}
 				}
 				if (Fd.Kind == 4 && Fd.StartTime > 0.f)

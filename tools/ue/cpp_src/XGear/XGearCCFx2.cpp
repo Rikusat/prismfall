@@ -249,10 +249,10 @@ namespace
 		return N;
 	}
 
-	UNiagaraComponent* SpawnAt(UWorld* W, UNiagaraSystem* S, const FVector& Pos, const FRotator& Rot, int32 Kind)
+	UNiagaraComponent* SpawnAt(UWorld* W, UNiagaraSystem* S, const FVector& Pos, const FRotator& Rot, int32 Kind, const FVector& Scale = FVector(1.f))
 	{
 		if (!S) { return nullptr; }
-		UNiagaraComponent* C = UNiagaraFunctionLibrary::SpawnSystemAtLocation(W, S, Pos, Rot, FVector(1.f), /*bAutoDestroy=*/true, /*bAutoActivate=*/true, ENCPoolMethod::AutoRelease, /*bPreCullCheck=*/true);
+		UNiagaraComponent* C = UNiagaraFunctionLibrary::SpawnSystemAtLocation(W, S, Pos, Rot, Scale, /*bAutoDestroy=*/true, /*bAutoActivate=*/true, ENCPoolMethod::AutoRelease, /*bPreCullCheck=*/true);
 		if (!C) { ++NNull2; return nullptr; }
 		++NSp[FMath::Clamp(Kind, 0, 4)];
 		return C;
@@ -486,7 +486,9 @@ void Skill(UWorld* W, const TCHAR* Name, const FVector& Pos, const FRotator& Rot
 	TRACE_CPUPROFILER_EVENT_SCOPE(XG_Fx2_Skill);
 	if (!On(W, 2)) { return; }
 	if (GFxSet >= 5 && FieldEvQ.Num() < 64) { FFieldEv Ev; Ev.Name = FName(Name); Ev.Pos = Pos; Ev.bAlly = bAllyColor; Ev.R = RadM; FieldEvQ.Add(Ev); }   // 素材の回・第 2 段: 技の出来事もメッシュの層へ（輪・幕・柱）
-	if (SpawnAt(W, LoadS(W, 2, Name, bAllyColor), Pos, Rot, 4)) { ++NSk[FMath::Clamp(Slot, 0, 23)]; --NSp[4]; }
+	// 🔴 外しの回 4: 回復フィールドの昇る粒 = 湧く所（半径 12 m の球 = 半分は床の下・半分は空）を、床の近くの薄い円盤につぶす。効果の前の軸 = 上 = X
+	const bool bFlatZone = Plain(W) && FCString::Strcmp(Name, TEXT("Sk_Zone_Heal")) == 0;
+	if (SpawnAt(W, LoadS(W, 2, Name, bAllyColor), Pos, Rot, 4, bFlatZone ? FVector(0.06f, 1.f, 1.f) : FVector(1.f))) { ++NSk[FMath::Clamp(Slot, 0, 23)]; --NSp[4]; }
 	const float T = W->GetTimeSeconds();
 	if (T - LastLogSk >= 10.f)
 	{
@@ -533,14 +535,22 @@ FString PlainLine()
 }
 TArrayView<const TCHAR* const> PlainNames()
 {
-	// 既定の試合で通る系のうち、表 1 の元 1（とがった結晶）・元 2（四辺形の板 SM_X1_Shard）・元 3（薄い剥片 SM_CC_VfxShard2）・三角の欠け（BurstC）・菱形の弾の先（TrHead）を含む物の全部。
-	//   作る道具は、この表の名前だけを写し替える（名前が元の表に無い・外す元を 1 つも含まない = 工程を落とす）
+	// 既定の試合で通る系のうち、外す元を含む物の全部。外す元 = 表 1 の元 1（とがった結晶）・元 2（四辺形の板 SM_X1_Shard）・元 3（薄い剥片 SM_CC_VfxShard2）・三角の欠け（BurstC）・菱形の弾の先（TrHead）と、
+	//   同じ「とがった結晶・三角の板」に見える絵 = 先のとがった星の閃光（Burst*）・花びらの形の光の舌（Tongue*）・くさびの火花（Spark*）・角のある板の並ぶ輪（Ring*）・三角の溜め（Charge）・十字の光の粒（Glint）。
+	//   作る道具は、この表の名前だけを写し替える（名前が元の表に無い・外す元を 1 つも含まない = 工程を落とす）。合格した物の粒（Gp_X3*・Gp_HealPlus・Gp_HealMote・Gp_BeamSnapG・Ripple_*）は入れない
 	static const TCHAR* const N[] = {
+		TEXT("Muzzle_Pulse"), TEXT("Muzzle_Heavy"), TEXT("Muzzle_Needle"), TEXT("Muzzle_Dart"), TEXT("Muzzle_Arc"),
+		TEXT("MuzzleO_Pulse"), TEXT("MuzzleO_Heavy"), TEXT("MuzzleO_Needle"), TEXT("MuzzleO_Dart"), TEXT("MuzzleO_Arc"),
 		TEXT("Tracer_Pulse"), TEXT("Tracer_Heavy"), TEXT("Tracer_Needle"), TEXT("Tracer_Dart"),
-		TEXT("Hit_Crys_L"), TEXT("Hit_Crys_H"), TEXT("Hit_Hull_H"), TEXT("Kill_Burst"), TEXT("Break_Canopy"),
-		TEXT("Sk_Ray_Strike"), TEXT("Sk_Impact"), TEXT("Sk_Dash"), TEXT("Sk_Split"), TEXT("Sk_Pop"), TEXT("Sk_Heal"), TEXT("Sk_Canopy"), TEXT("Sk_Cloak"), TEXT("Sk_Seal"), TEXT("Sk_Zone_Heal"), TEXT("Sk_Zone_Canopy"),
-		TEXT("Fd_Capture"), TEXT("Fd_End"), TEXT("Fd_Respawn"), TEXT("Fd_NearLead"), TEXT("Fd_ZoneEnd"), TEXT("Fd_Contest"), TEXT("Fd_Bridge_Land"),
-		TEXT("Gp_SkillHit"), TEXT("Gp_DronePop"), TEXT("Gp_CloakBreak") };
+		TEXT("Hit_Stone_S"), TEXT("Hit_Stone_L"), TEXT("Hit_Stone_H"), TEXT("Hit_Crys_S"), TEXT("Hit_Crys_L"), TEXT("Hit_Crys_H"),
+		TEXT("Hit_Hull_S"), TEXT("Hit_Hull_L"), TEXT("Hit_Hull_H"), TEXT("Hit_Shield_S"), TEXT("Hit_Shield_L"), TEXT("Hit_Shield_H"),
+		TEXT("Kill_Charge"), TEXT("Kill_Burst"), TEXT("Break_Canopy"),
+		TEXT("Sk_Heal"), TEXT("Sk_Canopy"), TEXT("Sk_Ray_Mark"), TEXT("Sk_Ray_Strike"), TEXT("Sk_Impact"), TEXT("Sk_Pulse"), TEXT("Sk_Road"), TEXT("Sk_Barrier"), TEXT("Sk_Cloak"), TEXT("Sk_Break"), TEXT("Sk_Stun"), TEXT("Sk_Seal"),
+		TEXT("Sk_Beam"), TEXT("Sk_Fly_Up"), TEXT("Sk_Fly_Land"), TEXT("Sk_Dash"), TEXT("Sk_Drone"), TEXT("Sk_Drone_Bite"), TEXT("Sk_Split"), TEXT("Sk_Pop"), TEXT("Sk_Zone_Heal"), TEXT("Sk_Zone_Canopy"),
+		TEXT("Fd_Capture"), TEXT("Fd_Lost"), TEXT("Fd_CapTick"), TEXT("Fd_Contest"), TEXT("Fd_Score"), TEXT("Fd_Lead"), TEXT("Fd_End"), TEXT("Fd_Zone"), TEXT("Fd_ZoneTick"), TEXT("Fd_ZoneLost"), TEXT("Fd_ZoneEnd"),
+		TEXT("Fd_Breath"), TEXT("Fd_Bridge_Land"), TEXT("Fd_Bridge_Creak"), TEXT("Fd_Respawn"), TEXT("Fd_NearScore"), TEXT("Fd_NearLead"), TEXT("Fd_NearCap"), TEXT("Fd_NearLost"), TEXT("Fd_Mote"),
+		TEXT("Gp_StunRelease"), TEXT("Gp_SkillHit"), TEXT("Gp_DashSpark"), TEXT("Gp_BreakArm"), TEXT("Gp_PushSpark"), TEXT("Gp_BeamSnapA"), TEXT("Gp_RoadGlint"), TEXT("Gp_RoadEnd"),
+		TEXT("Gp_DronePop"), TEXT("Gp_DroneMote"), TEXT("Gp_DroneBite"), TEXT("Gp_CloakBreak"), TEXT("Gp_ScanPing"), TEXT("Gp_LandMote") };
 	return MakeArrayView(N);
 }
 bool Tune3Look(const UWorld* W) { return GFxTune3 != 0 && TuneLook(W); }
@@ -561,6 +571,12 @@ void GapFx(UWorld* W, const TCHAR* Name, const FVector& Pos, const FRotator& Rot
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(XG_Fx2_Gap);
 	if (!W || !Gap(W)) { return; }
+	if (GFxPlain != 0)
+	{
+		// 🔴 外しの回: 状態が続く間にこぼれる小さな粒は出さない（麻痺 = 稲妻だけ・減速 = 霧の輪だけ・封印 = 帯の輪だけ・破甲 = 割れ目の光だけ）
+		static const TCHAR* const Of[] = { TEXT("StunSpark"), TEXT("SlowDrip"), TEXT("SealMote"), TEXT("BreakEmber"), TEXT("BreakChip") };
+		for (const TCHAR* O : Of) { if (FCString::Strcmp(O, Name) == 0) { return; } }
+	}
 	const FString Key = FString::Printf(TEXT("Gp_%s"), Name);
 	UNiagaraSystem* S = Load2P(TEXT("NS_X2_"), *Key, bAllyColor);
 	if (!S)

@@ -77,12 +77,11 @@ void AXGearCCCombatView::DrawTuneFields(const AXGearCCGameState* GS, int32 Local
 			if (!bPl) X2Draw(K0 | 16, TEXT("RingMid"), TEXT("FloorRing_N"), FTransform(R0, Ct, FVector(Rs * (0.92f + 0.08f * InK))), Gc, 36.f, 0.25f, K, 0.45f);
 			if (bPl)
 			{
-				// 🔴 外しの回 4: 縁の線（持ち主の色。味方 = 切れ目の無い帯 / 相手 = 斜線で刻まれた帯 = 色を抜いても分かる）+ 縁に立つ光の線 6 本（残りの秒で 1 本ずつ縮んで消える）。
+				// 🔴 外しの回 4: 縁の線（持ち主の色。味方 = 切れ目の無い帯 / 相手 = 途切れた帯〔XGearCCCombatView.cpp の DashRing〕= 色を抜いても分かる）+ 縁に立つ光の線 6 本（残りの秒で 1 本ずつ縮んで消える）。
 				//   真ん中の上には何も置かない = 空をふさがない。昇る丸い粒 = Sk_Zone_Heal の代わりの系（0.9 秒ごと）
 				X2Draw(K0 | 16, TEXT("RingMid"), TEXT("FloorRing_N"), FTransform(R0, Ct, FVector(Rs * (0.92f + 0.08f * InK))), Gc, 36.f, 0.25f, K, 0.45f);
 				X2Draw(K0 | 18, TEXT("Disc"), TEXT("FloorDisc_N"), FTransform(R0, Ct - FVector(0.f, 0.f, 2.f), FVector(Rs * 0.74f)), FLinearColor(Gc.R, Gc.G, Gc.B, 0.32f), 14.f, 0.22f, K, 0.45f);
 				if (bMine) { X2Draw(K0 | 17, TEXT("Tube"), TEXT("ThreadFlat_N"), FTransform(R0, Ct, FVector(Rs, Rs, 0.24f * InK)), FLinearColor(Tc.R, Tc.G, Tc.B, K), 0.f, 0.f, 1.7f, 0.f); }
-				else { X2Draw(K0 | 17, TEXT("Tube"), TEXT("Glyph_N"), FTransform(R0, Ct, FVector(Rs, Rs, 0.34f * InK)), Tc, float(FMath::RoundToInt(6.2832f * Rs / 1.8f)), 0.f, K, 0.f); }
 				for (int32 k = 0; k < 6; ++k)
 				{
 					const float Fr6 = FMath::Clamp(Rem / Life * 6.f - float(k), 0.f, 1.f);
@@ -187,20 +186,10 @@ void AXGearCCCombatView::DrawTuneFields(const AXGearCCGameState* GS, int32 Local
 			// 🔴 外しの回 20（xgear.CCFxPlain 1 の時だけ通る）: 広がりの式は前の板と同じ（0.25 → 1 倍・減速）。
 			//   ゲートインパクト = 太い 1 本の波の輪 / ジャミングパルス = 途切れた細い輪 3 本が遅れて追う = 色を抜いても見分けが付く
 			const float K5 = FMath::Clamp(1.f - (Fd.EndTime - NowS) / 0.45f, 0.f, 1.f);
-			if (FMath::IsNearlyEqual(Fd.R, Skill::PulseRM, 0.5f))
-			{
-				for (int32 j = 0; j < 3; ++j)
-				{
-					const float D5 = 0.16f * float(j), Kj = FMath::Clamp((K5 - D5) / (1.f - D5), 0.f, 1.f);
-					if (Kj <= 0.f) { continue; }
-					const float Rj = Rs * (0.25f + 0.75f * (1.f - FMath::Square(1.f - Kj)));
-					X2Draw(K0 | uint64(16 + j), TEXT("Tube"), TEXT("Glyph_N"), FTransform(FRotator(0.f, ((j & 1) ? -1.f : 1.f) * Tw * 60.f, 0.f), Ct + FVector(0.f, 0.f, 6.f), FVector(Rj, Rj, 0.62f - 0.12f * float(j))), Tc, float(FMath::RoundToInt(6.2832f * Rs / 3.2f)), 0.f, (1.f - 0.18f * float(j)) * (1.f - TEi((Kj - 0.55f) / 0.45f)), 0.f);
-				}
-			}
-			else
+			if (!FMath::IsNearlyEqual(Fd.R, Skill::PulseRM, 0.5f))   // ジャミングパルスの途切れた輪 = XGearCCCombatView.cpp の DashRing（1 つの描画に束ねる）
 			{
 				const float R5 = Rs * (0.25f + 0.75f * (1.f - FMath::Square(1.f - K5))), A5 = 1.f - TEi((K5 - 0.55f) / 0.45f);
-				const float H5 = 2.1f * FMath::Sin(FMath::Clamp(0.12f + 0.88f * K5, 0.f, 1.f) * 3.14159265f) + 0.25f;
+				const float H5 = 0.75f * FMath::Sin(FMath::Clamp(0.12f + 0.88f * K5, 0.f, 1.f) * 3.14159265f) + 0.20f;   // 高さ 1 m まで（2.1 m の帯は、撃った人の画面の真ん中を 0.2 秒 覆った）
 				X2Draw(K0 | 16, TEXT("Tube"), TEXT("ThreadFlat_N"), FTransform(R0, Ct, FVector(R5, R5, H5)), FLinearColor(Tc.R, Tc.G, Tc.B, 0.90f * A5), 0.f, 0.f, 1.9f, 0.f);
 				X2Draw(K0 | 17, TEXT("Ring"), TEXT("FloorRing_N"), FTransform(R0, Ct, FVector(R5)), Tc, 24.f, 2.5f, A5, 0.f);
 			}

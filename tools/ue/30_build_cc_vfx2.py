@@ -691,7 +691,8 @@ def main():
 
 # 🔴 VFX の外しの回（docs/96 §6.22・docs/78 §5z-79・Rb 2026-12-28）: 仮の見えの系（<名前>_Pl）と、その材だけを作る道 = 環境の口 XG_PL_ONLY=1。
 #    在る資産は 1 つも作り直さない（前の見え = xgear.CCFxPlain 0 の物はそのまま残る）。全部を作り直す道（main / x2_main）でも同じ系が一緒に出来る
-PL_MATS = ("Dot", "DotC", "TrHeadR", "TrHeadWR", "TrPulseR", "TrHeavyR", "TrDartR", "TrNeedleR")
+PL_MATS = ("Dot", "TrHeadR", "TrHeadWR", "TrPulseR", "TrHeavyR", "TrDartR", "TrNeedleR",
+           "PlFlash", "PlFlashS", "PlCharge", "PlStreakM", "PlStreak", "PlStreakG", "PlSpark", "PlSparkC", "PlSparkW", "PlRing", "PlRingG", "PlDotF", "PlDotG", "PlDotH")
 
 
 def pl_main():

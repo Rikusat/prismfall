@@ -1331,46 +1331,72 @@ namespace
 
 // ════ 🔴 VFX の外しの回（docs/96 §6.22・docs/78 §5z-79・Rb 2026-12-28）: 菱形・とがった結晶・三角と四辺形の薄い板を含む系の「代わりの系」= <名前>_Pl ════
 //   手で書き写さず、在る行から機械で写し替える = 数・寿命・飛ぶ道のり・角・重力・遅れは、作りから前と同じ。前の系は消さない（口 xgear.CCFxPlain 0 で戻る）。
-//   欠片の網 → 短い光の筋 / 三角の欠け（BurstC）→ 丸い粒（DotC）/ 刃の絵のコマ（FbBurst）→ 前の回の光の閃き（BurstL）/ 弾の菱形の先と尾 → 丸い先
+//   欠片の網 → 短い光の筋 / 先のとがった星の閃光（Burst*）・刃の絵のコマ（FbBurst）→ 丸い閃光（PlFlash）/ 花びらの形の光の舌（Tongue*）→ 両端の丸い線（PlStreak）/ くさびの火花（Spark*）→ 幅のそろった短い筋（PlSpark）
+//   角のある板の並ぶ輪（Ring*）→ 切れ目の無い細い輪（PlRing）/ 内を向く三角の溜め（Charge）→ 締まる輪（PlCharge）/ 十字の光の粒（Glint）→ 丸い粒（Dot）/ 三角の欠け（BurstC）の層 = 外す / 弾の菱形の先と尾 → 丸い先
 namespace
 {
 	const FOv* XgOv(const FEm& E, const TCHAR* K) { for (const FOv& O : E.Ov) { if (O.Key == K) { return &O; } } return nullptr; }
 	float XgOvA(const FEm& E, const TCHAR* K, float Def) { const FOv* O = XgOv(E, K); return O ? O->A : Def; }
 	void XgScale2(FEm& E, const TCHAR* K, float S) { for (FOv& O : E.Ov) { if (O.Key == K) { O.A *= S; O.B *= S; } } }
 
-	// 1 つの層を写し替える。戻り = 替えたか
-	bool XgPlainEm(FEm& E, const FString& Sys)
+	// 1 つの層を写し替える。戻り = 0 そのまま（床の跡・波紋・塵・石と機体の欠け・電弧の尾）/ 1 替えた / 2 この層は外す
+	int32 XgPlainEm(FEm& E, const FString& Sys)
 	{
+		const bool bGp = Sys.StartsWith(TEXT("Gp_"));   // 第 3 の表 = 新しい絵（前の回の組に在る）は印 ^ を付けて読む
+		const int32 N0 = FMath::RoundToInt(XgOvA(E, TEXT("SpawnBurst_Instantaneous.Spawn Count"), 1.f));
+		const float Cone0 = XgOvA(E, TEXT("AddVelocity.Cone Angle"), 0.f);
 		if (E.Mesh == TEXT("SM_X1_Shard") || E.Mesh == TEXT("SM_CC_VfxShard2") || E.Mesh.StartsWith(TEXT("SM_X2_Crystal_")))
 		{
-			const int32 N = FMath::RoundToInt(XgOvA(E, TEXT("SpawnBurst_Instantaneous.Spawn Count"), 0.f));
 			const float L0 = XgOvA(E, TEXT("InitializeParticle.Lifetime Min"), 0.f), L1 = XgOvA(E, TEXT("InitializeParticle.Lifetime Max"), 0.f);
 			const float V0 = XgOvA(E, TEXT("RandomRangeFloat.Minimum"), 0.f), V1 = XgOvA(E, TEXT("RandomRangeFloat.Maximum"), 0.f);
 			const float S0 = XgOvA(E, TEXT("InitializeParticle.Mesh Uniform Scale Min"), 0.f), S1 = XgOvA(E, TEXT("InitializeParticle.Mesh Uniform Scale Max"), 0.f);
-			const float Cone = XgOvA(E, TEXT("AddVelocity.Cone Angle"), 0.f), Dr = XgOvA(E, TEXT("Drag.Drag"), 0.f), Dl = XgOvA(E, TEXT("SpawnBurst_Instantaneous.Spawn Time"), 0.f);
+			const float Dr = XgOvA(E, TEXT("Drag.Drag"), 0.f), Dl = XgOvA(E, TEXT("SpawnBurst_Instantaneous.Spawn Time"), 0.f);
 			const FOv* G = XgOv(E, TEXT("GravityForce.Gravity"));
-			if (N <= 0 || L1 <= 0.f || S1 <= 0.f) { return false; }   // 欄の名前が変わった = 写し替えられない（呼ぶ側が 🔴 にする）
+			if (!XgOv(E, TEXT("SpawnBurst_Instantaneous.Spawn Count")) || N0 <= 0 || L1 <= 0.f || S1 <= 0.f) { return 0; }   // 欄の名前が変わった = 写し替えられない（呼ぶ側が 🔴 にする）
 			// 筋は空気の抵抗を持たない = 同じ道のりを飛ぶ速さへ直す（広がりの大きさを前と同じに）
 			const float Tm = 0.5f * (L0 + L1), Kd = (Dr * Tm > 0.01f) ? (1.f - FMath::Exp(-Dr * Tm)) / (Dr * Tm) : 1.f;
-			FString M = E.Mat;
-			if (M == TEXT("Shard")) { M = TEXT("Spark"); }                  // チームの色の板 → チームの色の筋
-			else if (M == TEXT("Sliver@N")) { M = TEXT("SparkC@N"); }       // 薄い剥片 → 白〜薄い菫の筋
-			else if (M == TEXT("Crystal")) { M = TEXT("^Spark"); }
-			else if (M.StartsWith(TEXT("Crystal"))) { M = TEXT("Spark") + M.RightChop(7); }   // CrystalP@N → SparkP@N（同じ色の筋）
-			else { return false; }
-			E = X1Sparks(*M, N, L0, L1, V0 * Kd, V1 * Kd, Cone, FMath::Max(3.5f, 12.f * S0), FMath::Max(16.f, 60.f * S0), FMath::Max(5.f, 12.f * S1), FMath::Max(24.f, 60.f * S1), G ? G->C : 0.f, Dl);
-			return true;
+			// チームの色の板・結晶 → チームの色の筋 / 中立の剥片・色つきの結晶 → 白〜薄い菫の筋
+			FString M = E.Mat.EndsWith(TEXT("@N")) ? TEXT("PlSparkC@N") : TEXT("PlSpark");
+			if (bGp) { M = TEXT("^") + M; }
+			E = X1Sparks(*M, N0, L0, L1, V0 * Kd, V1 * Kd, Cone0, FMath::Max(3.5f, 12.f * S0), FMath::Max(16.f, 60.f * S0), FMath::Max(5.f, 12.f * S1), FMath::Max(24.f, 60.f * S1), G ? G->C : 0.f, Dl);
+			return 1;
 		}
 		const bool bX1 = E.Mat.StartsWith(TEXT("^"));
 		const FString Mb = bX1 ? E.Mat.RightChop(1) : E.Mat;
-		auto To = [&](const TCHAR* Nm) { E.Mat = (bX1 ? FString(TEXT("^")) : FString()) + Nm; };
+		auto To = [&](const TCHAR* Nm) { E.Mat = ((bX1 || bGp) ? FString(TEXT("^")) : FString()) + Nm; return 1; };
 		auto Card = [&](float S) { XgScale2(E, TEXT("InitializeParticle.Uniform Sprite Size Min"), S); XgScale2(E, TEXT("InitializeParticle.Uniform Sprite Size Max"), S); };
-		if (Mb == TEXT("BurstC@N")) { To(TEXT("DotC@N")); Card(0.38f); return true; }                                        // 三角の欠け → 丸い粒（被いの面積をそろえた = tools/vfx/x1_preview.py の計り）
-		if (Mb == TEXT("FbBurst")) { E.Mat = TEXT("^BurstL"); return true; }                                                 // 刃の絵のコマ → 光の閃き
-		if (Mb == TEXT("BurstS") && Sys == TEXT("Sk_Zone_Heal")) { To(TEXT("Dot")); Card(0.34f); return true; }              // 回復フィールドの昇る粒 = 丸い粒
+		// 三角の欠けの層 = 飾り（主の閃光・輪・筋が残る）→ 外す。影分身が割れた所だけは主の光が無くなる = 丸い閃光に替える
+		if (Mb == TEXT("BurstC@N"))
+		{
+			if (Sys == TEXT("Sk_Pop")) { E = X1Card(TEXT("PlFlash"), 1, 170.f, 200.f, 0.15f, 0.17f); return 1; }
+			return 2;
+		}
+		if (Sys == TEXT("Kill_Burst") && Mb == TEXT("BurstL")) { return 2; }                                                  // 撃破 = 閃光 + 筋 + 塵 + 床の跡 + 機体の残骸だけ（後から弾ける小さな星は出さない）
+		if (Mb == TEXT("Tongue") && Sys.StartsWith(TEXT("Muzzle")) && Cone0 > 80.f) { return 2; }                            // 砲口 = 丸い閃光 + 前へ走る短い筋（横へ開く刃 = 十字の星に見えた）
+		if (Mb == TEXT("FbBurst")) { Card(0.60f); return To(TEXT("PlFlash")); }
+		if (Mb == TEXT("Charge")) { Card(0.80f); return To(TEXT("PlCharge")); }
+		if (Mb == TEXT("BurstG@N")) { Card(0.24f); return To(TEXT("PlDotG@N")); }                                           // 琥珀の昇る粒・沈む粒
+		if (Mb.StartsWith(TEXT("Burst")))
+		{
+			if (Sys == TEXT("Sk_Zone_Heal")) { E = X1Puff(TEXT("PlDotH@N"), 28, 15.f, 33.f, 1.1f, 1.7f, 1200.f, 8.f, 30.f, 320.f); return 1; }   // 回復フィールドの昇る粒 = 回復の緑の丸い粒（湧く所は C++ が床の近くの薄い円盤につぶす = XGearCCFx2::Skill）
+			if (Mb == TEXT("BurstF")) { Card(N0 > 1 ? 0.22f : 0.60f); return To(N0 > 1 ? TEXT("PlDotF") : TEXT("PlFlashS")); }   // 場の昇る粒（チームの色）
+			if (N0 > 1) { Card(0.30f); return To(TEXT("Dot")); }                                                              // 散らばる小さな星 → 丸い粒
+			Card(Mb == TEXT("BurstK") ? 0.50f : 0.60f);
+			return To(Mb == TEXT("BurstS") ? TEXT("PlFlashS") : TEXT("PlFlash"));
+		}
+		if (Mb == TEXT("Tongue")) { return To(TEXT("PlStreakM")); }
+		if (Mb == TEXT("TongueS") || Mb == TEXT("TongueF")) { return To(TEXT("PlStreak")); }
+		if (Mb == TEXT("TongueG@N")) { return To(TEXT("PlStreakG@N")); }
+		if (Mb == TEXT("Spark")) { return To(TEXT("PlSpark")); }
+		if (Mb == TEXT("SparkC@N")) { return To(TEXT("PlSparkC@N")); }
+		if (Mb == TEXT("SparkW@N") || Mb == TEXT("SparkR@N")) { return To(TEXT("PlSparkW@N")); }
+		if (Mb == TEXT("RingG@N")) { return To(TEXT("PlRingG@N")); }
+		if (Mb == TEXT("RingH") || Mb == TEXT("RingK") || Mb == TEXT("RingF") || Mb == TEXT("RingS") || Mb == TEXT("RingT")) { return To(TEXT("PlRing")); }
+		if (Mb == TEXT("Glint")) { Card(0.45f); return To(TEXT("Dot")); }
+		if (Mb == TEXT("GlintG@N")) { Card(0.45f); return To(TEXT("PlDotG@N")); }
 		// 弾: 尾は同じ板の大きさ・先は丸い粒（面積を前の菱形とそろえた）
 		static const TCHAR* const Tl[4][2] = { { TEXT("TrPulse"), TEXT("TrPulseR") }, { TEXT("TrHeavy"), TEXT("TrHeavyR") }, { TEXT("TrNeedle"), TEXT("TrNeedleR") }, { TEXT("TrDart"), TEXT("TrDartR") } };
-		for (const auto& P : Tl) { if (Mb == P[0]) { To(P[1]); return true; } }
+		for (const auto& P : Tl) { if (Mb == P[0]) { return To(P[1]); } }
 		if (Mb == TEXT("TrHead") || Mb == TEXT("TrHeadW"))
 		{
 			const bool bW = Mb == TEXT("TrHeadW");
@@ -1380,10 +1406,9 @@ namespace
 				const float Wc = O.A * 1.2f, Hc = O.B * 3.3f, Sd = FMath::Sqrt(Wc * Hc) * (bW ? 0.624f : 0.512f);   // 1.2・3.3 = 雛形が速い粒を伸ばす倍率（TracerSprite と同じ）
 				O.A = Sd / 1.2f; O.B = Sd / 3.3f;
 			}
-			To(bW ? TEXT("TrHeadWR") : TEXT("TrHeadR"));
-			return true;
+			return To(bW ? TEXT("TrHeadWR") : TEXT("TrHeadR"));
 		}
-		return false;
+		return 0;
 	}
 
 	// 名前の表の系を写し替えて、表の後ろに足す。bSet3 = 第 3 の表（Gp_ だけ）。名前が無い・替える所が無い = 🔴
@@ -1396,14 +1421,17 @@ namespace
 			if ((FCString::Strncmp(Nm, TEXT("Gp_"), 3) == 0) != bSet3) { continue; }
 			Named.Add(Nm);
 			const FSysDef* D0 = T.FindByPredicate([&](const FSysDef& D) { return D.Name == Nm; });
-			int32 NCh = 0;
+			int32 NCh = 0, NDr = 0;
 			if (D0)
 			{
 				FSysDef G = *D0; G.Name = D0->Name + TEXT("_Pl");
-				for (FEm& E : G.Ems) { if (XgPlainEm(E, D0->Name)) { ++NCh; } }
+				TArray<FEm> Keep;
+				for (FEm& E : G.Ems) { const int32 R = XgPlainEm(E, D0->Name); if (R > 0) { ++NCh; } if (R == 2) { ++NDr; } else { Keep.Add(E); } }
+				G.Ems = MoveTemp(Keep);
+				if (G.Ems.Num() == 0) { NCh = 0; }   // 層が 1 つも残らない = 見えが消える → 🔴
 				if (NCh > 0) { More.Add(MoveTemp(G)); }
 			}
-			const FString Line = FString::Printf(TEXT("%s 仮の見え %s_Pl: 写し替えた層 %d / %d"), NCh > 0 ? TEXT("✅") : TEXT("🔴"), Nm, NCh, D0 ? D0->Ems.Num() : 0);
+			const FString Line = FString::Printf(TEXT("%s 仮の見え %s_Pl: 写し替えた層 %d / %d（うち外した層 %d）"), NCh > 0 ? TEXT("✅") : TEXT("🔴"), Nm, NCh, D0 ? D0->Ems.Num() : 0, NDr);
 			UE_LOG(LogTemp, Warning, TEXT("[CC-VFXB] %s"), *Line);
 			Rep += Line + TEXT("\n");
 			if (NCh == 0) { ++NNg; }
@@ -1414,7 +1442,7 @@ namespace
 		{
 			if (Named.Contains(D.Name) || D.Name.EndsWith(TEXT("_Neg")) || D.Name.StartsWith(TEXT("Probe_"))) { continue; }
 			FSysDef G = D; int32 NCh = 0;
-			for (FEm& E : G.Ems) { if (XgPlainEm(E, D.Name)) { ++NCh; } }
+			for (FEm& E : G.Ems) { if (XgPlainEm(E, D.Name) > 0) { ++NCh; } }
 			if (NCh > 0) { Left += TEXT(" ") + D.Name; }
 		}
 		const FString LineL = FString::Printf(TEXT("（%s）外す元を含むが代わりを持たない系 = 既定の試合で通らない物:%s"), bSet3 ? TEXT("第 3 の表") : TEXT("第 2 の表"), Left.IsEmpty() ? TEXT(" 無し") : *Left);
