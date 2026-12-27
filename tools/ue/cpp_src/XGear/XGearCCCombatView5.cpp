@@ -252,10 +252,11 @@ void AXGearCCCombatView::DrawX2Drone(const AXGearCCDrone* D, int32 LocalTeam)
 		//   張り付いている間は輪が 0.5 秒ごとに締まる。カメラのすぐ前（撃ち出した瞬間・1.5 m）では描かない（黒い円盤が画面の上を覆った）。当たりの球（半径 70 cm）の内に収まる大きさ
 		FVector CamD = P + FVector(1000.f, 0.f, 0.f);
 		if (const APlayerController* PcD = W->GetFirstPlayerController()) { if (PcD->PlayerCameraManager) { CamD = PcD->PlayerCameraManager->GetCameraLocation(); } }
-		const float Kn = K * FMath::Clamp((float(FVector::Dist(CamD, P)) - 150.f) / 250.f, 0.f, 1.f);
+		const float Ag0 = FMath::Clamp(D->GetGameTimeSinceCreation() / 0.35f, 0.f, 1.f);   // 出る = 0.35 秒で膨らむ（撃ち出した瞬間は自機の真上 = 大きな円盤が画面の上を横切った）
+		const float Kn = K * FMath::Clamp((float(FVector::Dist(CamD, P)) - 150.f) / 250.f, 0.f, 1.f) * (0.18f + 0.82f * (1.f - (1.f - Ag0) * (1.f - Ag0)));
 		if (Kn > 0.05f)
 		{
-			X2Draw(K0 | 1, TEXT("X5Ell"), TEXT("ThreadFlat_N"), FTransform(FRotator(0.f, Tm * 40.f, 0.f), P, FVector(0.145f, 0.17f, 0.125f) * Kn), FLinearColor(0.10f, 0.10f, 0.14f, 1.f), 0.f, 0.f, 1.3f, 0.f);
+			X2Draw(K0 | 1, TEXT("X5Ell"), TEXT("HullLine_N"), FTransform(FRotator(0.f, Tm * 40.f, 0.f), P, FVector(0.122f, 0.144f, 0.115f) * Kn), FLinearColor(0.42f, 0.45f, 0.60f, 1.f), 1.f, 3.f, 1.f, 0.f);   // 上から光の当たる丸い胴（真っ黒の面は、空いた穴に見えた）
 			const float Bd = D->bAttached ? FMath::Frac(Tm * 2.f) : 1.f, Rd = (0.58f - 0.10f * (1.f - Bd) * (1.f - Bd)) * Kn, Hr = 11.f * Kn;
 			const FRotator Rr(-30.f, float((CamD - P).Rotation().Yaw), 0.f);
 			X2Draw(K0 | 2, TEXT("Tube"), TEXT("ThreadFlat_N"), FTransform(Rr, P - Rr.RotateVector(FVector(0.f, 0.f, Hr * 0.5f)), FVector(Rd, Rd, Hr / 100.f)), FLinearColor(Tc.R, Tc.G, Tc.B, 1.f), 0.f, 0.f, 2.4f, 0.f);

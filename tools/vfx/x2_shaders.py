@@ -612,24 +612,31 @@ HULLLINE = HULLH + (
     "   float f = d2 - d1; float3 g3 = v1 / max(d1, 1e-4) - v2 / max(d2, 1e-4);"   # 境の線までの距離の傾きを式で出す（画素の差で出すと、線の真ん中で向きが反転して点線になる）
     "   float e = f / max(length(float2(dot(g3, qx), dot(g3, qy))), 1e-5);"
     "   float keep = smoothstep(0.40, 0.56, H.vn3(p * 0.040 + 5.0));"
-    "   float w = max(1.0, 1.15 / pxc) * (0.5 + 0.7 * keep);"
+    "   float w = max(1.0, 1.05 / pxc) * (0.45 + 0.65 * keep);"
     "   float nearl = 1.0 - smoothstep(0.10, 0.22, f);"
     "   float core = (1.0 - smoothstep(w * 0.6, w * 1.5, e)) * keep * nearl; float burn = (1.0 - smoothstep(w * 1.6, w * 3.4, e)) * keep * nearl * 0.75;"
     "   float rr = P3 * 260.0; float reach = 1.0 - smoothstep(rr - 40.0, rr, length(p));"
     "   al = max(core, burn) * reach * win;"
-    "   col = lerp(float3(0.02, 0.012, 0.03), Col.rgb * (2.0 + 0.9 * sin(Tm * 4.4)), saturate(core / max(max(core, burn), 1e-4)));"
+    "   col = lerp(float3(0.02, 0.012, 0.03), Col.rgb * (6.0 + 2.6 * sin(Tm * 4.4)), saturate(core / max(max(core, burn), 1e-4)));"
     "  } else {"
     "   float tq = floor(Tm * 14.0); float3 o = float3(tq * 0.73, tq * 1.31, tq * 0.47);"
     "   float nn = H.vn3(p * 0.018 + o) * 0.70 + H.vn3(p * 0.052 + o * 1.7 + 3.1) * 0.21 + H.vn3(p * 0.13 + 7.7 + o) * 0.09;"
     "   float f = abs(nn - 0.5); float e = f / max(length(float2(ddx(nn), ddy(nn))), 1e-5);"
     "   float msk = smoothstep(0.38, 0.52, H.vn3(p * 0.015 + o * 0.9 + 11.0));"
-    "   float w = max(1.1, 1.3 / pxc); float nearl = 1.0 - smoothstep(0.03, 0.09, f);"
-    "   float core = (1.0 - smoothstep(w * 0.6, w * 1.6, e)) * msk * nearl; float glow = (1.0 - smoothstep(w * 1.4, w * 4.2, e)) * msk * nearl * 0.85;"
+    "   float w = max(1.2, 1.5 / pxc); float nearl = 1.0 - smoothstep(0.04, 0.11, f);"
+    "   float core = (1.0 - smoothstep(w * 0.6, w * 1.6, e)) * msk * nearl; float glow = (1.0 - smoothstep(w * 1.6, w * 5.0, e)) * msk * nearl * 0.92;"
     "   al = max(core, glow) * win;"
-    "   col = lerp(Col.rgb * 1.7, float3(1.0, 0.92, 0.60) * 3.2, saturate(core / max(max(core, glow), 1e-4)));"
+    "   col = lerp(Col.rgb * 3.2, float3(1.0, 0.90, 0.52) * 9.0, saturate(core / max(max(core, glow), 1e-4)));"
     "  }"
+    " } else if (P1 > 2.5) {"
+    # 種類 3 = 道具の丸い胴（上から光が当たった、つやのある金属）。奥行きを見ない材なので、手前に物が在る所は自分で消す
+    "  float3 n = normalize(N); float3 v = normalize(V); float up = saturate(n.z * 0.5 + 0.5);"
+    "  float sp = pow(saturate(dot(n, normalize(v + normalize(float3(-0.35, 0.45, 0.85))))), 36.0);"
+    "  float rimm = smoothstep(0.55, 0.95, 1.0 - abs(dot(n, v))) * up;"
+    "  col = Col.rgb * (lerp(0.20, 2.3, up * up) + rimm * 0.9) + sp * 4.5;"
+    "  al = saturate((Sdp - Pd) / 4.0 + 1.0);"
     " } else {"
-    # 丸い殻 = 縁の線（カメラに対して寝た所）+ ごく薄い面。床や機体に触れる所はやわらかく消える
+    # 種類 2 = 丸い殻 = 縁の線（カメラに対して寝た所）+ ごく薄い面。床や機体に触れる所はやわらかく消える
     "  float ndv = abs(dot(normalize(N), normalize(V)));"
     "  float rim = smoothstep(0.50, 0.80, 1.0 - ndv);"
     "  al = (0.10 + 0.90 * rim) * saturate((Sdp - Pd) / 14.0);"
@@ -1388,7 +1395,7 @@ MATS.update({
                    team=False, usage="mesh", nf=(60.0, 160.0)),
     "OdPool": dict(code=OD_POOL, inputs=["UV"], tex=["Noise"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(60.0, 140.0)),
 })
-VER = "x2-v58"   # 段 2（docs/78 §5z-15・§5z-17）: 防弾ドーム Dome（絵 Cell・網 DomeS）・オーラの炎 Aura・スキャンの光の壁 ScanWall・機体の写しの種類 7 突進の金 / 8 構えの紫 / 9 破甲の割れ目 ｜ v49（tune3・docs/78 §5z-20）: 防弾ドームの柄 3 種の溶かし切り替え・稲妻・当たった所の白い光（Q0〜Q2）・道の式の視認性の段（P3）
+VER = "x2-v59"   # 段 2（docs/78 §5z-15・§5z-17）: 防弾ドーム Dome（絵 Cell・網 DomeS）・オーラの炎 Aura・スキャンの光の壁 ScanWall・機体の写しの種類 7 突進の金 / 8 構えの紫 / 9 破甲の割れ目 ｜ v49（tune3・docs/78 §5z-20）: 防弾ドームの柄 3 種の溶かし切り替え・稲妻・当たった所の白い光（Q0〜Q2）・道の式の視認性の段（P3）
 
 # 式の入力の型（確かめ用）
 _TYPES = {"UV": "float2", "UV1": "float2", "UV2": "float2", "UV3": "float2", "Rt": "float", "Sd": "float", "Team": "float3", "Lin": "float", "Tm": "float",

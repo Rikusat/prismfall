@@ -387,23 +387,17 @@ def v3(r, g, b):
 
 # ════ 🔴 VFX の外しの回（Rb 2026-12-28・docs/96 §6.22）の仮の見えの絵。足りない訳 = 在る閃光（BURST）は先のとがった星・光の舌（TONGUE）は花びら・火花（SPARK）は三角のくさび・
 #      輪（RING）は角のある板の並び・溜め（CHARGE）は内を向く三角 = どれも「とがった結晶・三角の板」に見える（昼の撮影 n2 = 技の当たり・撃破・砲口）。丸い物と両端の丸い線だけの絵が 1 つも無い ════
-PL_FLASH = (   # 丸い閃光: 白く熱い芯 + 色の面が減速して広がる → 真ん中から抜けて、細い輪 1 本が残って消える（「光る球」が居座らない = 寿命の 4 割で芯が無くなる）
+PL_FLASH = (   # 丸い閃光: 白く熱い芯 + 色の光がやわらかく外へ溶ける（縁の線も、抜けた穴も持たない = 前の形は 2 コマ目から「的」や「目玉」に見えた・昼の撮影 n6・n7）。出る = 減速して膨らむ / 芯が先に消え、色の光が後から消える
     "float t = saturate(Rt);"
     " float2 p = (UV - 0.5) * 2.0;"
     " float r = length(p);"
-    " float R = 0.93 * (0.45 + 0.55 * F.eo(t / 0.32, Lin));"
-    " float q = r / R;"
-    " float gone = F.ei(t / 0.70, Lin);"
-    " float hole = smoothstep(gone * 1.05 - 0.22, gone * 1.05 + 0.10, q);"
-    " float soft = (1.0 - smoothstep(0.55, 1.0, q)) * lerp(1.0, hole, step(0.03, t));"
-    " float core = (1.0 - smoothstep(0.0, 0.46, q)) * (1.0 - F.eo((t - 0.02) / 0.30, Lin));"
-    " float th = 0.075 * (1.0 - 0.70 * F.ei(t, Lin));"
-    " float ring = (1.0 - smoothstep(th * 0.45, th, abs(r - R * 0.93))) * smoothstep(0.06, 0.34, t);"
-    " float fade = 1.0 - F.ei((t - 0.30) / 0.70, Lin);"
+    " float R = 0.97 * (0.48 + 0.52 * F.eo(t / 0.28, Lin));"
+    " float q = saturate(r / R);"
+    " float body = 1.0 - pow(0.0672, pow(1.0 - q, 1.35) * (1.0 - F.ei((t - 0.12) / 0.88, Lin)));"   # 外へなだらかに溶ける（端も芯も、固い丸の縁を持たない）
+    " float core = pow(saturate(1.0 - q / 0.34), 1.6) * (1.0 - F.eo((t - 0.02) / 0.40, Lin));"
     " float3 sat = F.sat(Team);"
-    " float3 col = lerp(sat * GB, float3(1.0, 1.0, 1.0) * GC, saturate(core * 1.20));"
-    " float al = max(soft * (1.0 - 0.55 * gone) * 0.90, ring * 0.90 * fade);"
-    " return float4(col, saturate(max(al, core)));"
+    " float3 col = lerp(sat * GB, float3(1.0, 1.0, 1.0) * GC, saturate(core * 1.7));"
+    " return float4(col, saturate(max(body, core * 1.5)));"
 )
 PL_CHARGE = (   # 溜め: 細い輪 1 本が中心へ加速して締まる + 着く頃に芯が灯る
     "float t = saturate(Rt);"
@@ -533,21 +527,21 @@ MATS = {
     "TrNeedleR": dict(code=sub(TR_NEEDLE_R, GB=2.6, GC=7.0), team=True, seed="none"),
     "TrDartR":  dict(code=sub(TR_ROUND, CAP=0.025, WB=0.50, PW=1.27, BD=0.0, CP=2.0, CL=2.0, GB=2.6, GC=7.0, AK=2.0), team=True, seed="none"),
     # 外しの回 C の直し（丸い閃光・溜めの輪・両端の丸い線・丸い輪）。S = 面と長く残る物（明るさの天井つき・カメラの近くで薄れる）
-    "PlFlash":  dict(code=sub(PL_FLASH, GB=4.6, GC=12.0), team=True, seed="none"),
-    "PlFlashS": dict(code=sub(PL_FLASH, GB=2.8, GC=8.0), team=True, seed="none", cap=1.7),
+    "PlFlash":  dict(code=sub(PL_FLASH, GB=4.6, GC=12.0), team=True, seed="none", acap=900.0),   # acap = 9 m より近い物は小さく描く（自機に弾が当たった時、照準のそばに画面の 1 割の丸が出た）
+    "PlFlashS": dict(code=sub(PL_FLASH, GB=2.8, GC=8.0), team=True, seed="none", cap=1.7, acap=900.0),
     "PlCharge": dict(code=sub(PL_CHARGE, GB=4.6, GC=11.0), team=True, seed="none"),
     "PlStreakM": dict(code=sub(PL_STREAK, WB=0.34, GB=4.4, GC=11.0, RF=0.0), team=True, seed="none"),
     "PlStreak": dict(code=sub(PL_STREAK, WB=0.30, GB=2.8, GC=7.0, RF=0.0), team=True, seed="none", cap=1.7, nf=(350.0, 450.0)),
     "PlStreakR": dict(code=sub(PL_STREAK, WB=0.30, GB=2.8, GC=7.0, RF=1.0), team=True, seed="none", cap=1.7, nf=(450.0, 600.0)),
     "PlStreakGR": dict(code=sub(PL_STREAK.replace("F.sat(Team)", "float3(1.0, 0.74, 0.36)"), WB=0.30, GB=2.6, GC=7.0, RF=1.0), team=False, seed="none", cap=1.6, nf=(450.0, 600.0)),
     "PlStreakG": dict(code=sub(PL_STREAK.replace("F.sat(Team)", "float3(1.0, 0.74, 0.36)"), WB=0.30, GB=2.6, GC=7.0, RF=0.0), team=False, seed="none", cap=1.6, nf=(450.0, 600.0)),
-    "PlSpark":  dict(code=sub(PL_SPARK, GB=5.0, GC=13.0), team=True, seed="none"),
-    "PlSparkC": dict(code=sub(PL_SPARK.replace("F.sat(Team)", "float3(0.62, 0.66, 1.0)"), GB=4.0, GC=12.0), team=False, seed="none"),
-    "PlSparkW": dict(code=sub(PL_SPARK.replace("F.sat(Team)", "float3(1.0, 0.86, 0.62)"), GB=4.0, GC=12.0), team=False, seed="none"),
+    "PlSpark":  dict(code=sub(PL_SPARK, GB=5.0, GC=13.0), team=True, seed="none", nf=(250.0, 450.0)),   # 近く（2.5〜7 m）では薄く = 自機のそばを飛ぶ火花が、長い棒に見えた
+    "PlSparkC": dict(code=sub(PL_SPARK.replace("F.sat(Team)", "float3(0.62, 0.66, 1.0)"), GB=4.0, GC=12.0), team=False, seed="none", nf=(250.0, 450.0)),
+    "PlSparkW": dict(code=sub(PL_SPARK.replace("F.sat(Team)", "float3(1.0, 0.86, 0.62)"), GB=4.0, GC=12.0), team=False, seed="none", nf=(250.0, 450.0)),
     "PlRing":   dict(code=sub(PL_RING, THICK=0.055, GB=3.0, GC=9.0), team=True, seed="none", cap=1.7, nf=(500.0, 700.0)),
     "PlRingG":  dict(code=sub(PL_RING.replace("F.sat(Team)", "float3(1.0, 0.74, 0.36)"), THICK=0.050, GB=2.8, GC=8.0), team=False, seed="none", cap=1.6, nf=(500.0, 700.0)),
     "PlDotF":   dict(code=sub(DOT, GB=2.8, GC=7.0), team=True, seed="none", cap=1.4, nf=(350.0, 450.0)),       # 場の昇る粒（チームの色）
     "PlDotG":   dict(code=sub(DOT.replace("F.sat(Team)", "float3(1.0, 0.74, 0.36)"), GB=2.6, GC=7.0), team=False, seed="none", cap=1.6, nf=(350.0, 450.0)),   # 場の昇る粒（琥珀）
-    "PlDotH":   dict(code=sub(DOT.replace("F.sat(Team)", "float3(0.10, 1.0, 0.32)"), GB=3.0, GC=7.0), team=False, seed="none", cap=1.7, nf=(120.0, 200.0)),    # 回復フィールドの昇る粒（回復の緑）
+    "PlDotH":   dict(code=sub(DOT.replace("F.sat(Team)", "float3(0.10, 1.0, 0.32)"), GB=3.0, GC=7.0), team=False, seed="none", cap=1.7, nf=(300.0, 450.0)),    # 回復フィールドの昇る粒（回復の緑）
 }
-VER = "x1-v28"
+VER = "x1-v29"

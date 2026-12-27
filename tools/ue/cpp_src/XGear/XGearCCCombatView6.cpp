@@ -1926,7 +1926,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 			case GxDronePop:
 			{
 				const float S = 1.f - GEi(FMath::Clamp(K / 0.38f, 0.f, 1.f));
-				if (bPl) { if (S > 0.02f) { X2Draw(F.Key, TEXT("X5Ell"), TEXT("ThreadFlat_N"), FTransform(FRotator(0.f, Tw * 360.f, 0.f), F.A, FVector(0.20f, 0.235f, 0.20f) * S), FLinearColor(0.10f, 0.10f, 0.14f, 1.f), 0.f, 0.f, 1.3f, 0.f); } }   // 🔴 外しの回 12: 丸い胴が縮んで消える
+				if (bPl) { if (S > 0.02f) { X2Draw(F.Key, TEXT("X5Ell"), TEXT("HullLine_N"), FTransform(FRotator(0.f, Tw * 360.f, 0.f), F.A, FVector(0.122f, 0.144f, 0.115f) * S), FLinearColor(0.42f, 0.45f, 0.60f, 1.f), 1.f, 3.f, 1.f, 0.f); } }   // 🔴 外しの回 12: 丸い胴が縮んで消える
 				else if (S > 0.02f) { X2Draw(F.Key, TEXT("Crystal_2"), TEXT("CrystalS_N"), FTransform(FRotator(90.f, Tw * 360.f, 0.f), F.A, FVector(1.5f * S, 2.1f * S, 2.1f * S)), F.Col); }
 				X2Draw(F.Key + 1, TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(FRotator::ZeroRotator, F.A, FVector(0.4f + 1.4f * GEo(K))), F.Col, 8.f, 0.f, 0.8f * (1.f - GEi(K)), 0.f);
 				break;

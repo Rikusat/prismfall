@@ -1392,8 +1392,8 @@ namespace
 		// 飛ぶ火花 = 短い筋（前のくさびは先が細く消える絵 = 同じ長さの線は長い棒に見える）。ジャミングパルスの 26 本は、画面いっぱいの棒の束になった = 数も長さも減らす
 		if (Mb.StartsWith(TEXT("Spark")))
 		{
-			Len(Sys == TEXT("Sk_Pulse") ? 0.30f : 0.62f);
-			if (Sys == TEXT("Sk_Pulse")) { for (FOv& O : E.Ov) { if (O.Key == TEXT("SpawnBurst_Instantaneous.Spawn Count")) { O.A = FMath::Min(O.A, 14.f); } } }
+			Len(Sys == TEXT("Sk_Pulse") ? 0.22f : 0.62f);
+			if (Sys == TEXT("Sk_Pulse")) { for (FOv& O : E.Ov) { if (O.Key == TEXT("SpawnBurst_Instantaneous.Spawn Count")) { O.A = FMath::Min(O.A, 12.f); } } }
 			return To(Mb == TEXT("Spark") ? TEXT("PlSpark") : (Mb == TEXT("SparkC@N") ? TEXT("PlSparkC@N") : TEXT("PlSparkW@N")));
 		}
 		if (Mb == TEXT("RingG@N")) { return To(TEXT("PlRingG@N")); }
