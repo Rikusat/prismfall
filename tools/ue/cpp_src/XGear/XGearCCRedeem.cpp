@@ -977,6 +977,14 @@ void UXGearCCRules::RigRdm(AXGearCCPawn* P, const FString& Verb, const FString& 
 		RdmUseV(P);
 		return;
 	}
+	if (Verb == TEXT("clear"))
+	{
+		// 🔴 VFX の外しの回（確認部屋 ② の台本・開発の版だけ）: 場と置いた物を全部 消す = 前の番号の物が、次の番号の場面に写らない
+		const int32 N0 = GS ? GS->Fields.Num() : 0;
+		for (int32 i = N0 - 1; i >= 0; --i) { RemoveField(i); }
+		UE_LOG(LogTemp, Warning, TEXT("[CC-RDM] t=%.2f リグ clear: 場と置いた物 %d 個を消した"), MatchT(), N0);
+		return;
+	}
 	if (Verb == TEXT("role"))
 	{
 		const int32 Rr = FMath::Clamp(FCString::Atoi(*Arg), 0, RoleCount() - 1), R0 = P->RoleIdx;

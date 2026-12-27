@@ -89,7 +89,7 @@ void AXGearCCCombatView::DrawTuneFields(const AXGearCCGameState* GS, int32 Local
 					const float Fr6 = FMath::Clamp(Rem / Life * 6.f - float(k), 0.f, 1.f);
 					if (Fr6 <= 0.f) { continue; }
 					const float An = FMath::DegreesToRadians(60.f * float(k) + 15.f);
-					X2Draw(K0 | uint64(24 + k), TEXT("Ribbon"), TEXT("Thread_N"), FTransform(FRotator(90.f, 0.f, 0.f), Ct + FVector(FMath::Cos(An), FMath::Sin(An), 0.f) * (Rs * 100.f), FVector((0.35f + 1.55f * Fr6) * InK, 0.17f, 1.f)), FLinearColor(Tc.R, Tc.G, Tc.B, K), 200.f, 1.f, 1.9f, 0.f);
+					X2Draw(K0 | uint64(24 + k), TEXT("Ribbon"), TEXT("Thread_N"), FTransform(FRotator(90.f, 0.f, 0.f), Ct + FVector(FMath::Cos(An), FMath::Sin(An), 0.f) * (Rs * 100.f), FVector((0.25f + 0.95f * Fr6) * InK, 0.07f, 1.f)), FLinearColor(Tc.R, Tc.G, Tc.B, K), 200.f, 1.f, 1.9f, 0.f);   // 高さ 1.2 m・幅 7 cm（1.9 m・17 cm では、近くで太い柱が立って見えた = 確認部屋の窓 a1）
 				}
 				XGearCCFx2::PlainNote(4);
 				++NTn[6];
