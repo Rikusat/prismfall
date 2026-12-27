@@ -1,11 +1,11 @@
 {
- "registered": "2026-12-25T07:15:49",
- "git": "d861f434 RI1 段 2c（WIP）: 盤面 B のゲート（ビルド s2c3・12 / 12・最低 88.0 fps）",
+ "registered": "2026-12-28T04:22:51",
+ "git": "7fe31b80 VFX の外しの回 A: 既定（口 63）の同じ種の基準 z6 を 9 本 登録（2 回ずつ・1 字も違わない・ビルド s5c_a2）。HUD の画素の基準の store の場面を、本物のストアの画面を開く命令へ（陰性対照",
  "build": "build_f5 = dfdbfd80（HUD4f の最後のビルド）・Ric 2026-12-17 12:14 の合格（docs/78 §5z-46）・撮影 C:/xgear_tools/hud4g/shot_HG{d,n}{1..4}（1 = 基準・2・3 = 覆い・4 = 床）・覆いの作り直し 2026-12-17 15:0x = 世界の見える場面は組の和（基準の画は同じ）",
  "diff_th": 24,
  "comp_min": 16,
  "groups": {
-  "day": "xgear.CCRole 0, xgear.CCBots 0, xgear.CCBotPlayer 0, xgear.CCIdleFwd 0, xgear.CCFxSet 0, xgear.CCSkyT 90, xgear.CCHudMock 1, xgear.CCShotBobT 4.17, xgear.CCShotBannerAge 1.0206, xgear.CCShotJitter 3, xgear.CCShotJitterDF 1, xgear.CCShotList hud_blue@/lowhp@xgear.CCHudMockAllyHp=0.2/rows3@xgear.CCHudMockAllyN=3/store@xgear.CCHudMock=2/map@xgear.CCH4MapMock=1/meet@xgear.CCHudMock=5/hud_blue_b@/hud_red@xgear.CCTeamColor=2, xgear.CCShotPair 17",
+  "day": "xgear.CCRole 0, xgear.CCBots 0, xgear.CCBotPlayer 0, xgear.CCIdleFwd 0, xgear.CCFxSet 0, xgear.CCSkyT 90, xgear.CCHudMock 1, xgear.CCShotBobT 4.17, xgear.CCShotBannerAge 1.0206, xgear.CCShotJitter 3, xgear.CCShotJitterDF 1, xgear.CCShotList hud_blue@/lowhp@xgear.CCHudMockAllyHp=0.2/rows3@xgear.CCHudMockAllyN=3/store@xgear.CCStoreOpen=1/map@xgear.CCH4MapMock=1/meet@xgear.CCHudMock=5/hud_blue_b@/hud_red@xgear.CCTeamColor=2, xgear.CCShotPair 17",
   "night": "xgear.CCRole 0, xgear.CCBots 0, xgear.CCBotPlayer 0, xgear.CCIdleFwd 0, xgear.CCFxSet 0, xgear.CCSkyT 330, xgear.CCHudMock 1, xgear.CCH4KillMock 1, xgear.CCH4KillAt 1, xgear.CCShotBobT 4.094, xgear.CCShotBannerAge 1.014, xgear.CCShotJitter 3, xgear.CCShotJitterDF 1, xgear.CCShotList kill@/hud_night@xgear.CCH4KillNotice=0/kill_b@/kill_red@xgear.CCTeamColor=2, xgear.CCShotPair 17",
   "resp": "xgear.CCRole 0, xgear.CCBots 0, xgear.CCBotPlayer 0, xgear.CCIdleFwd 0, xgear.CCFxSet 0, xgear.CCSkyT 330, xgear.CCHudMock 3, xgear.CCResp4MockRun 1, xgear.CCResp4MockAt 8.85, xgear.CCResp4BlinkAt 1, xgear.CCH4KillMock 1, xgear.CCShotBobT 4.17, xgear.CCShotBannerAge 1.0206, xgear.CCShotJitter 3, xgear.CCShotJitterDF 1, xgear.CCShotList w1_r600@xgear.CCResp4MockAt=4/w2_r600@xgear.CCResp4MockAt=4/r600@xgear.CCResp4MockAt=4/w1_r500@xgear.CCResp4MockAt=5/w2_r500@xgear.CCResp4MockAt=5/r500@xgear.CCResp4MockAt=5/w1_r074@xgear.CCResp4MockAt=9.26/w2_r074@xgear.CCResp4MockAt=9.26/r074@xgear.CCResp4MockAt=9.26/w1_r000@xgear.CCResp4MockAt=10/w2_r000@xgear.CCResp4MockAt=10/r000@xgear.CCResp4MockAt=10/w1_r600_red@xgear.CCResp4MockAt=4+xgear.CCTeamColor=2/w2_r600_red@xgear.CCResp4MockAt=4+xgear.CCTeamColor=2/r600_red@xgear.CCResp4MockAt=4+xgear.CCTeamColor=2/w1_r500_red@xgear.CCResp4MockAt=5+xgear.CCTeamColor=2/w2_r500_red@xgear.CCResp4MockAt=5+xgear.CCTeamColor=2/r500_red@xgear.CCResp4MockAt=5+xgear.CCTeamColor=2/w1_r074_red@xgear.CCResp4MockAt=9.26+xgear.CCTeamColor=2/w2_r074_red@xgear.CCResp4MockAt=9.26+xgear.CCTeamColor=2/r074_red@xgear.CCResp4MockAt=9.26+xgear.CCTeamColor=2/w1_r000_red@xgear.CCResp4MockAt=10+xgear.CCTeamColor=2/w2_r000_red@xgear.CCResp4MockAt=10+xgear.CCTeamColor=2/r000_red@xgear.CCResp4MockAt=10+xgear.CCTeamColor=2, xgear.CCShotPair 17"
  },
@@ -13,11 +13,11 @@
   "day/hud_blue": {
    "file": "day_hud_blue.png",
    "mask": "mask_day_hud_blue.png",
-   "mask_pct": 0.014,
+   "mask_pct": 0.043,
    "mask_box": [
-    884,
-    726,
-    971,
+    881,
+    412,
+    1602,
     769
    ],
    "floor": {
@@ -30,11 +30,11 @@
   "day/lowhp": {
    "file": "day_lowhp.png",
    "mask": "mask_day_lowhp.png",
-   "mask_pct": 0.014,
+   "mask_pct": 0.043,
    "mask_box": [
-    884,
-    726,
-    971,
+    881,
+    412,
+    1602,
     769
    ],
    "floor": {
@@ -47,28 +47,28 @@
   "day/rows3": {
    "file": "day_rows3.png",
    "mask": "mask_day_rows3.png",
-   "mask_pct": 0.014,
+   "mask_pct": 0.043,
    "mask_box": [
-    884,
-    726,
-    971,
+    881,
+    412,
+    1602,
     769
    ],
    "floor": {
     "sum": 0,
     "max": 0,
     "n": 0,
-    "px": 1
+    "px": 0
    }
   },
   "day/store": {
    "file": "day_store.png",
    "mask": "mask_day_store.png",
-   "mask_pct": 0.014,
+   "mask_pct": 0.043,
    "mask_box": [
-    884,
-    726,
-    971,
+    881,
+    412,
+    1602,
     769
    ],
    "floor": {
@@ -105,11 +105,11 @@
   "day/hud_blue_b": {
    "file": "day_hud_blue_b.png",
    "mask": "mask_day_hud_blue_b.png",
-   "mask_pct": 0.014,
+   "mask_pct": 0.043,
    "mask_box": [
-    884,
-    726,
-    971,
+    881,
+    412,
+    1602,
     769
    ],
    "floor": {
@@ -122,11 +122,11 @@
   "day/hud_red": {
    "file": "day_hud_red.png",
    "mask": "mask_day_hud_red.png",
-   "mask_pct": 0.014,
+   "mask_pct": 0.043,
    "mask_box": [
-    884,
-    726,
-    971,
+    881,
+    412,
+    1602,
     769
    ],
    "floor": {
@@ -139,28 +139,28 @@
   "night/kill": {
    "file": "night_kill.png",
    "mask": "mask_night_kill.png",
-   "mask_pct": 0.014,
+   "mask_pct": 0.015,
    "mask_box": [
-    443,
+    446,
     399,
-    981,
+    980,
     425
    ],
    "floor": {
     "sum": 0,
     "max": 0,
     "n": 0,
-    "px": 0
+    "px": 1
    }
   },
   "night/hud_night": {
    "file": "night_hud_night.png",
    "mask": "mask_night_hud_night.png",
-   "mask_pct": 0.014,
+   "mask_pct": 0.015,
    "mask_box": [
-    443,
+    446,
     399,
-    981,
+    980,
     425
    ],
    "floor": {
@@ -173,11 +173,11 @@
   "night/kill_b": {
    "file": "night_kill_b.png",
    "mask": "mask_night_kill_b.png",
-   "mask_pct": 0.014,
+   "mask_pct": 0.015,
    "mask_box": [
-    443,
+    446,
     399,
-    981,
+    980,
     425
    ],
    "floor": {
@@ -190,11 +190,11 @@
   "night/kill_red": {
    "file": "night_kill_red.png",
    "mask": "mask_night_kill_red.png",
-   "mask_pct": 0.014,
+   "mask_pct": 0.015,
    "mask_box": [
-    443,
+    446,
     399,
-    981,
+    980,
     425
    ],
    "floor": {
@@ -305,19 +305,19 @@
  "mask_rule": "世界の見える場面 = 組の和（map・meet 以外）・全画面の UI = 自分の覆い・どれも + 6 画素",
  "group_info": {
   "day": {
-   "registered": "2026-12-25T07:15:49",
-   "build": "RI1 段 2c・ビルド s2c3 = 4d3a8a8f（Rb 2026-12-25: 雲の層を先に描く直しの合格の後に最後のビルドで取り直す・前の基準との差 20 / 20 場面 0）",
-   "git": "d861f434 RI1 段 2c（WIP）: 盤面 B のゲート（ビルド s2c3・12 / 12・最低 88.0 fps）"
+   "registered": "2026-12-28T04:22:51",
+   "build": "VFX の外しの回 A・ビルド s5c_a2（C++ = ced895a5・既定 xgear.CCRi 63・Rb 2026-12-28 03:15 合格）・控え = D:/xgear_tools/vfx_off/baseline_prev",
+   "git": "7fe31b80 VFX の外しの回 A: 既定（口 63）の同じ種の基準 z6 を 9 本 登録（2 回ずつ・1 字も違わない・ビルド s5c_a2）。HUD の画素の基準の store の場面を、本物のストアの画面を開く命令へ（陰性対照"
   },
   "night": {
-   "registered": "2026-12-25T07:15:49",
-   "build": "RI1 段 2c・ビルド s2c3 = 4d3a8a8f（Rb 2026-12-25: 雲の層を先に描く直しの合格の後に最後のビルドで取り直す・前の基準との差 20 / 20 場面 0）",
-   "git": "d861f434 RI1 段 2c（WIP）: 盤面 B のゲート（ビルド s2c3・12 / 12・最低 88.0 fps）"
+   "registered": "2026-12-28T04:22:51",
+   "build": "VFX の外しの回 A・ビルド s5c_a2（C++ = ced895a5・既定 xgear.CCRi 63・Rb 2026-12-28 03:15 合格）・控え = D:/xgear_tools/vfx_off/baseline_prev",
+   "git": "7fe31b80 VFX の外しの回 A: 既定（口 63）の同じ種の基準 z6 を 9 本 登録（2 回ずつ・1 字も違わない・ビルド s5c_a2）。HUD の画素の基準の store の場面を、本物のストアの画面を開く命令へ（陰性対照"
   },
   "resp": {
-   "registered": "2026-12-25T07:15:49",
-   "build": "RI1 段 2c・ビルド s2c3 = 4d3a8a8f（Rb 2026-12-25: 雲の層を先に描く直しの合格の後に最後のビルドで取り直す・前の基準との差 20 / 20 場面 0）",
-   "git": "d861f434 RI1 段 2c（WIP）: 盤面 B のゲート（ビルド s2c3・12 / 12・最低 88.0 fps）"
+   "registered": "2026-12-28T04:22:51",
+   "build": "VFX の外しの回 A・ビルド s5c_a2（C++ = ced895a5・既定 xgear.CCRi 63・Rb 2026-12-28 03:15 合格）・控え = D:/xgear_tools/vfx_off/baseline_prev",
+   "git": "7fe31b80 VFX の外しの回 A: 既定（口 63）の同じ種の基準 z6 を 9 本 登録（2 回ずつ・1 字も違わない・ビルド s5c_a2）。HUD の画素の基準の store の場面を、本物のストアの画面を開く命令へ（陰性対照"
   }
  },
  "meta_fixed": "2026-12-19T06:13:12"

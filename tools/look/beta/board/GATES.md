@@ -264,3 +264,9 @@
 - 🔴 HUD の画素の `day/store` は、登録の回で場面の命令を `xgear.CCHudMock=2` → `xgear.CCStoreOpen=1` に替える（口 16 が入だと、前の仮のストアの見えは開かない = ふつうの HUD が写る）。
 - **前の技の台本と網の道具** = `bash tools/look/beta/ri1/scripts/s5c_rule.sh <札> <名> [口|old]`（1 本 約 1〜2 分）。既定のままで全部の行が通る = 16（22）・19（7）・21（5）・被弾の向き（3）・HP（15）・分身（8）・届く値（10）・時計（5）。**前の形の口が要る** = 4・6・8・10・11・14・20・27・30・37・ロールの乗り換え（`old` が名ごとの口を足す・10 だけ 15 / 16 = 台帳 C-443）。上の表の「台本 28〜33」などの行の命令も、前の技を試す物は同じ口を足す。
 - 直した道具 = `xgear_hp_check.py`（1 回目の当たりが、人の手元の画面が始まる前に起きた時は評価しない・1 回だけ許す）・`xgear_clock_check.py`（行の間が 0.5 秒以上だと、跳びの相手が 0 個で落ちて合否の行まで届かなかった）・`xgear_skill_check8.py`（主射撃の線 60 → 48）。
+
+🔴 2026-12-28（VFX の外しの回 A・docs/86 §12.9）: **既定の口 63 の基準を登録した**（ビルド s5c_a2）。上の「登録までの間」は終わり。
+- ゲートの 1 段 = `bash tools/look/beta/ri1/scripts/vo_g.sh <札> <種類>`（結果 = `D:/xgear_tools/vfx_off/gates`）。
+- **同じ種** = `det6 <g|j|l|m|n|o|p|q|k>`（**既定のまま × z6**・k = 走りの型 1）と `deto <g|j|l|m|n|o|p|q> z5 "xgear.CCRi 0"`（口 0 × z5）。見えだけの変えなら、両方とも 1 字も違わないはず。
+- **HUD の画素** = `shot <day|night|resp> <46|40|40>` → `py -3 -X utf8 tools/xgear_cc_hudfreeze.py --check --day … --night … --resp …`。陰性対照の撮り = `shotneg day 46` → `--check --day <dir> --expect-bad`（❌ 8 / 8）。`day/store` = 本物のストアの画面（`xgear.CCStoreOpen=1`）。
+- 台本の「古い結果を断る」門は、`Content/XGear/VFX2` の資産も見る（前 = `VFX` だけ = 技の粒を作り直した後に、前の結果を読めた）。

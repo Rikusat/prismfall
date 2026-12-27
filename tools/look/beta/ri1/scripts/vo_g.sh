@@ -18,7 +18,7 @@ T=$1; G=$2; D=D:/xgear_tools/vfx_off; J="py -3 -X utf8 tools/xgear_job.py"
 export XGEAR_GATE_DIR=D:/xgear_tools/vfx_off/gates; GD=/d/xgear_tools/vfx_off/gates   # 🔴 C:/xgear_tools/board は使わない（Ric 2026-12-20 23:26）
 # 🔴 網の監査 段 2b 1 巡目 気づき 4: 同じ札の結果が在れば黙って使っていた = 建て直した後に、前のビルドの結果を読んだ。実行ファイル・VFX の資産・HUD の絵（2 巡目 気づき 2）より古い結果なら断る
 old() { local R=/d/xgear_tools/vfx_off/gj_$1.txt U; [ -e "$R" ] || return 0
-  for U in /c/UE/XGear5/Binaries/Win64/UnrealEditor-XGear5.dll "$(ls -t /c/UE/XGear5/Content/XGear/VFX/*.uasset 2>/dev/null | head -1)" "$(ls -t /c/UE/XGear5/Content/XGear/UI/CC/*.uasset 2>/dev/null | head -1)"; do
+  for U in /c/UE/XGear5/Binaries/Win64/UnrealEditor-XGear5.dll "$(ls -t /c/UE/XGear5/Content/XGear/VFX/*.uasset 2>/dev/null | head -1)" "$(ls -t /c/UE/XGear5/Content/XGear/VFX2/*.uasset 2>/dev/null | head -1)" "$(ls -t /c/UE/XGear5/Content/XGear/UI/CC/*.uasset 2>/dev/null | head -1)"; do
     [ -n "$U" ] && [ "$R" -ot "$U" ] && { echo "🔴 結果 gj_$1.txt は $(basename "$U") より古い = 前のビルドの結果 = 使わない。別の札で回す"; exit 8; }; done; return 0; }
 started() { [ -e /d/xgear_tools/vfx_off/gj_$N.txt ] || { echo "🔴 起きていない（包みが断った = 前の呼び出しの殻がまだ生きている / 門）= 待たずに終わる"; exit 5; }; }   # 🔴 断られたジョブを待った 2 度目（2026-12-23 09:17 = 6 分半）
 detex() { case "$1" in
@@ -52,8 +52,8 @@ case "$G" in
         old $N; [ -e /d/xgear_tools/vfx_off/gj_$N.txt ] || $J start $N --dir $D -- bash /d/xgear_tools/vfx_off/dev/gate_job.sh cck 1 vfx_off/gates/cck_${T} | tail -1 | cut -c1-60
         started; $J wait $N --dir $D $W | tail -1 | cut -c1-50
         tail -2 $GD/cck_${T}.out 2>/dev/null | cut -c1-300;;
-  shot) GP=$3; N=shot_${T}$GP
-        EX=$(py -3 -X utf8 tools/xgear_cc_hudfreeze.py --exec $GP | tail -1); [ -n "$5" ] && EX="$EX, $5"
+  shot|shotneg) GP=$3; N=shot_${T}$GP   # shotneg = 陰性対照（場面ごとに部品を 2 画素ずらす・--expect-bad で比べる）
+        NG=""; [ "$G" = shotneg ] && NG="-neg"; EX=$(py -3 -X utf8 tools/xgear_cc_hudfreeze.py --exec$NG $GP | tail -1); [ -n "$5" ] && EX="$EX, $5"
         old $N; [ -e /d/xgear_tools/vfx_off/gj_$N.txt ] || XGEAR_LOOKDEV_RES=1920x1080 H4D=/d/xgear_tools/vfx_off $J start $N --dir $D -- bash tools/look/beta/hud4/scripts/h4_shot.sh ${T}$GP $4 "$EX" 6 | tail -1 | cut -c1-60
         started; $J wait $N --dir $D 400 | tail -1 | cut -c1-50
         cat /d/xgear_tools/vfx_off/shot_${T}$GP.done 2>/dev/null;;
