@@ -306,10 +306,10 @@ private:
 	int32 RdmHoldDoneN = 0, RdmHoldDeadN = 0, RdmHoldResetN = 0;   // 計器: 長押しが満ちた回数・そのうち倒れている間・撃破と復帰で 0 に戻した回数
 	void RdmBegin();                                              // 試合の始め: 残高・ポーチ・回数を 0 に
 	void RdmOff();                                                // 口 16 が途中で切られた = 持ち主の欄だけ 0 に
-	int32 RdmLineOf(const class AXGearCCPawn* P, int32 K, uint8* Line) const;   // 🔴 段 5a: K 番（0〜2）の枠の並び（品の表の列 Slot = K + 1 で、その機体が買える品 = 品の番号 + 1 の列・表の順）。返り = 数
+	int32 RdmLineOf(const class AXGearCCPawn* P, int32 K, uint8* Line, int32 RiB) const;   // 🔴 段 5c A: RiB = 口のビット（試合中 = RRi・出撃の前 = xgear.CCRi の今の値）/ 段 5a: K 番（0〜2）の枠の並び（品の表の列 Slot = K + 1 で、その機体が買える品 = 品の番号 + 1 の列・表の順）。返り = 数
 	void RdmSlotsStep(class AXGearCCPawn* P);                     // 🔴 段 4b: 枠を置く（並びから消えた品の枠・控えの無い空の枠だけ）・空の枠に次の品を出す（5 秒の後）
 	int32 RdmBuy(class AXGearCCPawn* P, int32 Item, int32 Flags);  // 🔴 買う道は 1 本。返り 0 = 買えた / 1 品が無い / 2 今は買えない / 3 倒れている / 4 足りない / 5 ポーチが埋まっている
-	bool RdmItemOn(int32 Item, const class AXGearCCPawn* P) const;   // 表に在る・入・そのロールが買える
+	bool RdmItemOn(int32 Item, const class AXGearCCPawn* P, int32 RiB) const;   // 表に在る・入・そのロールが買える
 	int32 RdmPrice(int32 Item) const;                             // 値段（留めた組の列）
 	bool RdmCond(const class AXGearCCPawn* P, int32 Item) const;  // 発動の条件
 	float RdmHgShrink(const class AXGearCCPawn* P) const;         // 砂時計が今 縮められる秒
@@ -344,9 +344,16 @@ public:
 	void BotStore(class AXGearCCPawn* P, int32 BuyItem, bool bUseV);   // 🔴 段 5a C: bot の回す役の口 = 人と同じ買う道（旗 0）と V の道へ渡すだけ
 private:
 	void RdmAddHash(class AXGearCCPawn* P, int32 Amount, bool bIncome);
-	void RdmNet(class AXGearCCPawn* P, bool bClear);              // 持ち主だけの欄へ写す（変わった時だけ）
+	void RdmNet(class AXGearCCPawn* P, bool bClear, uint32 PreSlots = 0);   // 持ち主だけの欄へ写す（変わった時だけ）。PreSlots = 出撃の前に見せる枠（段 5c A・0 = 規則の枠のまま）
 	void LogRdm(const TCHAR* Why);                                // [CC-RDM-M] 記録 M1・M2・M3・M8・M12
 	bool bRdmWasOn = false, bRdmCfgRead = false, bRdmStartGiven = false;
 	uint8 RdmCfgV = 0;                                            // 留めた決まり（1 = 1 倍の組 / 2 = 試しの行が入）= GameState の RdmCfg と同じ値
 	int32 RdmLastSec = -1, RdmMinN = 0, RdmLogN = 0, RdmBuyN = 0, RdmDenyAllN = 0, RdmAutoAllN = 0, RdmHgN = 0;
+	// 🔴 RI1 段 5c A（DESIGN_ri1.md §16.21・台帳 C-477）: 出撃の前の秒読みの間から、口の写し（GameState の Rule5t・RuleRi）と初めの枠を配る。足した欄 = クラスの末尾
+	int32 TuneNow() const;                                        // xgear.CCTune の今の値（新盤面でなければ 4 = 低空飛行 を引く）= 式はここ 1 つ
+	void DealBits(int32 B5, int32 BTune, int32 Ri);               // GameState の Rule5t・RuleRi へ書くただ 1 か所（違う時だけ書く）
+	void DealPre();                                               // 秒読みの枝が毎回り呼ぶ。口 0 = 何も書かない（前と 1 字も違わない道）
+	int32 RdmCfgWant() const;                                     // 値段の組（出撃の前と、ストアの最初の回りが同じ式）
+	int32 RdmPreShow(int32 Ri);                                   // 出撃の後に初めに置く枠を、持ち主だけの欄へ先に見せる（規則の控え RdmS は触らない）。返り = 書いた後に欄が 0 でない機体の数
+	int32 PreRi = 0; bool bPreSaid = false;                       // PreRi = 秒読みの間に配った口（0 = 配っていない）
 };

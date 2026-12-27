@@ -92,7 +92,7 @@ struct FXGearCCStoreUi
 	uint8 Raw[3] = { 0, 0, 0 };        // 届いた欄の値そのまま（1〜64 = 品 / 255 = 買った後の空 = 次の品を待っている / 0 = 品が無い）
 	uint8 EmptyWas[3] = { 0, 0, 0 };   // 空の枠が、空になる前に出していた品
 	double EmptyT[3] = { -1.0, -1.0, -1.0 };   // 「品 → 255」が届いた時刻（実時間）。−1 = 分からない（途中から見た 255・品が無い 0 = 残りの数字を出さない）
-	double WaitT = -99.0; int32 WaitSlot = -1, WaitKind = 0; // 空の枠を押した（長押しは始まらない）。WaitKind 1 = 次の品を待っている（255）/ 2 = 品が無い（0）
+	double WaitT = -99.0; int32 WaitSlot = -1, WaitKind = 0; // 空の枠を押した（長押しは始まらない）。WaitKind 1 = 次の品を待っている（255）/ 2 = 品が無い（0）/ 🔴 段 5c A: 3 = 出撃の前（品は在るが買えない）
 	int32 Sel = -1;                    // 選んだ枠
 	double SelT = -99.0;
 	bool bOpen = false;                // R の画面

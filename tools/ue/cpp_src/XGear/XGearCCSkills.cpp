@@ -1909,15 +1909,70 @@ void UXGearCCRules::ClearSkillView()
 	FieldHP.Reset();
 }
 
+// 🔴 RI1 段 5c A（DESIGN_ri1.md §16.21・台帳 C-477）: 口の写しを配る 3 つの関数。技の回り（TickSkills）と、出撃の前の秒読みの枝（DealPre）が同じ口を通る
+#if !UE_BUILD_SHIPPING
+static int32 GXGearCCPreDeal = 1;
+static FAutoConsoleVariableRef CVarXGearCCPreDeal(TEXT("xgear.CCPreDeal"), GXGearCCPreDeal,
+	TEXT("CC RI1 段 5c A の陰性対照（サーバー・開発の版だけ）: 1 = 出撃の前の秒読みの間から、口の写しと初めの枠を配る（既定）/ 0 = 前の形 = 配らない（技の枠が前の技・ストアの枠なしのまま）"), ECVF_Cheat);
+#else
+static const int32 GXGearCCPreDeal = 1;
+#endif
+
+// xgear.CCTune の今の値。🔴 監査 2 軽い 3: 低空飛行（4）は新盤面だけ（盤面 A = 前の飛行のまま）
+int32 UXGearCCRules::TuneNow() const
+{
+	int32 T = XGearCCCfg::Tune() & 255;
+	const UXGearCCBoard* Bk = UXGearCCBoard::Get(GetWorld());
+	if (!(Bk && Bk->IsKitBoard())) { T &= ~4; }
+	return T;
+}
+
+// 全員に届く GameState の 2 つの写しへ書くただ 1 か所 = 違う時だけ書く
+FORCENOINLINE void UXGearCCRules::DealBits(int32 B5, int32 BTune, int32 Ri)
+{
+	if (!GS) { return; }
+	const uint16 R16 = uint16((B5 & 255) | ((BTune & 255) << 8));
+	if (GS->Rule5t != R16) { GS->Rule5t = R16; }
+	if (GS->RuleRi != uint8(Ri)) { GS->RuleRi = uint8(Ri); }
+}
+
+// 出撃の前の秒読みの間・毎回り（途中で入った機体を載せた後・出撃の判定の前）
+void UXGearCCRules::DealPre()
+{
+	const int32 Ri = (GXGearCCPreDeal != 0) ? XGearCCCfg::Ri() : 0;
+	if (Ri == 0)
+	{
+		// 🔴 口 0 = 前の形 = ここで返る（GameState にも機体の欄にも何も書かない）。もう配った後に口が 0 に替わった時だけ、配る前の値（いつも 0 = 書く所が出撃の後の回りしか無い）へ戻す
+		if (PreRi != 0)
+		{
+			PreRi = 0;
+			DealBits(0, 0, 0);
+			const int32 N0 = RdmPreShow(0);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 出撃の前: 口が 0 になった = 写しと枠を 0 へ戻した（写し %d・%d・枠の欄が 0 でない機体 %d / %d）"), MatchT(), GS ? int32(GS->RuleRi) : -1, GS ? int32(GS->Rule5t) : -1, N0, Homes.Num());
+		}
+		if (!bPreSaid) { bPreSaid = true; UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 出撃の前: 口 0 = 何も配らない（xgear.CCRi %d・xgear.CCPreDeal %d）"), MatchT(), XGearCCCfg::Ri(), GXGearCCPreDeal); }
+		return;
+	}
+	const int32 B5 = XGearCCCfg::Skill5t() & 255, BT = TuneNow();
+	DealBits(B5, BT, Ri);
+	const int32 N = RdmPreShow(Ri);
+	const bool bNew = PreRi != Ri;   // 初めて配った・秒読みの途中で口が替わった（63 → 15 など）
+	PreRi = Ri;
+	if (bNew)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 出撃の前: 口の写しを配った（xgear.CCRi %d・xgear.CC5t %d・xgear.CCTune %d）・初めの枠を見せた機体 %d / %d"), MatchT(), Ri, B5, BT, N, Homes.Num());
+	}
+}
+
 void UXGearCCRules::TickSkills(float Dt)
 {
 	UWorld* W = GetWorld();
 	if (!W) { return; }
 	EnsureTeamStates();
 	R5t = XGearCCCfg::Skill5t() & 255;   // 🔴 docs/78 §5t（サーバーの cvar = 規則が読む・手元へは GameState で配る）
-	RTune = XGearCCCfg::Tune() & 255; { const UXGearCCBoard* Bk = UXGearCCBoard::Get(GetWorld()); if (!(Bk && Bk->IsKitBoard())) { RTune &= ~4; } }   /* 🔴 監査 2 軽い 3: 低空飛行は新盤面だけ（盤面 A = 前の飛行のまま）*/   // 🔴 docs/78 §5z-15
-	{ const uint16 R16 = uint16((R5t & 255) | ((RTune & 255) << 8)); if (GS && GS->Rule5t != R16) { GS->Rule5t = R16; } }
-	RRi = XGearCCCfg::Ri(); if (GS && GS->RuleRi != uint8(RRi)) { GS->RuleRi = uint8(RRi); }   // 🔴 RI1 段 2（DESIGN_ri1.md §14.1）: 技の規則のビット = 変わった時だけ書く
+	RTune = TuneNow();   // 🔴 docs/78 §5z-15（式は上の TuneNow の 1 か所）
+	RRi = XGearCCCfg::Ri();   // 🔴 RI1 段 2（DESIGN_ri1.md §14.1）: 技の規則のビット
+	DealBits(R5t, RTune, RRi);   // 全員へ届く写し = 変わった時だけ書く（🔴 RI1 段 5c A: 書く所は DealBits の 1 か所 = 秒読みの間の DealPre も同じ口を通る）
 	for (int32 t = 0; t < 2; ++t) { if (AXGearCCTeamState* Ts = TeamSt[t].Get()) { Ts->ServerPrune(Now()); } }
 	if ((RRi & 8) != 0 || ShGrantN > 0) { TickShield(Dt); }   // 🔴 RI1 段 3: 口が切で 1 回も足していない = 何もしない
 	TickTeamHP();

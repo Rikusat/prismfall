@@ -61,14 +61,14 @@ public:
 	UPROPERTY(Replicated) TArray<FXGearCCFinalRow> TabRows;     // 🔴 docs/78 §5k-3: 試合中の得点表（全員・人ごと = 分身の行は無い）= 撃破・アシスト・被撃破だけ（ほかの欄は 0 = 敵へ配らない。xgear.CCTabAll 1 = 陰性対照）
 	UPROPERTY(Replicated) TArray<FXGearCCFinalRow> FinalRows;   // 🔴 監査 段 6 B-1: リザルトの個人の表（試合の終わりに 1 回・分身は入れない）
 	UPROPERTY(Replicated) TArray<FXGearCCField> Fields;    // 🔴 段 4: 区画（床に出る範囲の技 = 全員に見える）
-	UPROPERTY(Replicated) uint16 Rule5t = 0;                // 🔴 docs/78 §5t: サーバーの xgear.CC5t（1 右クリック / 2 ジャマーの強化 / 4 進む壁 / 8 bot / 16 進む壁が自陣の拠点の中も押す / 32 透明のジャマーが E を使うと解ける = docs/78 §5z-4 ③・既定 47）の写し。書くのは規則だけ・手元の見え（スコープ・4 枠目・透明の見え）が読む
+	UPROPERTY(Replicated) uint16 Rule5t = 0;                // 🔴 docs/78 §5t: サーバーの xgear.CC5t（1 右クリック / 2 ジャマーの強化 / 4 進む壁 / 8 bot / 16 進む壁が自陣の拠点の中も押す / 32 透明のジャマーが E を使うと解ける = docs/78 §5z-4 ③ / 128 進む壁の新しい形・既定 175）の写し。書くのは規則だけ（DealBits = 出撃の前の秒読みの最初の回りから・段 5c A）・手元の見え（スコープ・4 枠目・透明の見え）が読む
 	// 🔴 docs/100 §7.1（Ric 2026-12-10 22:15）: 青で描くチームの番号（0 = チーム A / 1 = チーム B）。サーバーが決めて全員に配る = 同じ試合の全員の画面で同じ色。見えだけ（規則は読まない）
 	UPROPERTY(Replicated) uint8 BlueTeam = 0;
 	UPROPERTY(Replicated) uint8 MoveKind = 255;            // 🔴 tune9 段 1（docs/78 §5z-34・案 B）: 走行の型 0 = 前の走行 / 1 = 新しい走行 / 255 = 未定（= 前の走行）。書くのはサーバーだけ（規則の Begin = 試合ごと・規則の無い世界は世界の時刻 1 秒）= 全員に同じ値
 	// 🔴 docs/78 §5z-15: 上の 8 ビット = サーバーの xgear.CCTune（1 重散弾 / 2 アサルトの威力 / 4 低空飛行 / 8 衛星攻撃 / 16 ジャマーの分身 / 32 サポートの付け替えと加速パネル / 64 bot）。下の 8 ビット = xgear.CC5t
 	uint8 TuneBits() const { return uint8(Rule5t >> 8); }
-	UPROPERTY(Replicated) uint8 RuleRi = 0;                // 🔴 RI1 段 2（DESIGN_ri1.md §14.1）: サーバーの xgear.CCRi の写し（1 オーバードライブ / 2 回復の弾 / 4 スローフィールド / 8 エナジーシールド = RI1 段 3）。技の式は下 3 ビット（& 7）・読む側は必ずビットで読む。書くのは規則だけ・手元の見え・HUD・機体の設定・bot の目が読む
-	UPROPERTY(Replicated) uint8 RdmCfg = 0;                // 🔴 RI1 段 4（DESIGN_ri1.md §16.17 A）: ストアの決まり（全員 = 盤面の決まり）。ビット 1 = 値段が 1 倍の組（0 = 10 倍の組）/ 2 = 試しの行が入（開発の版だけ）。規則が出撃の瞬間に 1 回書く
+	UPROPERTY(Replicated) uint8 RuleRi = 0;                // 🔴 RI1 段 2（DESIGN_ri1.md §14.1）: サーバーの xgear.CCRi の写し（1 オーバードライブ / 2 回復の弾 / 4 スローフィールド / 8 エナジーシールド = RI1 段 3 / 16 ストア = 段 4 / 32 ロール専用アイテム = 段 5a）。技の式は下 3 ビット（& 7）・読む側は必ずビットで読む。書くのは規則だけ（XGearCCSkills.cpp の DealBits = 出撃の前の秒読みの最初の回りから・段 5c A）・手元の見え・HUD・機体の設定・bot の目が読む
+	UPROPERTY(Replicated) uint8 RdmCfg = 0;                // 🔴 RI1 段 4（DESIGN_ri1.md §16.17 A）: ストアの決まり（全員 = 盤面の決まり）。ビット 1 = 値段が 1 倍の組（0 = 10 倍の組）/ 2 = 使わない（段 5a D で消した）。規則が 1 回書く（出撃の前の秒読みの最初の回り・口 16 が切なら書かない）
 	UPROPERTY(Replicated) float BridgeFallTime = -1.f;     // 🔴 段 3: 可動橋が倒れ始めたサーバーの時刻（< 0 = 立っている）。角 = 時刻の関数
 
 	// 🔴 HUD4h（Ric 2026-12-17・docs/78 §5z-45）: クライアント = 世界の時計 + 自前の差し（最近の標本の最大）/ サーバー・1 人 = 前と同じ（GetServerWorldTimeSeconds）。xgear.CCClockFix 0 = 前（エンジンの 250 個の平均）

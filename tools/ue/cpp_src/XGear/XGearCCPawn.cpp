@@ -1280,6 +1280,13 @@ float AXGearCCPawn::ScopeSensK() const
 static int32 GXGearCCCloakRigNoMe = 0;
 static FAutoConsoleVariableRef CVarXGearCCCloakRigNoMe(TEXT("xgear.CCCloakRigNoMe"), GXGearCCCloakRigNoMe, TEXT("CC test rig (RI1 s2c): 1 = treat the local pawn as not yet arrived for the cloak look (all cloaked pawns are not drawn). 0 = off"), ECVF_Cheat);
 #endif
+// 🔴 RI1 段 5c A（DESIGN_ri1.md §16.21 C）: 出撃の前の秒読みの間の手元の門。1 = 買う長押しを始めない（TickRdmInput）/ 2 = スコープに入らない（下）。外す = 陰性対照（買う方はサーバーの守りだけで買えない事を見る）
+#if !UE_BUILD_SHIPPING
+static int32 GXGearCCPreGate = 3;
+static FAutoConsoleVariableRef CVarXGearCCPreGate(TEXT("xgear.CCPreGate"), GXGearCCPreGate, TEXT("CC RI1 段 5c A の陰性対照（手元・開発の版だけ）: 出撃の前の門のビット 1 = 買う長押しを始めない / 2 = スコープに入らない（既定 3 = 両方・0 = 外す）"), ECVF_Cheat);
+#else
+static const int32 GXGearCCPreGate = 3;
+#endif
 void AXGearCCPawn::TickAltLook(float Dt)
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(XG_Pawn_TickAltLook);
@@ -1295,7 +1302,8 @@ void AXGearCCPawn::TickAltLook(float Dt)
 		if (!bHeld) { bScopeLatch = false; }
 		if (bHeld && NetSkill.EN == 0) { bScopeLatch = true; }
 		const bool bWas = bScopeWant;
-		bScopeWant = (R5 & 1) != 0 && RoleIdx == 0 && bHeld && !bScopeLatch && !bDead && (StatusBits & 1) == 0 && !IsFrozenByShell();   // 撮るリグ（skill:alt:0）でも入る = 枚で確かめる
+		const bool bPreSc = (GXGearCCPreGate & 2) != 0 && GSa && GSa->RuleRi != 0 && GSa->Phase == EXGearCCPhase::PreMatch;   // 🔴 RI1 段 5c A（§16.21 C ④）: 写しが秒読みの間から届く = 出撃の前は寄らない（前と同じ）。RuleRi 0（口 0・規則の無い世界）= 前の式のまま
+		bScopeWant = (R5 & 1) != 0 && RoleIdx == 0 && bHeld && !bScopeLatch && !bDead && (StatusBits & 1) == 0 && !bPreSc && !IsFrozenByShell();   // 撮るリグ（skill:alt:0）でも入る = 枚で確かめる
 		if (bScopeWant != bWas) { UE_LOG(LogTemp, Warning, TEXT("[CC-ALT] スコープ %s（EN %d）"), bScopeWant ? TEXT("入") : TEXT("切"), int32(NetSkill.EN)); }
 	}
 	else { bScopeWant = false; ScopeVis = 0.f; }
@@ -2624,6 +2632,8 @@ void AXGearCCPawn::TickRdmInput(APlayerController* PC)
 	const double Now = Wd->GetRealTimeSeconds();
 	auto KeyOf = [](uint8 It1) -> const TCHAR* { const Rdm::FItem* It = It1 ? Rdm::Find(int32(It1) - 1) : nullptr; return It ? It->Key : TEXT("-"); };
 	const uint32 SlotsNet = NetSkill.RdmSlots;   // 🔴 段 4b: 枠 = サーバーが持つ（持ち主だけの欄）
+	// 🔴 RI1 段 5c A（DESIGN_ri1.md §16.21 C・Rb 2026-12-27）: 出撃の前の秒読みの間 = 枠は見える・選べる・R の画面は開く（説明を読む）。買う長押しは始まらない・上りの 3 欄は 0（下の終わり）
+	const bool bPre = (Gs->Phase == EXGearCCPhase::PreMatch) && (GXGearCCPreGate & 1) != 0;
 	if (U.World.Get() != Wd)
 	{
 		U = FXGearCCStoreUi();
@@ -2710,8 +2720,9 @@ void AXGearCCPawn::TickRdmInput(APlayerController* PC)
 	}
 	auto EmptyPress = [&](int32 k, const TCHAR* How)
 	{
-		U.WaitT = Now; U.WaitSlot = k; U.WaitKind = (U.Raw[k] == Rdm::SlotWait) ? 1 : 2; ++U.LogN[7];
+		U.WaitT = Now; U.WaitSlot = k; U.WaitKind = bPre ? 3 : ((U.Raw[k] == Rdm::SlotWait) ? 1 : 2); ++U.LogN[7];
 		XGearCCSound::Play(XGearCCSound::EId::UiDeny);
+		if (bPre) { UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] 口 16: %s = %d 番の枠（品 %s）= 出撃の前は買えない = 長押しは始まらない"), How, k + 1, KeyOf(U.Slot[k])); return; }
 		UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] 口 16: %s = %d 番の枠は空（%s）= 長押しは始まらない"), How, k + 1, U.WaitKind == 1 ? TEXT("次の品を待っている") : TEXT("品が無い"));
 	};
 	// 数字キー: 押す = 枠を選ぶ + 買う長押しを始める（品は押した時に留める・空の枠は始まらない）。🔴 段 4b: 短く離す = 何も起きない（選んだまま）
@@ -2722,7 +2733,7 @@ void AXGearCCPawn::TickRdmInput(APlayerController* PC)
 			const bool bWasSel = (U.Sel == k);
 			U.Sel = k; U.SelT = Now;
 			if (!bWasSel) { ++U.LogN[1]; UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] 口 16: %d キー = %d 番の枠を選んだ（品 %s）"), k + 1, k + 1, KeyOf(U.Slot[k])); }
-			if (U.Slot[k] != 0)
+			if (U.Slot[k] != 0 && !bPre)
 			{
 				U.HoldKind = 1; U.HoldSlot = k; U.HoldItem = U.Slot[k]; U.HoldT0 = Now; U.bHoldAns = false;
 				if (!bWasSel) { XGearCCSound::Play(XGearCCSound::EId::UiMove); }
@@ -2739,7 +2750,7 @@ void AXGearCCPawn::TickRdmInput(APlayerController* PC)
 	// R の画面: 指している枠の品を左の長押しで買う。指す枠が替わったら止める
 	if (U.bOpen && Pr[5] && U.HoldKind == 0 && U.HovSlot >= 0)
 	{
-		if (U.Slot[U.HovSlot] != 0) { U.HoldKind = 2; U.HoldSlot = U.HovSlot; U.HoldItem = U.Slot[U.HovSlot]; U.HoldT0 = Now; U.bHoldAns = false; }
+		if (U.Slot[U.HovSlot] != 0 && !bPre) { U.HoldKind = 2; U.HoldSlot = U.HovSlot; U.HoldItem = U.Slot[U.HovSlot]; U.HoldT0 = Now; U.bHoldAns = false; }
 		else { EmptyPress(U.HovSlot, TEXT("左クリック")); }
 	}
 	else if (U.HoldKind == 2 && (!Dn[5] || !U.bOpen || (!U.bHoldAns && U.HovSlot != U.HoldSlot))) { U.HoldKind = 0; }
@@ -2819,7 +2830,7 @@ void AXGearCCPawn::TickRdmInput(APlayerController* PC)
 #if !UE_BUILD_SHIPPING
 	if (!GXGearCCRdmRigHold.IsEmpty())
 	{
-		const float Tm = Gs->Elapsed();
+		const float Tm = (Gs->MatchStartTime < 0.f && Gs->PreEndTime >= 0.f) ? FMath::Min(Gs->Now() - Gs->PreEndTime, -0.001f) : Gs->Elapsed();   // 🔴 段 5c A: 出撃の前 = 負の秒（−1.5 = 出撃の 1.5 秒前）
 		TArray<FString> Parts; GXGearCCRdmRigHold.ParseIntoArray(Parts, TEXT("/"));
 		for (const FString& Pt : Parts)
 		{
@@ -2831,6 +2842,7 @@ void AXGearCCPawn::TickRdmInput(APlayerController* PC)
 		}
 	}
 #endif
+	if (bPre) { bUse = false; bBuy = false; Item = 0; }   // 🔴 段 5c A: 出撃の前 = 上りの 3 欄は 0（前と同じ包み）。リグの買う印もここで止まる
 	Move->bRdmUse = bUse; Move->bRdmBuy = bBuy && Item != 0; Move->RdmItem = Move->bRdmBuy ? Item : uint8(0);
 	XGearCCCfg::SetStoreOpen(U.bOpen || XGearCCCfg::StoreOpenForce() != 0);
 }

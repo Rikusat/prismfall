@@ -4737,6 +4737,7 @@ void AXGearCCHUD::DrawH4StoreRdm(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	const FXGearCCStoreUi& S = AXGearCCPawn::StoreUi();
 	const bool bFresh = S.World.Get() == GetWorld() && (GFrameCounter - S.Frame) <= 2;   // 入力の枝がこの 2 フレームに回った（Esc の画面・シェルの間は回らない = 閉じた見え）
 	const int32 Cfg = G->RdmCfg;
+	const bool bPreS = G->Phase == EXGearCCPhase::PreMatch;   // 🔴 RI1 段 5c A（§16.21 C）: 出撃の前の秒読み = 枠・残高・ポーチは見える・買えない（理由の行をずっと出す）
 	// 🔴 段 4b（DESIGN_ri1.md §16.18 B・F）: 枠 = サーバーが持つ・持ち主だけの欄 RdmSlots を読むだけ。手元の状態 S は 選び・長押し・出来事 と「空が届いた時刻」だけ
 	int32 LineN = 0;   // 並びの品の数（記録の行だけが使う）
 	for (int32 i = 0; i < Rdm::ItemN; ++i) { if (Rdm::ShownFor(Rdm::Items[i], G->RuleRi, Cfg, Me->RoleIdx)) { ++LineN; } }
@@ -4803,7 +4804,7 @@ void AXGearCCHUD::DrawH4StoreRdm(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	// ① 右上の 3 枠
 	for (int32 k = 0; k < 3; ++k)
 	{
-		const float Dx = (bFresh && S.DenySlot == k) ? Shake(S.DenyT) * Ks : 0.f;
+		const float Dx = (bFresh && S.DenySlot == k) ? Shake(S.DenyT) * Ks : ((bPreS && bFresh && S.WaitKind == 3 && S.WaitSlot == k) ? Shake(S.WaitT) * Ks : 0.f);   // 🔴 段 5c A: 出撃の前に押した = 退けた時と同じ横揺れ
 		const float Lx1 = W - Mr - float(2 - k) * Pitch, Lx0b = Lx1 - Lw, Lx0 = Lx0b + Dx;
 		const float X = Lx0 - LbX0 * Si, Y = Ly0 - LbY0 * Si;
 		StItemR[k] = FVector4f(Lx0b, Ly0, Lx0b + Lw, Ly0 + Lh);
@@ -4812,7 +4813,7 @@ void AXGearCCHUD::DrawH4StoreRdm(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		const int32 Price = It ? Rdm::Price(*It, Cfg) : 0;
 		const bool bKeepNo = It && (It->Flags & Rdm::FKeep) != 0 && HgFx != 0;   // 🔴 段 4b: 砂時計の効果を持っている・この待ちにもう効いている = 買えない見え
 		const bool bKitNo = It && It->Id == 4 && ((Pouch & 255u) == 5u || ((Pouch >> 8) & 255u) == 5u || ((Pouch >> 16) & 255u) == 5u);   // 🔴 RI1 段 5b A-3: 補修キットをポーチに持っている = 買えない見え（押すと理由 11）
-		const bool bCan = It && Bal >= Price && !bKeepNo && !bKitNo;
+		const bool bCan = It && Bal >= Price && !bKeepNo && !bKitNo && !bPreS;
 		// 🔴 段 4b（B-6）: 選んだ枠・空の枠 = 暗い下敷き（明るい空の上で白い枠が沈まない・空の枠が読める）
 		if (GL && (k == Sel || bWaitS[k]))
 		{
@@ -4888,20 +4889,22 @@ void AXGearCCHUD::DrawH4StoreRdm(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			RectLog(TEXT("STORE_INFO"), TEXT("store"), Px2, Py2, FMath::Max(XGearCCHudPartsGen::H4W[H4I_store_info_panel], 886.f) * Sp2, FMath::Max(XGearCCHudPartsGen::H4H[H4I_store_info_panel], 690.f) * Sp2);
 		}
 	}
-	if (DenyA > 0.01f && !bOpen && S.DenyWhy != 6) { H4Text(Canvas, W - Mr, DenyY, RdmWhyTx(S.DenyWhy), FLinearColor(0.96f, 0.88f, 0.62f, DenyA), 14.f * U, 2); }
+	const TCHAR* PreTx = TEXT("出撃の前は買えない");   // 🔴 段 5c A: 在る字「倒れている間は買えない」と同じ言い方
+	if (bPreS && !bOpen) { H4Text(Canvas, W - Mr, DenyY, PreTx, FLinearColor(0.96f, 0.88f, 0.62f, 1.f), 14.f * U, 2); }
+	else if (DenyA > 0.01f && !bOpen && S.DenyWhy != 6) { H4Text(Canvas, W - Mr, DenyY, RdmWhyTx(S.DenyWhy), FLinearColor(0.96f, 0.88f, 0.62f, DenyA), 14.f * U, 2); }
 	// ② 残高の板
 	{
 		const float Sc = 0.93f * U * Ks, Xc0 = (W - Mr) - 360.f * Sc, Yc0 = 18.f * U - 13.f * Sc;
 		H4Part(TEXT("currency_plate"), H4I_currency_plate, Xc0, Yc0, Sc);
 		FBigNum Bn;
 		H4Text(Canvas, Xc0 + 92.f * Sc, Yc0 + 46.f * Sc, FString::Printf(TEXT("%s HSH"), *RdmNum(Bal)), FLinearColor::White, 24.f * U * Ks, 0, Ks);
-		H4Text(Canvas, Xc0 + 340.f * Sc, Yc0 + 46.f * Sc, FString::Printf(TEXT("+%d/s"), Rdm::IncomePerSec), H3Sub, 15.f * U * Ks, 2, Ks);
+		if (!bPreS) { H4Text(Canvas, Xc0 + 340.f * Sc, Yc0 + 46.f * Sc, FString::Printf(TEXT("+%d/s"), Rdm::IncomePerSec), H3Sub, 15.f * U * Ks, 2, Ks); }   // 🔴 段 5c A: 出撃の前 = まだ入っていない = 出さない（計器に嘘を出さない）
 	}
 	// ③ R の画面: 説明の欄（右上の 3 枠の下）。🔴 段 4b（docs/100 §18 の 5）: 品を真ん中に並べない = 枠に出ていない品は指せない・買えない
 	const float WaitAge = bFresh ? float(Now - S.WaitT) : 99.f;
-	const float WaitA = (WaitAge >= 0.f && WaitAge < 1.6f) ? FMath::Clamp((1.6f - WaitAge) / 0.35f, 0.f, 1.f) : 0.f;
+	const float WaitA = (WaitAge >= 0.f && WaitAge < 1.6f && S.WaitKind != 3) ? FMath::Clamp((1.6f - WaitAge) / 0.35f, 0.f, 1.f) : 0.f;   // 🔴 段 5c A: 3 = 出撃の前 = 字は PreTx がずっと出ている（出撃をまたいで残さない）
 	const TCHAR* WaitTx = (bFresh && S.WaitKind == 2) ? TEXT("この枠に品は無い") : TEXT("次の品を待っている");
-	if (WaitA > 0.01f && !bOpen) { H4Text(Canvas, W - Mr, DenyY, WaitTx, FLinearColor(0.96f, 0.88f, 0.62f, WaitA), 14.f * U, 2); }
+	if (WaitA > 0.01f && !bOpen && !bPreS) { H4Text(Canvas, W - Mr, DenyY, WaitTx, FLinearColor(0.96f, 0.88f, 0.62f, WaitA), 14.f * U, 2); }
 	if (bOpen)
 	{
 		for (int32 i = 0; i < 16; ++i) { XGearCCCfg::SetStoreRect(20 + i, FVector4f(0.f, 0.f, 0.f, 0.f)); }   // 前の並びの箱は無い（実キーのリグも指せない）
@@ -4910,7 +4913,7 @@ void AXGearCCHUD::DrawH4StoreRdm(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			const float Ki = XGearCCCfg::Hud4StoreInfoK();
 			const float Sp = 0.5f * Kp * Ki, Px = W - 5.f * Kp - 886.f * Sp, Py = (Ly0 + Lh + 17.f * U * Ks) + (242.f * Kp - (101.f * U + 120.f * 0.94f * U + 17.f * U));
 			// 🔴 段 4b（確認部屋 ③ を窓で見た気づき）: 1 行のままだと欄の下の線に重なり、画面の右端で切れた（1600 × 900 で「R / Esc で閉じ」まで）→ 欄の線の下へ 2 行に分ける
-			H4Text(Canvas, Px + 78.f * Sp, Py + 626.f * Sp, Me->bDead ? TEXT("リスポーンまで買い物ができる") : TEXT("移動はできる ・ 照準と射撃は止まる"), FLinearColor(0.78f, 0.81f, 0.87f, 1.f), 12.f * Kp * Ki, 0, FMath::Min(1.f, Ki));
+			H4Text(Canvas, Px + 78.f * Sp, Py + 626.f * Sp, bPreS ? TEXT("出撃の前 ・ 品の説明を読める") : (Me->bDead ? TEXT("リスポーンまで買い物ができる") : TEXT("移動はできる ・ 照準と射撃は止まる")), FLinearColor(0.78f, 0.81f, 0.87f, 1.f), 12.f * Kp * Ki, 0, FMath::Min(1.f, Ki));
 			H4Text(Canvas, Px + 78.f * Sp, Py + 666.f * Sp, TEXT("R / Esc で閉じる"), FLinearColor(0.78f, 0.81f, 0.87f, 1.f), 12.f * Kp * Ki, 0, FMath::Min(1.f, Ki));
 			if (!Info && Sel >= 0 && Sel < 3)
 			{
@@ -4948,7 +4951,8 @@ void AXGearCCHUD::DrawH4StoreRdm(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			if (!How2.IsEmpty()) { H4Text(Canvas, Tx, Py + 326.f * Sp, How2, Gray, 14.f * Fk, 0, FMath::Min(1.f, Ki)); }
 			H4Text(Canvas, Tx, Py + 400.f * Sp, TEXT("数字キー / 左クリックを長押し = 買う"), Gray, 13.f * Fk, 0, FMath::Min(1.f, Ki));
 			H4Text(Canvas, Tx, Py + 442.f * Sp, FString::Printf(TEXT("買うと %d 秒後に次の品が出る"), FMath::RoundToInt(Rdm::SlotRefillSec)), Gray, 13.f * Fk, 0, FMath::Min(1.f, Ki));
-			if (DenyA > 0.01f && S.DenyWhy != 6) { H4Text(Canvas, Tx, Py + 516.f * Sp, RdmWhyTx(S.DenyWhy), FLinearColor(0.96f, 0.88f, 0.62f, DenyA), 15.f * Fk, 0, FMath::Min(1.f, Ki)); }
+			if (bPreS) { H4Text(Canvas, Tx, Py + 516.f * Sp, PreTx, FLinearColor(0.96f, 0.88f, 0.62f, 1.f), 15.f * Fk, 0, FMath::Min(1.f, Ki)); }   // 🔴 段 5c A
+			else if (DenyA > 0.01f && S.DenyWhy != 6) { H4Text(Canvas, Tx, Py + 516.f * Sp, RdmWhyTx(S.DenyWhy), FLinearColor(0.96f, 0.88f, 0.62f, DenyA), 15.f * Fk, 0, FMath::Min(1.f, Ki)); }
 			else if (WaitA > 0.01f) { H4Text(Canvas, Tx, Py + 516.f * Sp, WaitTx, FLinearColor(0.96f, 0.88f, 0.62f, WaitA), 15.f * Fk, 0, FMath::Min(1.f, Ki)); }
 			else if ((It->Flags & Rdm::FKeep) != 0 && HgFx != 0) { H4Text(Canvas, Tx, Py + 516.f * Sp, RdmWhyTx((HgFx & 1) ? 7 : 8), Gray, 15.f * Fk, 0, FMath::Min(1.f, Ki)); }
 			else if (Bal < Price) { FBigNum Bn; H4Text(Canvas, Tx, Py + 516.f * Sp, FString::Printf(TEXT("あと %s HSH"), *RdmNum(Price - Bal)), Gray, 15.f * Fk, 0, FMath::Min(1.f, Ki)); }

@@ -149,7 +149,7 @@ void UXGearCCRules::SetFrozenAll(bool bFrozen)
 void UXGearCCRules::Begin()
 {
 	R5t = XGearCCCfg::Skill5t() & 255;   // 🔴 docs/78 §5t
-	RTune = XGearCCCfg::Tune() & 255; { const UXGearCCBoard* Bk = UXGearCCBoard::Get(GetWorld()); if (!(Bk && Bk->IsKitBoard())) { RTune &= ~4; } }    // 🔴 docs/78 §5z-15
+	RTune = TuneNow();    // 🔴 docs/78 §5z-15（式 = XGearCCSkills.cpp の TuneNow の 1 か所）
 	UWorld* W = GetWorld();
 	GS = AXGearCCGameState::Get(W);
 	if (!W || !GS) { return; }
@@ -2864,6 +2864,7 @@ void UXGearCCRules::Tick(float Dt)
 	if (GS->Phase == EXGearCCPhase::PreMatch)
 	{
 		AdoptLateJoiners();
+		DealPre();   // 🔴 RI1 段 5c A（DESIGN_ri1.md §16.21）: 秒読みの間から口の写しと初めの枠を配る。口 0 = 何も書かない。規則の控え RRi・R5t・RTune は触らない = 出撃の後の順は前と同じ
 		if (Now() >= PreEndTime) { StartPlaying(); }
 		return;
 	}

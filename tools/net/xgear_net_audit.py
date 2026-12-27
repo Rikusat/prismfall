@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 import argparse
+import functools
 import io
 import json
 import os
@@ -36,6 +37,15 @@ SRC = os.path.join(REPO, "tools", "ue", "cpp_src", "XGear")
 REG = os.path.join(REPO, "data", "cc_net_registry.json")
 
 
+@functools.lru_cache(maxsize=None)
+def _hits(pat, text):
+    # 行ごとの照らしで当たった行の番号。同じ型・同じ中身は 1 回だけ見る（自己試験 = 例ごとに変わるファイルは 1 つだけ）
+    if not re.search(pat, text, re.M):   # 速さだけ: 全文（^ と $ は行ごと）で当たらない = どの行も当たらない
+        return ()
+    return tuple(i for i, l in enumerate(text.split("\n"), 1) if re.search(pat, l))
+
+
+@functools.lru_cache(maxsize=None)
 def strip_comments(s):
     s = re.sub(r"/\*.*?\*/", "", s, flags=re.S)
     return "\n".join(l.split("//")[0] if "//" in l and "://" not in l.split("//")[0][-1:] else l for l in s.split("\n"))
@@ -66,10 +76,9 @@ RD_PLACE = {"XGearCCRedeem.cpp": 2, "XGearCCRules.h": 1, "XGearCCSkillsRi.cpp": 
 def count(files, names, pat):
     n, where = 0, []
     for f in names:
-        for i, l in enumerate(files.get(f, "").split("\n"), 1):
-            if re.search(pat, l):
-                n += 1
-                where.append("%s:%d" % (f, i))
+        for i in _hits(pat, files.get(f, "")):
+            n += 1
+            where.append("%s:%d" % (f, i))
     return n, where
 
 
@@ -170,9 +179,8 @@ def audit(src, reg):
         for f, s in F.items():
             if any(re.fullmatch(a, f) for a in ent.get("allow_files", [])):
                 continue
-            for i, l in enumerate(s.split("\n"), 1):
-                if re.search(ent["pattern"], l):
-                    bad.append("%s:%d（%s）" % (f, i, ent["name"]))
+            for i in _hits(ent["pattern"], s):
+                bad.append("%s:%d（%s）" % (f, i, ent["name"]))
     rows.append({"key": "n1_server_only_writes", "rule": "N-1", "n": len(bad), "limit": 0, "ok": not bad, "what": "サーバーだけが書く値を、許したファイルの外で書いている", "where": bad[:6]})
     # ---- 🔴 段 5（N-6・N-17）: bot の公平 = 頭は機体を知らない・敵を読むのは目の印の間だけ・読む欄は台帳の許可表（bot_eye_foe_fields）
     n, w = count(F, ["XGearCCBotBrain.cpp"], r"XGearCCPawn\.h|AXGearCCPawn|\bUWorld\b|TActorIterator|GetWorld\(|XGearCCRules\.h|XGearCCGameState\.h|XGearCCTeamState\.h|bIsDecoy|DecoyOf")
@@ -463,7 +471,7 @@ def audit(src, reg):
     bad = []
     rd_fld = {"XGearCCNet.h": 7, "XGearCCRedeem.cpp": 8, "XGearCCTestRi.cpp": 9,   # 🔴 段 5b A-2: TestRi 8 → 9 = 台本 80 の「生きている間の砂時計 = 理由 10 が持ち主の欄に届く」の 1 行
                "XGearCCPawn.cpp": 16, "XGearCCHUDLook.cpp": 2}   # Pawn 16 = 入力の枝 11（段 4b = 長押しの取り消しが「買えたの答えが同じ回りに届いたか」を RdmSeq で見る 1 行を足した）+ 証人の行 [CC-STORE-NET] 5（開発の版だけ・ほかの機体の欄が手元に届いていない事を数える = 画面に出さない）    # 2026-12-25 夜の数: 宣言 / 規則が写す RdmNet / 台本 80 の比べ / ビルド 3 = 手元の自機の入力の枝（TickRdmInput = 自分の NetSkill の回数と残高とポーチ）・HUD の口 16 の道（Me->NetSkill の残高とポーチ = 自機だけ）
-    rd_fld2 = {"XGearCCHUDLook.cpp": 2, "XGearCCNet.h": 2, "XGearCCPawn.cpp": 5, "XGearCCRedeem.cpp": 2, "XGearCCTestRi.cpp": 16}   # 🔴 段 5a: Pawn 4 → 5 = 手元の自機が自分の RdmFx のビット 4（ノイズの中）を読む 1 行 / TestRi 13 → 16 = 台本 81 のビット 4 の比べ 3 行    # 🔴 2026-12-26（RI1 段 4b）: 枠の中身と砂時計の効果 = 宣言 / 規則が写す RdmNet / 台本 80 の比べ / 手元の自機の入力の枝（自分の NetSkill の枠）・HUD の口 16 の道（Me->NetSkill の枠と効果）
+    rd_fld2 = {"XGearCCHUDLook.cpp": 2, "XGearCCNet.h": 2, "XGearCCPawn.cpp": 5, "XGearCCRedeem.cpp": 4, "XGearCCTestRi.cpp": 16}   # 🔴 段 5c A: Redeem 2 → 4 = 秒読みの間に見せた後の欄を読み返して数える 1 行 + ストアの最初の回りが、見せた枠と置いた枠を比べる証人の 1 行（どちらもサーバーの記録だけ・どこへも書かない）   # 🔴 段 5a: Pawn 4 → 5 = 手元の自機が自分の RdmFx のビット 4（ノイズの中）を読む 1 行 / TestRi 13 → 16 = 台本 81 のビット 4 の比べ 3 行    # 🔴 2026-12-26（RI1 段 4b）: 枠の中身と砂時計の効果 = 宣言 / 規則が写す RdmNet / 台本 80 の比べ / 手元の自機の入力の枝（自分の NetSkill の枠）・HUD の口 16 の道（Me->NetSkill の枠と効果）
     rd_st = {"XGearCCPawn.h": 1, "XGearCCRedeem.cpp": 19, "XGearCCTestRi.cpp": 3,   # 🔴 段 5b A-5: TestRi 2 → 3 = 台本 81 がジャマーの控えを読む 1 行（透明の間の V）
               "XGearCCBotEye.cpp": 2}   # 🔴 段 5a C: Redeem 15 → 17 = 記録 M11（倒した機体の控えの数え 1 行）+ 記録 [CC-RDM-I] の読む 1 行 / BotEye 1 → 2 = bot の目の「自分」の写し（FillSelf の Me だけ = 残高・ポーチ・枠。陰性対照 _T5A1）   # 🔴 段 5a: Redeem 14 → 15 = ノイズのビットを留める 1 行 / BotEye 0 → 1 = bot の目が「自分」の控えの bJam を読む 1 行（ほかの機体の控えは読まない = 陰性対照 _T5A1）   # 🔴 段 5a: TestRi 1 → 2 = 台本 81 の読むだけの参照（const &）1 行    # 🔴 段 4b: Redeem 12 → 14 = 枠を置く RdmSlotsStep ほか  # 規則の控え RdmS
     rd_buy = {"XGearCCRedeem.cpp": 4, "XGearCCRules.h": 1, "XGearCCTestRi.cpp": 5}   # 🔴 段 5a C: Redeem 3 → 4 = bot の回す役の口 BotStore（旗 0 = 枠・5 秒・残高・ポーチを通る・人の機体と分身は通さない）   # 🔴 段 5a: TestRi 4 → 5 = 台本 81 の買う道 BuyR    # 🔴 段 4b: TestRi 3 → 4 = 枠を通る買い方 BuyS  # 買う道（定義・長押しが満ちた所・試しの口 / 宣言 / 台本 80）
@@ -602,7 +610,7 @@ def audit(src, reg):
     if "S.SlotWas[k] != 0 ? Rdm::SlotWait : uint8(0)" not in rd_ or len(re.findall(r"\bSlotAt\b", "\n".join(F[f] for f in F if f not in ("XGearCCRedeem.cpp", "XGearCCNet.h", "XGearCCTestRi.cpp")))) != 0:
         bad.append("枠の空の値（待っている = 255）の詰め方が無いか、空の 5 秒の時刻（SlotAt）を規則のファイルの外が読んでいる（残りの秒は配らない）")
     if any(re.search(r"\bRdmPre\b", F[f]) for f in F):
-        bad.append("秒読みの間の枠の置き（RdmPre）が残っている（実装の監査 1 巡目 3-2: 口の写しは秒読みの後にしか書かれない = 届かない枝 = 外した。枠は試合の最初の回りに置く）")
+        bad.append("秒読みの間に規則の控えへ枠を置く枝（RdmPre）が残っている（枠を置くのは試合の最初の回りだけ。🔴 段 5c A: 秒読みの間は持ち主だけの欄へ見せるだけ = RdmPreShow・下の n10_pre_deal が見る）")
     if "In.bRdmBuy = (N.Bits2 & 4) != 0 && N.Rdm != 0;" not in F.get("XGearCCPawn.cpp", ""):
         bad.append("包みを読む所の「買うビット + 品の番号 0 は押していない事にする」（F-7）が無い")
     if "if (RdmFullItem == 0) { ++RdmReachN; RdmFullItem = RdmHoldItem;" not in mv_ or "if (M->RdmFullItem != 0" not in rd_:
@@ -718,6 +726,49 @@ def audit(src, reg):
     if "xgear.CCRiLite" not in F.get("XGearCCCombatView9.cpp", "") or re.search(r"\bGX5Lite\b", "\n".join(F[f] for f in F if f != "XGearCCCombatView9.cpp")):
         bad.append("軽い床の口 xgear.CCRiLite が、見えのファイル（XGearCCCombatView9.cpp）の外で読まれている（見えだけの口）")
     rows.append({"key": "n10_rdm_s5b", "rule": "N-10", "n": len(bad), "limit": 0, "ok": not bad, "what": "RI1 段 5b: 加速パネルの先読みの刻み（埋めと当て推量を見ない・網の役を読まない）・枠 2 の状態の旗と空の 5 秒を捨てる枝・理由 10〜12・透明の間は置けない・ロールの道（人・bot・口）・値段の口の固定・NO SIGNAL", "where": bad})
+    # 🔴 RI1 段 5c A（DESIGN_ri1.md §16.21・台帳 C-477）: 出撃の前の秒読みの間の配り方（書く所 1 つ・口 0 = 何も書かない・規則の控えに触らない）と、買えない門・スコープの門・口の既定
+    bad = []
+    ru6_, sk6_, rd6_, pw6_, cf6_ = (F.get(n_, "") for n_ in ("XGearCCRules.cpp", "XGearCCSkills.cpp", "XGearCCRedeem.cpp", "XGearCCPawn.cpp", "XGearCCCfg.cpp"))
+    db6_ = body_of(sk6_, r"void UXGearCCRules::DealBits\(int32 B5, int32 BTune, int32 Ri\)") or ""
+    dp6_ = body_of(sk6_, r"void UXGearCCRules::DealPre\(\)") or ""
+    ps6_ = body_of(rd6_, r"int32 UXGearCCRules::RdmPreShow\(int32 Ri\)") or ""
+    for nm_ in ("Rule5t", "RuleRi"):
+        ws_ = [f for f in sorted(F) for _ in re.finditer(r"(?:->|\.)%s\s*(?:=[^=]|\|=|&=|\^=|\+=|-=)" % nm_, F[f])]
+        if ws_ != ["XGearCCSkills.cpp"] or ("GS->%s = " % nm_) not in db6_:
+            bad.append("口の写し %s へ書く所が、DealBits の中の 1 か所でない（今 %s）" % (nm_, "・".join(ws_) or "0 か所"))
+    dc_ = {f: len(re.findall(r"\bDealBits\(", F[f])) for f in F if re.search(r"\bDealBits\(", F[f])}
+    if dc_ != {"XGearCCRules.h": 1, "XGearCCSkills.cpp": 4}:   # 宣言 1 / 定義 1 + 技の回り 1 + 秒読みの枝 2（配る・0 へ戻す）
+        bad.append("口の写しを配る口 DealBits( の呼び手がファイルごとの数と違う（今 %s）" % dc_)
+    pc_ = {f: len(re.findall(r"\bDealPre\(", F[f])) for f in F if re.search(r"\bDealPre\(", F[f])}
+    if pc_ != {"XGearCCRules.h": 1, "XGearCCSkills.cpp": 1, "XGearCCRules.cpp": 1} or not re.search(r"AdoptLateJoiners\(\);\s*DealPre\(\);\s*if \(Now\(\) >= PreEndTime\) \{ StartPlaying\(\); \}\s*return;", ru6_):
+        bad.append("秒読みの枝が「途中で入った機体を載せる → DealPre → 出撃の判定 → 返る」の順でない・DealPre の呼び手が 1 か所でない")
+    i0_, i1_, i2_ = dp6_.find("if (Ri == 0)"), dp6_.find("return;"), dp6_.find("DealBits(B5, BT, Ri);")
+    z0_ = re.sub(r"if \(PreRi != 0\)\s*\{[^{}]*\}", "", dp6_[max(i0_, 0):max(i1_, 0)])   # 口 0 の枝から「もう配った後だけ 0 へ戻す」を除いた残り
+    if "const int32 Ri = (GXGearCCPreDeal != 0) ? XGearCCCfg::Ri() : 0;" not in dp6_ or not (0 <= i0_ < i1_ < i2_) or re.search(r"\bDealBits\(|\bRdmPreShow\(|GS->", z0_):
+        bad.append("DealPre が「口 0 = 何も書かずに返る（もう配った後だけ 0 へ戻す）」の形でない = 口 0 の試合が前と違う")
+    cw6_ = body_of(rd6_, r"int32 UXGearCCRules::RdmCfgWant\(\) const") or ""
+    for nm_, b_ in (("DealBits", db6_), ("DealPre", dp6_), ("RdmPreShow", ps6_), ("RdmCfgWant", cw6_)):
+        if not b_:
+            bad.append("%s の本体が読めない（見張りが空振りしている）" % nm_)
+        elif re.search(r"\b(?:RRi|R5t|RTune|RdmS|bRdmCfgRead|bRdmWasOn|bRdmStartGiven|RdmCfgV|RdmLastSec)\b", b_):
+            bad.append("%s が規則の控え（RRi・R5t・RTune・RdmS・ストアの回りの旗）に触っている = 出撃の後の順・枠の置き方・入りの始まりが動く" % nm_)
+    if "const uint32 Sl = (PreSlots != 0) ? PreSlots : SlotPack(S);" not in rd6_ or len(re.findall(r"\bRdmNet\(", rd6_)) != 5 or "RdmNet(P, !bShow, V);" not in ps6_:   # 定義 1 + 始め 1 + 口が切られた 1 + 秒読みの間に見せる 1 + 毎回り 1
+        bad.append("秒読みの間に見せる枠が、持ち主だけの欄へ書くただ 1 つの口 RdmNet を通る形でない（呼び手 = 始め・切られた・見せる・毎回り）")
+    if ("const bool bPre = (Gs->Phase == EXGearCCPhase::PreMatch) && (GXGearCCPreGate & 1) != 0;" not in pw6_ or "if (U.Slot[k] != 0 && !bPre)" not in pw6_ or "if (U.Slot[U.HovSlot] != 0 && !bPre)" not in pw6_
+            or not re.search(r"if \(bPre\) \{ bUse = false; bBuy = false; Item = 0; \}\s*\n\s*Move->bRdmUse = bUse;", pw6_)):
+        bad.append("買う入力の秒読みの門（数字キー・R の画面の左・上りの 3 欄）が抜けている = 出撃の前に長押しが始まる")
+    if "const bool bPreSc = (GXGearCCPreGate & 2) != 0 && GSa && GSa->RuleRi != 0 && GSa->Phase == EXGearCCPhase::PreMatch;" not in pw6_ or "&& !bPreSc && !IsFrozenByShell();" not in pw6_:
+        bad.append("スコープの秒読みの門が無い・または口 0（RuleRi 0）でも効く形になっている")
+    for nm_, v_, t_ in (("GXGearCCPreDeal", 1, sk6_), ("GXGearCCPreGate", 3, pw6_)):
+        if not re.search(r"#if !UE_BUILD_SHIPPING\s*\nstatic int32 %s = %d;\s*\n[^#]*#else\s*\nstatic const int32 %s = %d;\s*\n#endif" % (nm_, v_, nm_, v_), t_):
+            bad.append("陰性対照の口 %s が、出荷の版で %d（入）に固定されていない・または既定が入でない" % (nm_, v_))
+    ri6_ = [m_.start() for m_ in re.finditer(r"\bGXGearCCRi\s*=[^=]", cf6_)]
+    if len(ri6_) != 1 or "static int32 GXGearCCRi = 63;" not in cf6_ or "int32 Ri() { return GXGearCCRi & 63; }" not in cf6_ or _guard(cf6_, ri6_[0]):   # 🔴 C-479 の宿題
+        bad.append("口 xgear.CCRi の既定が「63 の 1 か所（出荷の版でも同じ）」でない")
+    rc_ = sorted(f for f in F if re.search(r"\bXGearCCCfg::Ri\(\)", F[f]))
+    if rc_ != ["XGearCCGameMode.cpp", "XGearCCSkills.cpp"]:   # サーバーの規則と、開発の版のリグの記録だけ。手元は配られた写し（RiOf）を読む
+        bad.append("口 xgear.CCRi の値 Ri() を直に読むファイルが、サーバーの 2 つでない（今 %s）= 手元は配られた写しを読む" % "・".join(rc_))
+    rows.append({"key": "n10_pre_deal", "rule": "N-1・N-10", "n": len(bad), "limit": 0, "ok": not bad, "what": "RI1 段 5c A: 出撃の前の秒読みの間の配り方（書く所 1 つ・順・口 0 = 何も書かない・規則の控えに触らない・持ち主だけの欄の口 1 つ）・買えない門・スコープの門・陰性対照の口の固定・口 xgear.CCRi の既定と読み手", "where": bad[:6]})
     # 🔴 RI1 段 5a（DESIGN_ri1.md §16.19 K・L）: ノイズビーコン = 手元が「読めなくする」だけ（規則は変えない・嘘の数を出さない）
     bad = []
     jam_ = {f: len(re.findall(r"XGearCCJam::", F[f])) for f in F if "XGearCCJam::" in F[f]}
@@ -780,7 +831,31 @@ def show(rows, info, title):
     return ok
 
 
-def selftest(reg):
+def _selftest_one(arg):
+    """陰性対照 1 例: 写しに 1 つの破りを入れて見る。返り = (番号, 鍵, 数, 線の内か, 錨の誤りの字)"""
+    ci, case, reg, tmp = arg
+    key, fname, inject = case[0], case[1], case[2]
+    after = case[3] if len(case) > 3 else None   # 🔴 段 5: 錨の後ろへ差し込む例（印の中の読み）
+    mode = case[4] if len(case) > 4 else "after"   # 🔴 RI1 段 2: "replace" = 錨を inject に置き換える（行を抜く陰性対照）
+    d = os.path.join(tmp, "%03d_%s" % (ci, key))   # 同じ鍵の例が 2 つ在ってよい（段 4 波 1）
+    shutil.copytree(SRC, d, ignore=lambda _d, names: [n for n in names if not n.startswith("XGearCC")])
+    try:
+        if after is None:
+            with io.open(os.path.join(d, fname), "a", encoding="utf-8") as fh:
+                fh.write(inject)
+        else:
+            txt = io.open(os.path.join(d, fname), encoding="utf-8").read().replace("\r\n", "\n")
+            if txt.count(after) != 1:
+                return ci, key, -1, False, "錨が %d 個（%s）" % (txt.count(after), after.strip())
+            io.open(os.path.join(d, fname), "w", encoding="utf-8", newline="\n").write(txt.replace(after, inject) if mode == "replace" else txt.replace(after, after + inject))
+        rows, _i = audit(d, reg)
+        r = next(x for x in rows if x["key"] == key)
+        return ci, key, r["n"], r["ok"], ""
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def selftest(reg, jobs=1):
     """陰性対照: 写しに決まりを破る行を足し、それぞれの行が 🔴 になるか（5 種）"""
     tmp = tempfile.mkdtemp(prefix="xgear_net_audit_")
     try:
@@ -932,7 +1007,7 @@ def selftest(reg):
             ("n10_rdm_store", "XGearCCMovement.cpp", "\telse if (bRdmNeedRel && !(RdmRelItem != 0 && RdmItem != RdmRelItem)) { }   //", "\telse if (bRdmNeedRel && !(bReal && RdmRelItem != 0 && RdmItem != RdmRelItem)) { }   //", "replace"),   # F-3: 推しの刻みでも解く（決まりの外の刻みで数え直す）
             ("n10_rdm_store", "XGearCCMovement.cpp", "\t\t\tRdmRelItem = uint8(RdmHoldItem * 0);   //", "\t\t\tRdmRelItem = RdmHoldItem;   //", "replace"),   # F-3: 決めた時の品の番号を留めない（同じ品を押し続けて 2 回決まる）
             ("n10_rdm_store", "XGearCCRedeem.cpp", "\tif (P->NetSkill.RdmSlots != Sl) { P->NetSkill.RdmSlots = Sl; P->NetSkill.RdmSlots |= 0; }\n", "\tif (P->NetSkill.RdmSlots != Sl) { P->NetSkill.RdmSlots = Sl; }\n", "replace"),   # 枠の欄へ書く所が 2 つになる
-            ("n10_rdm_store", "XGearCCRules.cpp", "\t\tAdoptLateJoiners();\n\t\tRdmPre();\n\t\tif (Now() >= PreEndTime) { StartPlaying(); }", "\t\tAdoptLateJoiners();\n\t\tif (Now() >= PreEndTime) { StartPlaying(); }", "replace"),   # 秒読みの枝に枠の置きが戻る
+            ("n10_rdm_store", "XGearCCRules.cpp", "\t\tRdmPre();\n\t\tif (Now() >= PreEndTime) { StartPlaying(); }", "\t\tif (Now() >= PreEndTime) { StartPlaying(); }", "replace"),   # 秒読みの枝に、規則の控えへの枠の置きが戻る
             # 🔴 実装の監査 1 巡目（3-3・3-5）
             ("n10_rdm_store", "XGearCCMovement.h", "bRdmNeedRel = (RdmResetBug & 1) == 0; bStepReal = false; RdmRelItem = RdmRelItem; }", "bRdmNeedRel = (RdmResetBug & 1) == 0; RdmRelItem = 0; bStepReal = false; }", "replace"),   # 3-3: 留めを消す口が決めた品の番号を戻さない
             ("n10_rdm_store", "XGearCCMovement.cpp", "(bReal && RdmItem != RdmRelItem)) { }   //", "(bReal && RdmRelItem != 0 && RdmItem != RdmRelItem)) { }   //", "replace"),   # 3-3: 決めた品が無くても（0）品の番号の替わりで解く
@@ -945,34 +1020,40 @@ def selftest(reg):
             ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T65(AXGearCCPawn* P) { P->RdmS.Hash += 100; }\n"),   # 手元が残高を書く
             ("n1_server_only_writes", "XGearCCSkills.cpp", "\nstatic void _T66(AXGearCCPawn* P) { FXGearCCRdmState& S = P->RdmS; (void)S; }\n"),   # 購入のファイルの外が、控えを書ける形で取る
             ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T67(AXGearCCPawn* P) { P->NetSkill.Hash = 99999; }\n"),   # 手元が持ち主の欄を書く
+            # 🔴 RI1 段 5c A（DESIGN_ri1.md §16.21 H）: 出撃の前の秒読みの間の配り方と門
+            ("n10_pre_deal", "XGearCCRules.cpp", "\nstatic void _T5C1(AXGearCCGameState* G) { G->RuleRi = 63; }\n"),   # 写しへ書く所が 2 つになる
+            ("n10_pre_deal", "XGearCCRules.cpp", "\t\t(void)0;", "\t\tDealPre();", "replace"),   # 秒読みの枝が配らない（前の形に戻る）
+            ("n10_pre_deal", "XGearCCSkills.cpp", "\tconst int32 Ri = XGearCCCfg::Ri() | 16;\n", "\tconst int32 Ri = (GXGearCCPreDeal != 0) ? XGearCCCfg::Ri() : 0;\n", "replace"),   # 口 0 でも配る
+            ("n10_pre_deal", "XGearCCSkills.cpp", "\t\tif (!bPreSaid) { RdmPreShow(16); bPreSaid = true;", "\t\tif (!bPreSaid) { bPreSaid = true;", "replace"),   # 口 0 の枝が枠を見せる
+            ("n10_pre_deal", "XGearCCSkills.cpp", "\tRRi = Ri;\n\tDealBits(B5, BT, Ri);\n", "\tDealBits(B5, BT, Ri);\n", "replace"),   # 規則の控えに触る（ストアが 1 回り早く始まる）
+            ("n10_pre_deal", "XGearCCRedeem.cpp", "\t\tP->RdmS.Slot[0] = uint8(V);\n\t\tRdmNet(P, !bShow, V);\n", "\t\tRdmNet(P, !bShow, V);\n", "replace"),   # 見せるだけでなく規則の枠を置く
+            ("n10_pre_deal", "XGearCCRedeem.cpp", "\tconst uint32 Sl = SlotPack(S);   //", "\tconst uint32 Sl = (PreSlots != 0) ? PreSlots : SlotPack(S);   //", "replace"),   # 見せる枠が欄へ届かない
+            ("n10_pre_deal", "XGearCCPawn.cpp", "if (false) { bUse = false; bBuy = false; Item = 0; }", "if (bPre) { bUse = false; bBuy = false; Item = 0; }", "replace"),   # 上りの 3 欄の門が抜ける
+            ("n10_pre_deal", "XGearCCPawn.cpp", "if (U.Slot[k] != 0)\n", "if (U.Slot[k] != 0 && !bPre)\n", "replace"),   # 数字キーの長押しが出撃の前に始まる
+            ("n10_pre_deal", "XGearCCPawn.cpp", "const bool bPreSc = (GXGearCCPreGate & 2) != 0 && GSa && GSa->Phase == EXGearCCPhase::PreMatch;", "const bool bPreSc = (GXGearCCPreGate & 2) != 0 && GSa && GSa->RuleRi != 0 && GSa->Phase == EXGearCCPhase::PreMatch;", "replace"),   # スコープの門が口 0 でも効く
+            ("n10_pre_deal", "XGearCCSkills.cpp", "#else\nstatic int32 GXGearCCPreDeal = 1;\n#endif", "#else\nstatic const int32 GXGearCCPreDeal = 1;\n#endif", "replace"),   # 陰性対照の口が出荷の版に残る
+            ("n10_pre_deal", "XGearCCCfg.cpp", "static int32 GXGearCCRi = 0;", "static int32 GXGearCCRi = 63;", "replace"),   # 口の既定が 0 に戻る（C-479）
+            ("n10_pre_deal", "XGearCCHUD.cpp", "\nstatic int32 _T5C13() { return XGearCCCfg::Ri(); }\n"),   # 手元のファイルがサーバーの口を直に読む
         ]
         base_rows, _ = audit(SRC, reg)
         base = {r["key"]: r["n"] for r in base_rows}
         allok = True
         _only = os.environ.get("XGEAR_NET_SELFTEST_ONLY", "").strip()   # 🔴 段 5b の締め: 鍵で絞る（--selftest-only）= 全部の代わりにならない
-        for ci, case in enumerate(cases):
-            key, fname, inject = case[0], case[1], case[2]
-            if _only and key != _only:
+        todo = [(ci, case, reg, tmp) for ci, case in enumerate(cases) if not _only or case[0] == _only]
+        if jobs > 1 and len(todo) > 1:
+            from concurrent.futures import ProcessPoolExecutor
+            with ProcessPoolExecutor(max_workers=jobs) as ex:
+                got = list(ex.map(_selftest_one, todo))
+        else:
+            got = [_selftest_one(t) for t in todo]
+        for ci, key, n_, ok_, er_ in got:   # 順 = 例の並びのまま
+            if er_:
+                print("  🔴 陰性対照 %s: %s" % (key, er_))
+                allok = False
                 continue
-            after = case[3] if len(case) > 3 else None   # 🔴 段 5: 錨の後ろへ差し込む例（印の中の読み）
-            mode = case[4] if len(case) > 4 else "after"   # 🔴 RI1 段 2: "replace" = 錨を inject に置き換える（行を抜く陰性対照）
-            d = os.path.join(tmp, "%02d_%s" % (ci, key))   # 同じ鍵の例が 2 つ在ってよい（段 4 波 1）
-            shutil.copytree(SRC, d, ignore=lambda _d, names: [n for n in names if not n.startswith("XGearCC")])
-            if after is None:
-                with io.open(os.path.join(d, fname), "a", encoding="utf-8") as fh:
-                    fh.write(inject)
-            else:
-                txt = io.open(os.path.join(d, fname), encoding="utf-8").read().replace("\r\n", "\n")
-                if txt.count(after) != 1:
-                    print("  🔴 陰性対照 %s: 錨が %d 個（%s）" % (key, txt.count(after), after.strip()))
-                    allok = False
-                    continue
-                io.open(os.path.join(d, fname), "w", encoding="utf-8", newline="\n").write(txt.replace(after, inject) if mode == "replace" else txt.replace(after, after + inject))
-            rows, _i = audit(d, reg)
-            r = next(x for x in rows if x["key"] == key)
-            hit = (not r["ok"]) and r["n"] == base[key] + 1
+            hit = (not ok_) and n_ == base[key] + 1
             allok = allok and hit
-            print("  %s 陰性対照 %-26s: %d → %d（%s）" % ("✅" if hit else "🔴", key, base[key], r["n"], "名指しした" if hit else "見逃した"))
+            print("  %s 陰性対照 %-26s: %d → %d（%s）" % ("✅" if hit else "🔴", key, base[key], n_, "名指しした" if hit else "見逃した"))
         # 🔴 tune4 監査 g 軽-g3: 台帳の文字の化けの陰性対照（読んだ台帳の写しの型に後退の字を 1 つ足す）
         import copy
         reg2 = copy.deepcopy(reg)
@@ -998,6 +1079,7 @@ def main():
     ap.add_argument("--selftest", action="store_true")
     ap.add_argument("--selftest-only", default="", help="陰性対照をこの鍵の例だけ回す（全部の代わりにならない = rc 3）")
     ap.add_argument("--json", default="")
+    ap.add_argument("--jobs", type=int, default=6, help="自己試験の並列の数（1 = 前の順番どおりの 1 本。既定 6 = 結果は同じで約 5 倍 速い）")
     a = ap.parse_args()
     reg = json.load(io.open(REG, encoding="utf-8"))
     rows, info = audit(a.src, reg)
@@ -1006,11 +1088,11 @@ def main():
         json.dump({"rows": rows, "info": info}, io.open(a.json, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     if a.selftest_only:
         os.environ["XGEAR_NET_SELFTEST_ONLY"] = a.selftest_only
-        ok = selftest(reg) and ok
+        ok = selftest(reg, max(1, a.jobs)) and ok
         return 3 if ok else 1   # 🔴 絞った回は 0 を返さない（全部の代わりにならない）
     if a.selftest:
         os.environ.pop("XGEAR_NET_SELFTEST_ONLY", None)
-        ok = selftest(reg) and ok
+        ok = selftest(reg, max(1, a.jobs)) and ok
     return 0 if ok else 1
 
 

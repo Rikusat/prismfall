@@ -1756,7 +1756,7 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 					if (JamFPress <= 20) { UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] ノイズの中で衛星攻撃（F）を押した = %.2f 秒 待って、使った回数が進まなければ「使えない」の合図 ｜ 通し %d 回・枠を NO SIGNAL で描いた回り %d"), WaitF, JamFPress, GXGearCCHudNoSigN); }
 				}
 				// 🔴 tune2（docs/78 §5z-19）: サポートの Q = 加速パネル。再使用が明けていて押した = 手元の運動が受けたか（60 ms 後）→ サーバーが置いたか（0.45 秒 か 往復の遅れ + 0.35 秒 の大きい方）を見て、置けなければ合図
-				else if (k == 0 && Me->RoleIdx == 2 && bT32s && (XGearCCCfg::RiOf(W) & 2) == 0 && GsTune && (GsTune->TuneBits() & 128) != 0 && XGearCCCfg::HudDenyFx() != 0 && Me->Move->NetMode != UXGearCCMovement::ECCNetMode::ClientProxy)
+				else if (k == 0 && Me->RoleIdx == 2 && bT32s && (XGearCCCfg::RiOf(W) & 2) == 0 && GsTune && GsTune->Phase != EXGearCCPhase::PreMatch /* 🔴 RI1 段 5c A: 写しが秒読みの間から届く = 出撃の前は前と同じ（合図を出さない）*/ && (GsTune->TuneBits() & 128) != 0 && XGearCCCfg::HudDenyFx() != 0 && Me->Move->NetMode != UXGearCCMovement::ECCNetMode::ClientProxy)
 				{
 					// 🔴 監査 tune2_a 判-1: サーバーが置いたかを待つ秒 = 0.45 秒 か「往復の遅れ + 0.35 秒」の大きい方（遅い回線で、置けたのに鳴らさない）
 					const float PingS = Me->GetPlayerState() ? Me->GetPlayerState()->GetPingInMilliseconds() * 0.001f : 0.f;

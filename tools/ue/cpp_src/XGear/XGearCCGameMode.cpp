@@ -128,7 +128,7 @@ static FAutoConsoleVariableRef CVarXGearCCRigJoinFoe(TEXT("xgear.CCRigJoinFoe"),
 #endif
 // 🔴 RI1 段 5b C（計器）: 撮る口の「s_1_start」の枚を撮る試合の秒（既定 1.0 = 前のまま）
 static float GXGearCCShotStartSec = 1.0f;
-static FAutoConsoleVariableRef CVarXGearCCShotStartSec(TEXT("xgear.CCShotStartSec"), GXGearCCShotStartSec, TEXT("CC capture rig (RI1 5b C): match second of the s_1_start capture (default 1.0)."), ECVF_Cheat);
+static FAutoConsoleVariableRef CVarXGearCCShotStartSec(TEXT("xgear.CCShotStartSec"), GXGearCCShotStartSec, TEXT("CC capture rig (RI1 5b C): match second of the s_1_start capture (default 1.0). Negative = seconds before the deploy, capture port 17 only (s_0_pre, RI1 5c A)."), ECVF_Cheat);
 static float GXGearCCShotEvery = 0.f;
 static FAutoConsoleVariableRef CVarXGearCCShotEvery(TEXT("xgear.CCShotEvery"), GXGearCCShotEvery,
 	TEXT("CC の試し（批評役に渡す枚）: N > 0 = 試合の時間で N 秒ごとに HUD 込みの枚（m_<秒>.png）。既定 0"));
@@ -1465,6 +1465,12 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 			default: SetCv(TEXT("xgear.CCHudLook"), ShotPrevCv[0]); SetCv(TEXT("xgear.CCFxLook"), ShotPrevCv[1]); SetCv(TEXT("xgear.CCHud"), ShotPrevCv[2]); SetCv(TEXT("xgear.CCPhaseGradeSnap"), 0); break;   // 撮る前の値へ戻す
 			}
 			ShotStep = ShotStep >= 18 ? 0 : ShotStep + 1;
+		}
+		else if (GXGearCCShotPair == 17 && GXGearCCShotStartSec < 0.f && Gs2 && Gs2->Phase == EXGearCCPhase::PreMatch && Gs2->PreEndTime >= 0.f && GetNetMode() == NM_Standalone
+		         && GShot16World.Get() != GetWorld() && Gs2->Now() - Gs2->PreEndTime >= GXGearCCShotStartSec)
+		{
+			// 🔴 RI1 段 5c A（設計の監査 (9) c）: 撮る口 17 を出撃の前に 1 回（xgear.CCShotStartSec が負 = 出撃の何秒前か）= 秒読みの間だけ出る字のはみ出しを測る。0 以上 = 前と同じ
+			GShot16World = GetWorld(); ShotName = TEXT("s_0_pre"); ShotStep = 1; ShotMode = 17;
 		}
 		else if (Gs2 && Gs2->MatchStartTime >= 0.f)
 		{
@@ -5800,7 +5806,7 @@ namespace
 // 🔴 RI1 段 4・ビルド 3: 実キーのリグ（口 16 のストア）= 試合の時計で実キーの口（PlayerController::InputKey）を押す・カーソルを HUD の箱へ置く。スタンドアロンと親だけ（GameMode の回り）
 static FString GXGearCCStoreRigKeys;
 static FAutoConsoleVariableRef CVarXGearCCStoreRigKeys(TEXT("xgear.CCStoreRigKeys"), GXGearCCStoreRigKeys,
-	TEXT("CC RI1 段 4 の実キーのリグ（開発の版だけ）: 試合の時計で実キーを押す。形 = <秒>:<1|2|3|r|esc|l|v|m箱の番号>:<押す秒>[/...]（m = カーソルを箱の真ん中へ: 0〜2 = 枠・10〜12 = ポーチ・20〜 = R の画面の品）"), ECVF_Cheat);
+	TEXT("CC RI1 段 4 の実キーのリグ（開発の版だけ）: 試合の時計で実キーを押す。形 = <秒>:<1|2|3|r|esc|l|a|v|m箱の番号>:<押す秒>[/...]（l = 左クリック・a = 右クリック・m = カーソルを箱の真ん中へ: 0〜2 = 枠・10〜12 = ポーチ・20〜 = R の画面の品）。負の秒 = 出撃の前（段 5c A）"), ECVF_Cheat);
 namespace
 {
 	struct FRdmRigStep { float T; FString Tok; float Dur; };
@@ -5833,13 +5839,14 @@ void AXGearCCGameMode::TickStoreRig(float Dt)
 				GRdmRigSteps.StableSort([](const FRdmRigStep& A, const FRdmRigStep& B) { return A.T < B.T; });
 				UE_LOG(LogTemp, Warning, TEXT("[CC-STORE-RIG] 実キーのリグ（口 16）: %d 手を読んだ（試合の時計・実キーの口 = PlayerController::InputKey）"), GRdmRigSteps.Num());
 			}
-			const float Tm = Gk->Elapsed();
+			// 🔴 段 5c A: 出撃の前 = 負の秒で読む（−2.0:1:1.0 = 出撃の 2 秒前に 1 を 1 秒 押す）。試合が始まる前（規則が無い）= どの手も動かない。0 以上の手 = 前と同じ時に動く
+			const float Tm = (Gk->MatchStartTime >= 0.f) ? Gk->Elapsed() : ((Gk->PreEndTime >= 0.f) ? FMath::Min(Gk->Now() - Gk->PreEndTime, -0.001f) : -1.e6f);
 			for (int32 i = GRdmRigHolds.Num() - 1; i >= 0; --i)
 			{
 				if (Tm >= GRdmRigHolds[i].Until) { PCk->InputKey(FInputKeyParams(GRdmRigHolds[i].K, IE_Released, 0.0, false)); UE_LOG(LogTemp, Warning, TEXT("[CC-STORE-RIG] t=%.2f %s を離した"), Tm, *GRdmRigHolds[i].Tok); GRdmRigHolds.RemoveAt(i); }
 				else { PCk->InputKey(FInputKeyParams(GRdmRigHolds[i].K, IE_Repeat, 1.0, false)); }
 			}
-			while (GRdmRigNext < GRdmRigSteps.Num() && Tm >= GRdmRigSteps[GRdmRigNext].T && Tm > 0.f)
+			while (GRdmRigNext < GRdmRigSteps.Num() && Tm >= GRdmRigSteps[GRdmRigNext].T && (Tm > 0.f || GRdmRigSteps[GRdmRigNext].T < 0.f))
 			{
 				const FRdmRigStep& St = GRdmRigSteps[GRdmRigNext++];
 				if (St.Tok.StartsWith(TEXT("m")))
@@ -5855,7 +5862,7 @@ void AXGearCCGameMode::TickStoreRig(float Dt)
 				}
 				FKey Key = EKeys::Invalid;
 				if (St.Tok == TEXT("1")) { Key = EKeys::One; } else if (St.Tok == TEXT("2")) { Key = EKeys::Two; } else if (St.Tok == TEXT("3")) { Key = EKeys::Three; }
-				else if (St.Tok == TEXT("r")) { Key = EKeys::R; } else if (St.Tok == TEXT("esc")) { Key = EKeys::Escape; } else if (St.Tok == TEXT("l")) { Key = EKeys::LeftMouseButton; } else if (St.Tok == TEXT("v")) { Key = EKeys::V; }
+				else if (St.Tok == TEXT("r")) { Key = EKeys::R; } else if (St.Tok == TEXT("esc")) { Key = EKeys::Escape; } else if (St.Tok == TEXT("l")) { Key = EKeys::LeftMouseButton; } else if (St.Tok == TEXT("a")) { Key = EKeys::RightMouseButton; } else if (St.Tok == TEXT("v")) { Key = EKeys::V; }
 				if (!Key.IsValid()) { UE_LOG(LogTemp, Warning, TEXT("[CC-STORE-RIG] 🔴 t=%.2f 知らない手「%s」"), Tm, *St.Tok); continue; }
 				PCk->InputKey(FInputKeyParams(Key, IE_Pressed, 1.0, false));
 				GRdmRigHolds.Add({ Key, Tm + St.Dur, St.Tok });

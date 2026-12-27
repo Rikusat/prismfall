@@ -153,12 +153,12 @@ namespace
 
 // 🔴 段 5a（DESIGN_ri1.md §16.19 B・docs/100 §19 の 1）: 並びは枠ごと = 品の表の列 Slot（1〜3）がその枠で、その機体が買える品（表の順）。枠どうしで品は重ならない
 //    壊す口 12 = 枠ごとの並びを見ない（3 枠とも、全部の品の 1 本の並び）
-int32 UXGearCCRules::RdmLineOf(const AXGearCCPawn* P, int32 K, uint8* Line) const
+int32 UXGearCCRules::RdmLineOf(const AXGearCCPawn* P, int32 K, uint8* Line, int32 RiB) const
 {
 	int32 N = 0;
 	const bool bAll = (RdmBugNow() == 12), bNoState = (RdmBugNow() == 14);
 	// 🔴 段 5b A-2（docs/100 §20 の 1）: 旗 FAliveSlot・FDeadSlot の品は、持ち主の今の状態に合う時だけ並びに入る = 枠 2 は 生きている間 メガコンデンサ / 倒れている間 砂時計。壊す口 14 = 旗を見ない（前の形 = 交互）
-	for (const Rdm::FItem& It : Rdm::Items) { if ((bAll || It.Slot == K + 1) && RdmItemOn(It.Id, P) && (bNoState || !P || Rdm::SlotStateOk(It, P->bDead))) { Line[N++] = uint8(It.Id + 1); } }
+	for (const Rdm::FItem& It : Rdm::Items) { if ((bAll || It.Slot == K + 1) && RdmItemOn(It.Id, P, RiB) && (bNoState || !P || Rdm::SlotStateOk(It, P->bDead))) { Line[N++] = uint8(It.Id + 1); } }
 	return N;
 }
 
@@ -177,7 +177,7 @@ void UXGearCCRules::RdmSlotsStep(AXGearCCPawn* P)
 	uint32 SigU = 0;
 	for (int32 k = 0; k < 3; ++k)
 	{
-		LineN[k] = RdmLineOf(P, k, Line[k]); LineAll += LineN[k];
+		LineN[k] = RdmLineOf(P, k, Line[k], RRi); LineAll += LineN[k];
 		SigU = SigU * 131u + uint32(LineN[k]) + 7u;
 		for (int32 i = 0; i < LineN[k]; ++i) { SigU = SigU * 131u + uint32(Line[k][i]); }
 	}
@@ -242,12 +242,12 @@ void UXGearCCRules::RdmSlotsStep(AXGearCCPawn* P)
 	}
 }
 
-bool UXGearCCRules::RdmItemOn(int32 Item, const AXGearCCPawn* P) const
+bool UXGearCCRules::RdmItemOn(int32 Item, const AXGearCCPawn* P, int32 RiB) const
 {
 	const Rdm::FItem* It = Rdm::Find(Item);
 	if (!It) { return false; }
-	if ((It->Flags & Rdm::FShield) != 0 && (RRi & 8) == 0) { return false; }             // 効き目がシールドの品 = 口 8 が切なら「品が無い」（F-8）
-	if ((It->Flags & Rdm::FRole) != 0 && (RRi & 32) == 0) { return false; }              // 🔴 段 5a: ロール専用アイテム = 口 32 が切なら「品が無い」
+	if ((It->Flags & Rdm::FShield) != 0 && (RiB & 8) == 0) { return false; }             // 効き目がシールドの品 = 口 8 が切なら「品が無い」（F-8）
+	if ((It->Flags & Rdm::FRole) != 0 && (RiB & 32) == 0) { return false; }              // 🔴 段 5a: ロール専用アイテム = 口 32 が切なら「品が無い」
 	if (P && ((It->RoleMask >> FMath::Clamp(int32(P->RoleIdx), 0, 7)) & 1) == 0) { return false; }   // そのロールが買えない
 	if (RdmOffByMouth(*It)) { return false; }
 	return true;
@@ -392,7 +392,7 @@ int32 UXGearCCRules::RdmBuy(AXGearCCPawn* P, int32 Item, int32 Flags)
 	const int32 Bug = RdmBugNow();
 	int32 SlotK = -1;
 	for (int32 k = 0; k < 3; ++k) { if (It && S.Slot[k] == uint8(Item + 1)) { SlotK = k; break; } }
-	const bool bItemOn = It && RdmItemOn(Item, P);
+	const bool bItemOn = It && RdmItemOn(Item, P, RRi);
 	const bool bCond = bItemOn && RdmCond(P, Item);
 	const bool bToPouch = bItemOn && (It->Use == Rdm::UseV || (It->Use == Rdm::UseAuto && !bCond));
 	bool bKitHave = false;   // 🔴 段 5b A-3: ポーチに補修キットがもう在る
@@ -639,7 +639,7 @@ bool UXGearCCRules::RdmInFoeBeacon(const AXGearCCPawn* P) const
 }
 
 // 持ち主だけの欄へ写す（変わった時だけ）。bClear = 口が途中で切られた = 欄だけ 0（規則の残高とポーチは持ったまま）
-void UXGearCCRules::RdmNet(AXGearCCPawn* P, bool bClear)
+void UXGearCCRules::RdmNet(AXGearCCPawn* P, bool bClear, uint32 PreSlots)
 {
 	if (!P) { return; }
 	const FXGearCCRdmState Z;
@@ -654,11 +654,41 @@ void UXGearCCRules::RdmNet(AXGearCCPawn* P, bool bClear)
 	if (P->NetSkill.RdmUseSeq != S.UseSeq) { P->NetSkill.RdmUseSeq = S.UseSeq; }
 	if (P->NetSkill.RdmUseItem != S.UseItem) { P->NetSkill.RdmUseItem = S.UseItem; }
 	// 🔴 段 4b: 枠の中身と砂時計の効果（持ち主だけ）。ビット 2 = 倒れていて、この回の待ちにもう効いている（= 今は買えない）
-	const uint32 Sl = SlotPack(S);
+	const uint32 Sl = (PreSlots != 0) ? PreSlots : SlotPack(S);   // 🔴 段 5c A: 出撃の前 = 規則が初めに置く枠（規則の控え S はまだ空）
 	const Rdm::FItem* Hg = Rdm::Find(2);
 	const uint8 Fx = bClear ? uint8(0) : uint8((S.HgHeld != 0 ? 1 : 0) | ((P->bDead && Hg && int32(S.HgUsed) >= FMath::RoundToInt(RdmPar(*Hg, 2))) ? 2 : 0) | (S.bJam ? 4 : 0));   // 🔴 段 5a: ビット 4 = 敵のノイズビーコンの中（読み手は & 3 と & 4 で分ける）
 	if (P->NetSkill.RdmSlots != Sl) { P->NetSkill.RdmSlots = Sl; }
 	if (P->NetSkill.RdmFx != Fx) { P->NetSkill.RdmFx = Fx; }
+}
+
+// 値段の組 = サーバーの口（出撃の前の見せる枠と、ストアの最初の回りが同じ式を読む）
+int32 UXGearCCRules::RdmCfgWant() const { return (GXGearCCRdmPrice == 1) ? 1 : 0; }
+
+// 🔴 RI1 段 5c A（DESIGN_ri1.md §16.21 B・Rb 2026-12-27）: 出撃の前の秒読みの間 = 規則が初めに置く枠（その枠の並びの頭 = RdmSlotsStep の ② と同じ式）を、持ち主だけの欄へ先に見せる。
+//    規則の控え RdmS（枠・残高・ポーチ）は触らない = 出撃の後の置き方・入りの始まりは前と同じ・bot の目（控えだけを読む）には見えない。
+//    口 16 が切（Ri = 0 を含む）= 欄と値段の組を 0 に。ロールの選び直しと途中で入った人は、次の回りにここが書く
+int32 UXGearCCRules::RdmPreShow(int32 Ri)
+{
+	if (!GS) { return 0; }
+	const bool bShow = (Ri & 16) != 0;
+	const uint8 Cfg = bShow ? uint8(RdmCfgWant()) : uint8(0);
+	if (GS->RdmCfg != Cfg) { GS->RdmCfg = Cfg; }
+	int32 N = 0;
+	for (FHome& H : Homes)
+	{
+		AXGearCCPawn* P = H.P.Get();
+		if (!P || P->bIsDecoy) { continue; }
+		uint32 V = 0;
+		for (int32 k = 0; bShow && k < 3; ++k)
+		{
+			uint8 Line[Rdm::ItemN];
+			const int32 Ln = RdmLineOf(P, k, Line, Ri);
+			V |= uint32(Rdm::NextInSlot(Line, Ln, 0, 0)) << (8 * k);
+		}
+		RdmNet(P, !bShow, V);
+		if (P->NetSkill.RdmSlots != 0) { ++N; }   // 書いた後の欄を読み返す（記録の行に出す）
+	}
+	return N;
 }
 
 // 試合の始め（Begin）: 残高・ポーチ・印・回数を 0 に（2 試合目に前の試合の物を持ち越さない = F-4）
@@ -695,14 +725,16 @@ void UXGearCCRules::TickRedeem(float Dt)
 	if (!GS) { return; }
 	bRdmWasOn = true;
 	const int32 Bug = RdmBugNow();
+	const bool bFirstRound = !bRdmCfgRead && !bRdmStartGiven;   // 🔴 段 5c A: その試合で枠を初めて置く回り = 秒読みの間に見せた枠と比べる（証人の行。途中で切 → 入 の回りは数えない）
+	int32 PreSame = 0, PreDiff = 0, PreNone = 0; FString PreBad;
 #if !UE_BUILD_SHIPPING
 	RdmSyncBug();   // 🔴 段 5a D: 壊す口 22・24 が試合の途中で入っても、次の数え直し（役の替わり・予測の始まり）が読む前に写す（開発の版だけ・出荷の版の欄は 0 のまま）
 #endif
 	if (!bRdmCfgRead)
 	{
-		// 🔴 出撃の後の最初の回り = 値段の組と試しの行を 1 回読んで留める（-ExecCmds は最初のフレームの後に走る = Begin で読むと取りこぼす）
+		// 🔴 出撃の後の最初の回り = 値段の組と始めに足す額を 1 回読んで留める（-ExecCmds は最初のフレームの後に走る = Begin で読むと取りこぼす）。値段の組の写しは、秒読みの間に RdmPreShow が同じ式で先に配っている（段 5c A）
 		bRdmCfgRead = true;
-		int32 Cfg = (GXGearCCRdmPrice == 1) ? 1 : 0;
+		const int32 Cfg = RdmCfgWant();
 		int32 Start = 0;
 #if !UE_BUILD_SHIPPING
 		Start = FMath::Max(0, GXGearCCRdmStart);
@@ -711,7 +743,7 @@ void UXGearCCRules::TickRedeem(float Dt)
 		if (GS->RdmCfg != RdmCfgV) { GS->RdmCfg = RdmCfgV; }
 		RdmLastSec = FMath::FloorToInt(MatchT());
 		if (Start > 0 && !bRdmStartGiven) { for (FHome& H : Homes) { RdmAddHash(H.P.Get(), Start, false); } }
-		if (!bRdmStartGiven) { for (FHome& H : Homes) { if (AXGearCCPawn* Pq = H.P.Get()) { FXGearCCRdmState& Sq = Pq->RdmS; for (int32 k = 0; k < 3; ++k) { Sq.Slot[k] = 0; Sq.SlotWas[k] = 0; Sq.SlotAt[k] = 0.f; } Sq.SlotSig = -1; } } }   // 🔴 段 4b: 値段の組と試しの行を読んだ回り = ここで並びが決まる（枠は RdmBegin が 0 にしたまま = 0 を 0 にするだけ。秒読みの間は枠を置かない = 実装の監査 1 巡目 3-2）
+		if (!bRdmStartGiven) { for (FHome& H : Homes) { if (AXGearCCPawn* Pq = H.P.Get()) { FXGearCCRdmState& Sq = Pq->RdmS; for (int32 k = 0; k < 3; ++k) { Sq.Slot[k] = 0; Sq.SlotWas[k] = 0; Sq.SlotAt[k] = 0.f; } Sq.SlotSig = -1; } } }   // 🔴 段 4b: ここで並びが決まる（規則の枠は RdmBegin が 0 にしたまま = 0 を 0 にするだけ。🔴 段 5c A: 秒読みの間は、規則の枠は置かず、持ち主の欄へ見せるだけ = RdmPreShow）
 		bRdmStartGiven = true;   // 始めに足す額は 1 試合に 1 回（途中で切 → 入 でもう一度 足さない）
 		RdmSyncBug();
 		for (FHome& H : Homes) { if (AXGearCCPawn* Pq = H.P.Get()) { if (Pq->Move) { Pq->Move->RdmReset(); Pq->RdmS.PanVSeen = Pq->Move->PanVStarts; } } }   // 口が切の間に溜まった数えと留めを捨てる（押したままなら 1 度 離すまで数えない）。🔴 段 5b A-1: 刻みが受けた V の数も今の値から
@@ -760,6 +792,13 @@ void UXGearCCRules::TickRedeem(float Dt)
 			S.RoleWas = uint8(P->RoleIdx);
 		}
 		RdmSlotsStep(P);   // 🔴 段 4b: 枠を置く・空の枠に次の品（満ちた留めを読む前 = この回りの買い物は、この回りの枠で決める）
+		if (bFirstRound)
+		{
+			const uint32 Shown = P->NetSkill.RdmSlots, Placed = SlotPack(S);   // 欄はまだ書いていない（下の 3 で写す）= 秒読みの間に見せた物のまま
+			if (Shown == 0) { ++PreNone; }
+			else if (Shown == Placed) { ++PreSame; }
+			else { ++PreDiff; PreBad += FString::Printf(TEXT(" %s 見せた %06x / 置いた %06x"), *P->NameTag, Shown, Placed); }
+		}
 		// c: 撃破の刻みと復帰の刻みに数を 0 に戻す（離すまで数えない印は立てない。留めが在れば捨てて印も解く = 押したままなら 0 から数え直す / 留めがもう読まれていれば印は残る = 押し直し）
 		if (P->bDead != P->bRdmPrevDead)
 		{
@@ -830,7 +869,7 @@ void UXGearCCRules::TickRedeem(float Dt)
 			S.bGapWait = bGapNow;
 			// 記録 M3: 一番安い品に届いていなかった秒（生きている・倒れているを分ける）
 			int32 Cheap = MAX_int32;
-			for (const Rdm::FItem& Ci : Rdm::Items) { if (RdmItemOn(Ci.Id, P)) { Cheap = FMath::Min(Cheap, RdmPrice(Ci.Id)); } }
+			for (const Rdm::FItem& Ci : Rdm::Items) { if (RdmItemOn(Ci.Id, P, RRi)) { Cheap = FMath::Min(Cheap, RdmPrice(Ci.Id)); } }
 			const bool bPoor = S.Hash < Cheap;
 			if (P->bDead) { S.DeadSec += Dt; if (bPoor) { S.PoorDeadSec += Dt; } } else { S.AliveSec += Dt; if (bPoor) { S.PoorAliveSec += Dt; } }
 		}
@@ -846,6 +885,7 @@ void UXGearCCRules::TickRedeem(float Dt)
 		// 3. 持ち主だけの欄へ写す
 		RdmNet(P, false);
 	}
+	if (bFirstRound) { UE_LOG(LogTemp, Warning, TEXT("[CC-RDM] t=%.2f 出撃の前に見せた枠と、規則が置いた枠: 同じ %d 機・違う %d 機・見せていない %d 機 %s%s"), MatchT(), PreSame, PreDiff, PreNone, (PreRi & 16) == 0 ? TEXT("🔸 秒読みの間は配っていない（口 16 が切か xgear.CCPreDeal 0）") : ((PreDiff == 0 && PreSame > 0) ? (PreNone == 0 ? TEXT("✅") : TEXT("✅（見せていない = 出撃の回りより後に載った機体のはず）")) : TEXT("❌")), *PreBad); }
 	if ((RRi & 32) != 0 && GS) { int32 Nd = 0; for (const FXGearCCField& Fd : GS->Fields) { if (Fd.Kind == 7 || Fd.Kind == 9 || Fd.Kind == 10) { ++Nd; } } RdmDepMax = FMath::Max(RdmDepMax, Nd); }   // 記録 M9
 	if (RdmLastSec >= 0 && RdmLastSec / 60 > RdmMinN) { RdmMinN = RdmLastSec / 60; LogRdm(TEXT("60 秒ごと")); }
 }

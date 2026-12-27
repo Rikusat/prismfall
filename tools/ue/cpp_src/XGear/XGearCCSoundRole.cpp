@@ -506,7 +506,7 @@ namespace
 	// 🔴 試し（録音の確かめ・出荷の版に無い）: ファイルの行「<試合の秒> <命令>」を試合の時計で打つ（撮るリグ xgear.CCVfxDo のスキル・口の切り替えを同じランの中で）
 	FString GXGearCCRoleScriptFile;
 	FAutoConsoleVariableRef CVarRoleScriptFile(TEXT("xgear.CCRoleScriptFile"), GXGearCCRoleScriptFile,
-		TEXT("CC 試し（録音の確かめ・出荷の版に無い）: このファイルの行「<試合の秒> <命令>」を試合の時計で打つ（# で始まる行は読まない）"), ECVF_Cheat);
+		TEXT("CC 試し（録音の確かめ・出荷の版に無い）: このファイルの行「<試合の秒> <命令>」を試合の時計で打つ（# で始まる行は読まない・負の秒 = 出撃の前 = 段 5c A）"), ECVF_Cheat);
 	FString GScriptLoaded;
 	struct FScriptCmd { float T = 0.f; FString C; bool bDone = false; };
 	TArray<FScriptCmd> GScript;
@@ -535,8 +535,9 @@ namespace
 		}
 		if (GScript.Num() == 0 || !GEngine) { return; }
 		const AXGearCCGameState* GS = AXGearCCGameState::Get(W);
-		if (!GS || GS->Phase != EXGearCCPhase::Playing) { return; }
-		const float E = GS->Elapsed();
+		const bool bPreSc = GS && GS->Phase == EXGearCCPhase::PreMatch && GS->PreEndTime >= 0.f;   // 🔴 段 5c A: 出撃の前 = 負の秒（秒読みの途中で口を替える確かめ）。0 以上の行 = 前と同じ時に打つ
+		if (!GS || (GS->Phase != EXGearCCPhase::Playing && !bPreSc)) { return; }
+		const float E = bPreSc ? FMath::Min(GS->Now() - GS->PreEndTime, -0.001f) : GS->Elapsed();
 		for (FScriptCmd& C : GScript)
 		{
 			if (C.bDone || E < C.T) { continue; }
