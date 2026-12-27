@@ -153,7 +153,7 @@ def selftest(cl, sv, a):
     cases = [
         ("配った行が無い", lambda r: drop(r, "出撃の前: 口の写しを配った"), "s"),
         ("枠の証人が「違う 1 機」", lambda r: sub(r, lambda l: re.sub(r"違う 0 機", "違う 1 機", l)), "s"),
-        ("出撃の前の枠の行が無い", lambda r: [(t, l) for t, l in r if not (t < d and "番の枠が替わった" in l)], "c"),
+        ("出撃の前の枠の行が無い", lambda r: [(t, l) for t, l in r if not (t < d and ("番の枠が替わった" in l or "枠 = サーバーの欄を読む（初めて）" in l))], "c"),   # 1 人の時は「初めて」の 1 行に 3 つ揃って届く
         ("出撃の前の買えた行", lambda r: r[:1] + [(r[0][0], "[CC-RDM] t=-1.00 XGearCCPawn_0: 買えた cond（1000）→ 0 番の口 ｜ 残高 0・")] + r[1:], "s"),
         ("ストアの HUD の行が無い", lambda r: drop(r, r"^\[CC-STORE\] 口 16 の HUD:"), "c"),
     ]
