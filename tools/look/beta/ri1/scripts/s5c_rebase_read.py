@@ -4,6 +4,7 @@
 
   det <札> <字> <基準の名>   同じ種 1 本: 今の基準と、10 秒ごとの行・結果の行が どこから違うか・勝ち / 得点 / 撃破 / 撃った弾
   sum <札>                    det の結果を 1 つの表に（s5c_reb_<札>.json を読む）
+  store <札>                  昼の組を 2 通り（<札>day = 今の場面の命令 / <札>day2 = store だけ本物のストアの画面を開く口）で撮った枚どうしの差 = store だけが違い、後の場面に残りが無い事
   hud <札>                    HUD の画素の 20 場面: 登録済みの基準と、どの場面のどの四角が違うか（塊を 24 画素ふくらませて 1 つにまとめる）+ 違う所を並べた画
 """
 import io
@@ -149,9 +150,33 @@ def hud(tag):
     return 0
 
 
+def store(tag):
+    """store の場面の命令を替えた組（day2）と、替える前の組（day）の差。store だけが違うはず（後の場面にストアの画面が残っていない事）"""
+    sys.path.insert(0, os.path.join(REPO, "tools"))
+    import numpy as np
+    from PIL import Image
+    import xgear_cc_hudfreeze as H
+    meta = json.load(io.open(H.META_REPO, encoding="utf-8"))
+    ok = True
+    for n, _kv in H.GROUPS["day"][1]:
+        m = meta["scenes"].get("day/%s" % n)
+        a, b = H.shot(os.path.join(OUT, "shot_%sday" % tag), n), H.shot(os.path.join(OUT, "shot_%sday2" % tag), n)
+        if not a or not b:
+            print("%-12s 🔴 枚が無い（%s・%s）" % (n, bool(a), bool(b)))
+            ok = False
+            continue
+        mask = np.asarray(Image.open(os.path.join(H.BASE_DIR, m["mask"])).convert("L")) > 127 if m and m.get("mask") else None
+        r = H.compare(H.load(a), H.load(b), mask)
+        want = r["sum"] > 100000 if n == "store" else r["sum"] == 0
+        ok = ok and want
+        print("%s %-12s 塊の和 %7d 画素・塊 %3d（%s）" % ("✅" if want else "❌", n, r["sum"], r["n"], "ストアの画面が開いた = 違うはず" if n == "store" else "0 のはず"))
+    print("[REB-STORE] %s" % ("✅ store だけが違う・後の場面に残り無し" if ok else "❌"))
+    return 0 if ok else 1
+
+
 if __name__ == "__main__":
     a = sys.argv[1:]
     if not a:
         print(__doc__)
         sys.exit(2)
-    sys.exit(det(a[1], a[2], a[3]) if a[0] == "det" else (summ(a[1]) if a[0] == "sum" else hud(a[1])))
+    sys.exit(det(a[1], a[2], a[3]) if a[0] == "det" else (summ(a[1]) if a[0] == "sum" else store(a[1]) if a[0] == "store" else hud(a[1])))

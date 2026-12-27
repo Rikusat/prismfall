@@ -4,6 +4,8 @@
 # 使い方: s5c_rebase.sh <札> <種類> [引数]
 #   det <g|j|l|m|n|o|p|q|k>   既定 63（口の指定なし）の同じ種 1 本 → 今の基準 z5_det_<字>（口 0）と並べる。k = 字 p の命令 + 走りの型 1（製品の既定・基準 zk2_det_p と並べる）
 #   hud <day|night|resp>       HUD の画素の基準の 1 組を今の既定で撮る → 登録済みの基準と比べる（--check だけ）
+#   hudstore                   昼の組を、store の場面だけ「本物のストアの画面を開く口」に替えて撮る（前の命令 xgear.CCHudMock=2 = 仮のストアの見えは、口 16 が入だと開かない = ふつうの HUD が写る）。
+#                              登録の回では tools/xgear_cc_hudfreeze.py の GROUPS["day"] の store を "xgear.CCStoreOpen=1" に替えてから撮る
 #   hudsum                     撮った 3 組をまとめて比べ、変わった場面と所（どの部品か）を出す（UE なし）
 #   world                      世界の見えの基準の撮り（約 6 分半）→ --check
 #   sum                        同じ種の 9 本の違いを 1 つの表にする（UE なし）
@@ -25,6 +27,13 @@ case "$G" in
        $J wait $N --dir $D 540 | tail -1 | cut -c1-50
        py -3 -X utf8 tools/look/beta/ri1/scripts/s5c_rebase_read.py det "$T" "$K" "$REF";;
   hud) bash tools/look/beta/ri1/scripts/g5c.sh $T shot $K $( [ "$K" = day ] && echo 46 || echo 40 );;
+  hudstore) N=shot_${T}day2; EX=$(py -3 -X utf8 tools/xgear_cc_hudfreeze.py --exec day | tail -1); E2=${EX/store@xgear.CCHudMock=2/store@xgear.CCStoreOpen=1}
+       [ "$EX" = "$E2" ] && { echo "🔴 store の場面の命令が見つからない"; exit 9; }
+       [ -e /d/xgear_tools/ri1s5c/gj_$N.txt ] && { echo "🔴 札 $N は在る"; exit 8; }
+       XGEAR_LOOKDEV_RES=1920x1080 H4D=/d/xgear_tools/ri1s5c $J start $N --dir $D -- bash tools/look/beta/hud4/scripts/h4_shot.sh ${T}day2 46 "$E2" 6 | tail -1 | cut -c1-60
+       [ -e /d/xgear_tools/ri1s5c/gj_$N.txt ] || { echo "🔴 起きていない"; exit 5; }
+       $J wait $N --dir $D 400 | tail -1 | cut -c1-50; cat /d/xgear_tools/ri1s5c/shot_${T}day2.done
+       py -3 -X utf8 tools/look/beta/ri1/scripts/s5c_rebase_read.py store "$T";;
   hudsum) py -3 -X utf8 tools/look/beta/ri1/scripts/s5c_rebase_read.py hud "$T";;
   world) N=reb_${T}_world
        [ -e /d/xgear_tools/ri1s5c/gj_$N.txt ] && { echo "🔴 札 $N は在る"; exit 8; }
