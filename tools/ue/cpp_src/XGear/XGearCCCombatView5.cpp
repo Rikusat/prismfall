@@ -171,6 +171,8 @@ bool AXGearCCCombatView::X2Ready()
 
 UMaterialInstanceDynamic* AXGearCCCombatView::X2Draw(uint64 Key, const TCHAR* MeshN, const TCHAR* MatN, const FTransform& T, const FLinearColor& Col, float P0, float P1, float P2, float P3)
 {
+	// 🔴 外しの回: 斜めの短い板が並ぶ輪（材 Glyph = スタンビームの当たっている印・回復中の足元ほか 6 か所・表 1 には無い）は、仮の見えでは切れ目の無い細い輪へ（斜めの切れ端が、薄い板が並んでいるように見える）。口 0 では前のまま
+	if (FCString::Strcmp(MatN, TEXT("Glyph_N")) == 0 && XGearCCFx2::Plain(GetWorld())) { return X2Draw(Key, MeshN, TEXT("ThreadFlat_N"), T, FLinearColor(Col.R, Col.G, Col.B, Col.A * P2), 0.f, 0.f, 2.2f, 0.f); }
 	UStaticMesh* Sm = X2LoadMesh(MeshN);
 	UMaterialInterface* Mat = X2LoadMat(MatN);
 	if (!Sm || !Mat) { return nullptr; }

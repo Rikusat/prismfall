@@ -1386,9 +1386,12 @@ void AXGearCCCombatView::TickGap(float Dt)
 							{
 								// 🔴 外しの回 13: 爪の代わりに、平行に下りる細い線 2 本（輪の左右の端 → 船体）+ 吸い付いた所の小さい輪。ひじで折れた線は、相手の頭の上の五角形の囲みに見えた
 								const FVector Tp2 = Dp + Sv * (30.f * Szd), Bt2 = Hc + Sv * (30.f * Szd) - FVector(0.f, 0.f, 8.f);
-								LineT(GK(D, 64 + sd * 8), Tp2, FMath::Lerp(Tp2, Bt2, Grip), Tc, 5.f * Szd);
+								// 自機に付いた時だけ、線は船体の側の 3 割・細く・薄く（追いカメラでは、照準の左右に太い縦の棒が 2 本立った）。吸い付いた所の輪は小さく残す
+								const bool bMeT = (Tg == Me);
+								const FVector Up2 = bMeT ? FMath::Lerp(Bt2, Tp2, 0.28f) : Tp2;
+								LineT(GK(D, 64 + sd * 8), Up2, FMath::Lerp(Up2, Bt2, Grip), A1(Tc, bMeT ? 0.65f : 1.f), (bMeT ? 2.6f : 5.f) * Szd);
 								const FVector Tc2 = (CamP - Bt2).GetSafeNormal();
-								X2Draw(GK(D, 60 + sd), TEXT("Ring"), TEXT("ThreadFlat_N"), FTransform(FaceZ(Tc2), Bt2 + Tc2 * 25.f, FVector((0.15f + 0.06f * (1.f - Bu)) * Szd)), A1(Tc, Grip), 0.f, 0.f, 2.4f, 0.f);
+								X2Draw(GK(D, 60 + sd), TEXT("Ring"), TEXT("ThreadFlat_N"), FTransform(FaceZ(Tc2), Bt2 + Tc2 * 25.f, FVector((0.15f + 0.06f * (1.f - Bu)) * Szd * (bMeT ? 0.62f : 1.f))), A1(Tc, Grip), 0.f, 0.f, 2.4f, 0.f);
 								if (sd == 0) { XGearCCFx2::PlainNote(13); }
 							}
 							else
@@ -1401,7 +1404,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 							const FVector Pk = (Bu < 0.5f) ? FMath::Lerp(Dp, Elb, GEi(Bu * 2.f)) : FMath::Lerp(Elb, Hand, GEi(Bu * 2.f - 1.f));
 							if (!bPl) X2Draw(GK(D, 62 + sd), TEXT("Crystal_1"), TEXT("CrystalD_N"), FTransform(((Bu < 0.5f) ? (Elb - Dp) : (Hand - Elb)).Rotation(), Pk, FVector(0.34f, 0.40f, 0.40f)), A1(Tc, 1.f));
 						}
-						X2DrawSM(GK(D, 52), Tg->Body->GetStaticMesh(), TEXT("HullFx_N"), Tg->Body->GetComponentTransform(), Tc, 0.f, 6.f, 0.60f + 0.25f * FMath::Sin(Tw * 12.f), 0.f);
+						X2DrawSM(GK(D, 52), Tg->Body->GetStaticMesh(), TEXT("HullFx_N"), Tg->Body->GetComponentTransform(), Tc, 0.f, 6.f, (0.60f + 0.25f * FMath::Sin(Tw * 12.f)) * ((bPl && Tg == Me) ? 0.35f : 1.f), 0.f);   // 外しの回: 自機の時だけ薄く（自機の全体が相手の色に染まった）
 						if (Every(Dg->BiteNext, 0.20f)) { XGearCCFx2::GapFx(W, TEXT("DroneBite"), Hc + CamRt2 * (Rt * 0.55f * ((GapRng.FRand() > 0.5f) ? 1.f : -1.f)), (Dp - Hc).Rotation(), bAllyD); }
 						++NGap[6];
 					}
