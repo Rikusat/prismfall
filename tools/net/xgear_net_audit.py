@@ -878,7 +878,8 @@ def selftest(reg):
             # 🔴 RI1 段 5b（§16.20 K）の陰性対照
             ("n10_rdm_s5b", "XGearCCMovement.cpp", "\tif (bStepFill && false) { return; }\n\tconst bool bDown = bRdmUse && !bPrevPanV;", "\tif (bStepFill) { return; }\n\tconst bool bDown = bRdmUse && !bPrevPanV;", "replace"),   # A-1: 埋め・当て推量の刻みでも置く
             ("n10_rdm_s5b", "XGearCCRedeem.cpp", "if (RdmBugNow() == 31) { S.PanRejUntil = Now() + Tune::PanelRejectCdSec; }", "if (RdmBugNow() != 31) { S.PanRejUntil = Now() + Tune::PanelRejectCdSec; }", "replace"),   # 破り 1: 退けた後の歯止めが立たない
-            ("n10_rdm_s5b", "XGearCCRedeem.cpp", "if (M->bPanVOn) {", "if (M->bPanVOn && Now() >= S.PanRejUntil) {", "replace"),   # 破り 1: 歯止めの間も PanStock を戻す
+            ("n10_rdm_s5b", "XGearCCRedeem.cpp", "if (M->bPanVOn || Now() >= S.PanRejUntil) {", "if (M->bPanVOn && Now() >= S.PanRejUntil) {", "replace"),   # 破り 1: 歯止めの間も PanStock を戻す（🔴 段 5b の締め: 前の例は PanRejUntil の字を 1 つ消して「出る数」の条件にも当たっていた = 0 → 2 = 字の数を変えない形へ）
+            ("n10_rdm_s5b", "XGearCCRedeem.cpp", "\nstatic void _T90(FXGearCCRdmState& S) { S.PanRejUntil = 0.f; }\n"),   # 段 5b の締め（監査 3 巡目の道具の穴）: 歯止めの控えの 3 つ目の書き手（出る数の条件だけに当たる）
             ("n10_rdm_s5b", "XGearCCRedeem.cpp", "\telse if (RdmBugNow() != 16) { Why = nullptr; }\n\tif (Why)\n\t{\n\t\tRdmPanelStepCancel(P);", "\telse if (RdmBugNow() != 16) { Why = PlaceWhy(P, L); }\n\tif (Why)\n\t{\n\t\tRdmPanelStepCancel(P);", "replace"),   # 規則が置ける場所を確かめない
             ("n10_rdm_s5b", "XGearCCMovement.h", "X(int32, PanStockGone)", "X(int32, PanStock)", "replace"),   # 状態の欄が一覧から漏れる（踏み直しで戻らない）
             ("n10_rdm_s5b", "XGearCCMovement.cpp", "(!bPanVOn || true)", "(!bPanVOn || Mine.PanStock == int32(S.PanV & 3))", "replace"),   # 照合が PanStock を比べない
@@ -948,8 +949,11 @@ def selftest(reg):
         base_rows, _ = audit(SRC, reg)
         base = {r["key"]: r["n"] for r in base_rows}
         allok = True
+        _only = os.environ.get("XGEAR_NET_SELFTEST_ONLY", "").strip()   # 🔴 段 5b の締め: 鍵で絞る（--selftest-only）= 全部の代わりにならない
         for ci, case in enumerate(cases):
             key, fname, inject = case[0], case[1], case[2]
+            if _only and key != _only:
+                continue
             after = case[3] if len(case) > 3 else None   # 🔴 段 5: 錨の後ろへ差し込む例（印の中の読み）
             mode = case[4] if len(case) > 4 else "after"   # 🔴 RI1 段 2: "replace" = 錨を inject に置き換える（行を抜く陰性対照）
             d = os.path.join(tmp, "%02d_%s" % (ci, key))   # 同じ鍵の例が 2 つ在ってよい（段 4 波 1）
@@ -978,6 +982,10 @@ def selftest(reg):
         hit = (not r["ok"]) and r["n"] == base["n12_registry_garbled"] + 1
         allok = allok and hit
         print("  %s 陰性対照 %-26s: %d → %d（%s）" % ("✅" if hit else "🔴", "n12_registry_garbled", base["n12_registry_garbled"], r["n"], "名指しした" if hit else "見逃した"))
+        if _only:
+            _n = sum(1 for c in cases if c[0] == _only)
+            print("[NET-AUDIT] 🔸 絞った陰性対照（鍵 %s の例 %d 個 + 台帳の化け 1 個）%s = 全部の代わりにならない（全部 = --selftest）" % (_only, _n, "✅ 全部 名指しした" if allok else "🔴 見逃しがある"))
+            return allok
         print("[NET-AUDIT] 陰性対照 %s" % (("✅ %d / %d を名指しした" % (len(cases) + 1, len(cases) + 1)) if allok else "🔴 見逃しがある = 道具を信じない"))
         return allok
     finally:
@@ -988,6 +996,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--src", default=SRC)
     ap.add_argument("--selftest", action="store_true")
+    ap.add_argument("--selftest-only", default="", help="陰性対照をこの鍵の例だけ回す（全部の代わりにならない = rc 3）")
     ap.add_argument("--json", default="")
     a = ap.parse_args()
     reg = json.load(io.open(REG, encoding="utf-8"))
@@ -995,7 +1004,12 @@ def main():
     ok = show(rows, info, os.path.relpath(a.src, REPO).replace(os.sep, "/"))
     if a.json:
         json.dump({"rows": rows, "info": info}, io.open(a.json, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    if a.selftest_only:
+        os.environ["XGEAR_NET_SELFTEST_ONLY"] = a.selftest_only
+        ok = selftest(reg) and ok
+        return 3 if ok else 1   # 🔴 絞った回は 0 を返さない（全部の代わりにならない）
     if a.selftest:
+        os.environ.pop("XGEAR_NET_SELFTEST_ONLY", None)
         ok = selftest(reg) and ok
     return 0 if ok else 1
 
