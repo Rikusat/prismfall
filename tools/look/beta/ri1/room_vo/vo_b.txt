@@ -5,13 +5,18 @@
 2.00 xgear.CCDemoLabel "はじめ: 1 つずつ出す（押す物なし・1 巡目 = 昼 / 2 巡目 = 夜）"
 # ---- 12  追尾ドローン → 13  張り付き（自分に）（6.4 秒）
 4.00 xgear.CCDemoLabel "12  追尾ドローン → 13  張り付き（自分に）"
+4.00 xgear.CCDemoLabelY 0.205
+4.00 xgear.CCVfxDo rdm:me:role:0
 4.00 xgear.CCVfxDo me:0:-104:0
 4.00 xgear.CCVfxDo rdm:me:clear:0
+4.00 xgear.CCDemoLabelY 0.045
 4.05 xgear.CCVfxDo foe:12:1
 4.05 xgear.CCVfxDo ally:-14:9
 4.40 xgear.CCVfxDo foeskill:e:3:0.15
 # ---- 14  分身の上の印（味方だけに見える）（5.2 秒）
 10.40 xgear.CCDemoLabel "14  分身の上の印（味方だけに見える）"
+10.40 xgear.CCDemoLabelY 0.205
+10.40 xgear.CCVfxDo rdm:me:role:0
 10.40 xgear.CCVfxDo me:0:-104:0
 10.40 xgear.CCVfxDo rdm:me:clear:0
 10.45 xgear.CCVfxDo foe:24:6
@@ -19,6 +24,8 @@
 10.90 xgear.CCVfxDo skill:q:4:0.15
 # ---- 15  着地の予定（味方だけに見える）（4.4 秒）
 15.60 xgear.CCDemoLabel "15  着地の予定（味方だけに見える）"
+15.60 xgear.CCDemoLabelY 0.205
+15.60 xgear.CCVfxDo rdm:me:role:0
 15.60 xgear.CCVfxDo me:0:-104:0
 15.60 xgear.CCVfxDo rdm:me:clear:0
 15.65 xgear.CCVfxDo foe:46:9
@@ -27,6 +34,8 @@
 16.20 xgear.CCVfxDo landplan:9
 # ---- 16  スコープを覗く瞬間（照準の四隅の L 字）（5.2 秒）
 20.00 xgear.CCDemoLabel "16  スコープを覗く瞬間（照準の四隅の L 字）"
+20.00 xgear.CCDemoLabelY 0.205
+20.00 xgear.CCVfxDo rdm:me:role:0
 20.00 xgear.CCVfxDo me:0:-104:0
 20.00 xgear.CCVfxDo rdm:me:clear:0
 20.05 xgear.CCVfxDo foe:26:2
@@ -35,6 +44,8 @@
 22.90 xgear.CCVfxDo skill:alt:0:1.2
 # ---- 17  ブレードラッシュ（敵が目の前を横切る・2 回）（6.0 秒）
 25.20 xgear.CCDemoLabel "17  ブレードラッシュ（敵が目の前を横切る・2 回）"
+25.20 xgear.CCDemoLabelY 0.205
+25.20 xgear.CCVfxDo rdm:me:role:0
 25.20 xgear.CCVfxDo me:0:-104:0
 25.20 xgear.CCVfxDo rdm:me:clear:0
 25.25 xgear.CCVfxDo foe:15:10
@@ -44,6 +55,8 @@
 28.80 xgear.CCVfxDo foeskill:q:0:0.1:15:-14
 # ---- 18  破甲（敵に）（5.6 秒）
 31.20 xgear.CCDemoLabel "18  破甲（敵に）"
+31.20 xgear.CCDemoLabelY 0.205
+31.20 xgear.CCVfxDo rdm:me:role:0
 31.20 xgear.CCVfxDo me:0:-104:0
 31.20 xgear.CCVfxDo rdm:me:clear:0
 31.25 xgear.CCVfxDo foe:6.5:1.8
@@ -53,6 +66,8 @@
 32.30 xgear.CCVfxDo fire:0:foe:0.4
 # ---- 19  結晶の天蓋の終わり（縁から消える）（6.8 秒）
 36.80 xgear.CCDemoLabel "19  結晶の天蓋の終わり（縁から消える）"
+36.80 xgear.CCDemoLabelY 0.205
+36.80 xgear.CCVfxDo rdm:me:role:0
 36.80 xgear.CCVfxDo me:0:-104:0
 36.80 xgear.CCVfxDo rdm:me:clear:0
 36.85 xgear.CCVfxDo foe:20:3
@@ -60,6 +75,8 @@
 37.10 xgear.CCVfxDo skill:e:1:0.15
 # ---- 20  ゲートインパクト（太い 1 本の波・2 回）（4.8 秒）
 43.60 xgear.CCDemoLabel "20  ゲートインパクト（太い 1 本の波・2 回）"
+43.60 xgear.CCDemoLabelY 0.205
+43.60 xgear.CCVfxDo rdm:me:role:0
 43.60 xgear.CCVfxDo me:0:-104:0
 43.60 xgear.CCVfxDo rdm:me:clear:0
 43.65 xgear.CCVfxDo foe:24:9
@@ -68,6 +85,8 @@
 46.20 xgear.CCVfxDo skill:f:0:0.15
 # ---- 20  ジャミングパルス（途切れた細い輪 3 本・2 回）（4.8 秒）
 48.40 xgear.CCDemoLabel "20  ジャミングパルス（途切れた細い輪 3 本・2 回）"
+48.40 xgear.CCDemoLabelY 0.205
+48.40 xgear.CCVfxDo rdm:me:role:0
 48.40 xgear.CCVfxDo me:0:-104:0
 48.40 xgear.CCVfxDo rdm:me:clear:0
 48.45 xgear.CCVfxDo foe:24:9
@@ -76,6 +95,8 @@
 51.00 xgear.CCVfxDo skill:e:4:0.15
 # ---- 21  重散弾の砲口（3 回）（4.6 秒）
 53.20 xgear.CCDemoLabel "21  重散弾の砲口（3 回）"
+53.20 xgear.CCDemoLabelY 0.205
+53.20 xgear.CCVfxDo rdm:me:role:0
 53.20 xgear.CCVfxDo me:0:-104:0
 53.20 xgear.CCVfxDo rdm:me:clear:0
 53.25 xgear.CCVfxDo foe:13:1
@@ -85,6 +106,8 @@
 56.40 xgear.CCVfxDo fire:1:foe:0.1
 # ---- 22  回復フィールドの出る瞬間（菱形の粒を外しただけ）（4.4 秒）
 57.80 xgear.CCDemoLabel "22  回復フィールドの出る瞬間（菱形の粒を外しただけ）"
+57.80 xgear.CCDemoLabelY 0.205
+57.80 xgear.CCVfxDo rdm:me:role:0
 57.80 xgear.CCVfxDo me:0:-104:0
 57.80 xgear.CCVfxDo rdm:me:clear:0
 57.85 xgear.CCVfxDo foe:46:9
@@ -92,6 +115,8 @@
 58.30 xgear.CCVfxDo skill:f:2:0.15
 # ---- 23  撃破 → 復帰（敵）（6.4 秒）
 62.20 xgear.CCDemoLabel "23  撃破 → 復帰（敵）"
+62.20 xgear.CCDemoLabelY 0.205
+62.20 xgear.CCVfxDo rdm:me:role:0
 62.20 xgear.CCVfxDo me:0:-104:0
 62.20 xgear.CCVfxDo rdm:me:clear:0
 62.25 xgear.CCVfxDo foe:9:1.5
@@ -100,6 +125,8 @@
 66.00 xgear.CCVfxDo foe:12:3
 # ---- 23  リードの入れ替わり → 決着（5.4 秒）
 68.60 xgear.CCDemoLabel "23  リードの入れ替わり → 決着"
+68.60 xgear.CCDemoLabelY 0.205
+68.60 xgear.CCVfxDo rdm:me:role:0
 68.60 xgear.CCVfxDo me:0:-104:0
 68.60 xgear.CCVfxDo rdm:me:clear:0
 68.65 xgear.CCVfxDo foe:46:9
@@ -108,6 +135,8 @@
 71.40 xgear.CCFxFieldTest 6
 # ---- 24  飛び散る短い筋（透明が解けた → 分身が割れた）（5.4 秒）
 74.00 xgear.CCDemoLabel "24  飛び散る短い筋（透明が解けた → 分身が割れた）"
+74.00 xgear.CCDemoLabelY 0.205
+74.00 xgear.CCVfxDo rdm:me:role:0
 74.00 xgear.CCVfxDo me:0:-104:0
 74.00 xgear.CCVfxDo rdm:me:clear:0
 74.05 xgear.CCVfxDo foe:9:2
@@ -121,13 +150,18 @@
 79.50 xgear.CCNightT 300
 # ---- 12  追尾ドローン → 13  張り付き（自分に）（6.4 秒）
 82.90 xgear.CCDemoLabel "12  追尾ドローン → 13  張り付き（自分に）"
+82.90 xgear.CCDemoLabelY 0.205
+82.90 xgear.CCVfxDo rdm:me:role:0
 82.90 xgear.CCVfxDo me:0:-104:0
 82.90 xgear.CCVfxDo rdm:me:clear:0
+82.90 xgear.CCDemoLabelY 0.045
 82.95 xgear.CCVfxDo foe:12:1
 82.95 xgear.CCVfxDo ally:-14:9
 83.30 xgear.CCVfxDo foeskill:e:3:0.15
 # ---- 14  分身の上の印（味方だけに見える）（5.2 秒）
 89.30 xgear.CCDemoLabel "14  分身の上の印（味方だけに見える）"
+89.30 xgear.CCDemoLabelY 0.205
+89.30 xgear.CCVfxDo rdm:me:role:0
 89.30 xgear.CCVfxDo me:0:-104:0
 89.30 xgear.CCVfxDo rdm:me:clear:0
 89.35 xgear.CCVfxDo foe:24:6
@@ -135,6 +169,8 @@
 89.80 xgear.CCVfxDo skill:q:4:0.15
 # ---- 15  着地の予定（味方だけに見える）（4.4 秒）
 94.50 xgear.CCDemoLabel "15  着地の予定（味方だけに見える）"
+94.50 xgear.CCDemoLabelY 0.205
+94.50 xgear.CCVfxDo rdm:me:role:0
 94.50 xgear.CCVfxDo me:0:-104:0
 94.50 xgear.CCVfxDo rdm:me:clear:0
 94.55 xgear.CCVfxDo foe:46:9
@@ -143,6 +179,8 @@
 95.10 xgear.CCVfxDo landplan:9
 # ---- 16  スコープを覗く瞬間（照準の四隅の L 字）（5.2 秒）
 98.90 xgear.CCDemoLabel "16  スコープを覗く瞬間（照準の四隅の L 字）"
+98.90 xgear.CCDemoLabelY 0.205
+98.90 xgear.CCVfxDo rdm:me:role:0
 98.90 xgear.CCVfxDo me:0:-104:0
 98.90 xgear.CCVfxDo rdm:me:clear:0
 98.95 xgear.CCVfxDo foe:26:2
@@ -151,6 +189,8 @@
 101.80 xgear.CCVfxDo skill:alt:0:1.2
 # ---- 17  ブレードラッシュ（敵が目の前を横切る・2 回）（6.0 秒）
 104.10 xgear.CCDemoLabel "17  ブレードラッシュ（敵が目の前を横切る・2 回）"
+104.10 xgear.CCDemoLabelY 0.205
+104.10 xgear.CCVfxDo rdm:me:role:0
 104.10 xgear.CCVfxDo me:0:-104:0
 104.10 xgear.CCVfxDo rdm:me:clear:0
 104.15 xgear.CCVfxDo foe:15:10
@@ -160,6 +200,8 @@
 107.70 xgear.CCVfxDo foeskill:q:0:0.1:15:-14
 # ---- 18  破甲（敵に）（5.6 秒）
 110.10 xgear.CCDemoLabel "18  破甲（敵に）"
+110.10 xgear.CCDemoLabelY 0.205
+110.10 xgear.CCVfxDo rdm:me:role:0
 110.10 xgear.CCVfxDo me:0:-104:0
 110.10 xgear.CCVfxDo rdm:me:clear:0
 110.15 xgear.CCVfxDo foe:6.5:1.8
@@ -169,6 +211,8 @@
 111.20 xgear.CCVfxDo fire:0:foe:0.4
 # ---- 19  結晶の天蓋の終わり（縁から消える）（6.8 秒）
 115.70 xgear.CCDemoLabel "19  結晶の天蓋の終わり（縁から消える）"
+115.70 xgear.CCDemoLabelY 0.205
+115.70 xgear.CCVfxDo rdm:me:role:0
 115.70 xgear.CCVfxDo me:0:-104:0
 115.70 xgear.CCVfxDo rdm:me:clear:0
 115.75 xgear.CCVfxDo foe:20:3
@@ -176,6 +220,8 @@
 116.00 xgear.CCVfxDo skill:e:1:0.15
 # ---- 20  ゲートインパクト（太い 1 本の波・2 回）（4.8 秒）
 122.50 xgear.CCDemoLabel "20  ゲートインパクト（太い 1 本の波・2 回）"
+122.50 xgear.CCDemoLabelY 0.205
+122.50 xgear.CCVfxDo rdm:me:role:0
 122.50 xgear.CCVfxDo me:0:-104:0
 122.50 xgear.CCVfxDo rdm:me:clear:0
 122.55 xgear.CCVfxDo foe:24:9
@@ -184,6 +230,8 @@
 125.10 xgear.CCVfxDo skill:f:0:0.15
 # ---- 20  ジャミングパルス（途切れた細い輪 3 本・2 回）（4.8 秒）
 127.30 xgear.CCDemoLabel "20  ジャミングパルス（途切れた細い輪 3 本・2 回）"
+127.30 xgear.CCDemoLabelY 0.205
+127.30 xgear.CCVfxDo rdm:me:role:0
 127.30 xgear.CCVfxDo me:0:-104:0
 127.30 xgear.CCVfxDo rdm:me:clear:0
 127.35 xgear.CCVfxDo foe:24:9
@@ -192,6 +240,8 @@
 129.90 xgear.CCVfxDo skill:e:4:0.15
 # ---- 21  重散弾の砲口（3 回）（4.6 秒）
 132.10 xgear.CCDemoLabel "21  重散弾の砲口（3 回）"
+132.10 xgear.CCDemoLabelY 0.205
+132.10 xgear.CCVfxDo rdm:me:role:0
 132.10 xgear.CCVfxDo me:0:-104:0
 132.10 xgear.CCVfxDo rdm:me:clear:0
 132.15 xgear.CCVfxDo foe:13:1
@@ -201,6 +251,8 @@
 135.30 xgear.CCVfxDo fire:1:foe:0.1
 # ---- 22  回復フィールドの出る瞬間（菱形の粒を外しただけ）（4.4 秒）
 136.70 xgear.CCDemoLabel "22  回復フィールドの出る瞬間（菱形の粒を外しただけ）"
+136.70 xgear.CCDemoLabelY 0.205
+136.70 xgear.CCVfxDo rdm:me:role:0
 136.70 xgear.CCVfxDo me:0:-104:0
 136.70 xgear.CCVfxDo rdm:me:clear:0
 136.75 xgear.CCVfxDo foe:46:9
@@ -208,6 +260,8 @@
 137.20 xgear.CCVfxDo skill:f:2:0.15
 # ---- 23  撃破 → 復帰（敵）（6.4 秒）
 141.10 xgear.CCDemoLabel "23  撃破 → 復帰（敵）"
+141.10 xgear.CCDemoLabelY 0.205
+141.10 xgear.CCVfxDo rdm:me:role:0
 141.10 xgear.CCVfxDo me:0:-104:0
 141.10 xgear.CCVfxDo rdm:me:clear:0
 141.15 xgear.CCVfxDo foe:9:1.5
@@ -216,6 +270,8 @@
 144.90 xgear.CCVfxDo foe:12:3
 # ---- 23  リードの入れ替わり → 決着（5.4 秒）
 147.50 xgear.CCDemoLabel "23  リードの入れ替わり → 決着"
+147.50 xgear.CCDemoLabelY 0.205
+147.50 xgear.CCVfxDo rdm:me:role:0
 147.50 xgear.CCVfxDo me:0:-104:0
 147.50 xgear.CCVfxDo rdm:me:clear:0
 147.55 xgear.CCVfxDo foe:46:9
@@ -224,6 +280,8 @@
 150.30 xgear.CCFxFieldTest 6
 # ---- 24  飛び散る短い筋（透明が解けた → 分身が割れた）（5.4 秒）
 152.90 xgear.CCDemoLabel "24  飛び散る短い筋（透明が解けた → 分身が割れた）"
+152.90 xgear.CCDemoLabelY 0.205
+152.90 xgear.CCVfxDo rdm:me:role:0
 152.90 xgear.CCVfxDo me:0:-104:0
 152.90 xgear.CCVfxDo rdm:me:clear:0
 152.95 xgear.CCVfxDo foe:9:2
