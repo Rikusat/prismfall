@@ -27,5 +27,5 @@ tail -3 /d/xgear_tools/vfx_off/gates/vfx_off_$N.txt 2>/dev/null | cut -c1-240
 # 🔴 2026-12-23: 材の組み立ての失敗が 1 つでもあれば赤で終わる（content v1 は材 9 個が落ちていたのに rc=0 だった）
 if [ "$K" = cont ]; then ME=$(LC_ALL=C grep -a -o 'X2MatErr=[0-9]*' /d/xgear_tools/vfx_off/gates/vfx_off_$N.done 2>/dev/null | cut -d= -f2); [ "${ME:-x}" = 0 ] || { echo "🔴 材の組み立ての失敗 = ${ME:-読めない}（前の壊れた材を読んだ行も数える = もう 1 回回して 0 を確かめる）"; exit 7; }
   # 仮の見えだけを作る回は、終わりの行を必ず読む（別の道を通った時に「通った」と読まない）
-  if [ "$XG_PL_ONLY" = 1 ]; then grep -a 'END（正常終了.*XG_PL_ONLY' /d/xgear_tools/vfx_off/gates/vfx_off_$N.txt | tail -1 | cut -c1-260 | grep . || { echo "🔴 仮の見えの終わりの行が無い"; exit 6; }; fi
+  if [ "$XG_PL_ONLY" = 1 ]; then cp /c/UE/XGear5/Saved/Logs/XGear5.log /d/xgear_tools/vfx_off/gates/ue_$N.log 2>/dev/null; grep -a 'END（正常終了.*XG_PL_ONLY' /d/xgear_tools/vfx_off/gates/ue_$N.log | tail -1 | cut -c1-260 | grep . || { echo "🔴 仮の見えの終わりの行が無い（UE のログ ue_$N.log）"; exit 6; }; fi
 fi
