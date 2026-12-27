@@ -1280,12 +1280,12 @@ float AXGearCCPawn::ScopeSensK() const
 static int32 GXGearCCCloakRigNoMe = 0;
 static FAutoConsoleVariableRef CVarXGearCCCloakRigNoMe(TEXT("xgear.CCCloakRigNoMe"), GXGearCCCloakRigNoMe, TEXT("CC test rig (RI1 s2c): 1 = treat the local pawn as not yet arrived for the cloak look (all cloaked pawns are not drawn). 0 = off"), ECVF_Cheat);
 #endif
-// 🔴 RI1 段 5c A（DESIGN_ri1.md §16.21 C）: 出撃の前の秒読みの間の手元の門。1 = 買う長押しを始めない（TickRdmInput）/ 2 = スコープに入らない（下）。外す = 陰性対照（買う方はサーバーの守りだけで買えない事を見る）
+// 🔴 RI1 段 5c A（DESIGN_ri1.md §16.21 C）: 出撃の前の秒読みの間の手元の門。1 = 買う長押しを始めない（TickRdmInput）/ 2 = スコープに入らない（下）/ 4 = 秒読みの間に開いた R の画面を出撃の瞬間に閉じる（実装の監査 1 巡目 4）。外す = 陰性対照（買う方はサーバーの守りだけで買えない事を見る）
 #if !UE_BUILD_SHIPPING
-static int32 GXGearCCPreGate = 3;
-static FAutoConsoleVariableRef CVarXGearCCPreGate(TEXT("xgear.CCPreGate"), GXGearCCPreGate, TEXT("CC RI1 段 5c A の陰性対照（手元・開発の版だけ）: 出撃の前の門のビット 1 = 買う長押しを始めない / 2 = スコープに入らない（既定 3 = 両方・0 = 外す）"), ECVF_Cheat);
+static int32 GXGearCCPreGate = 7;
+static FAutoConsoleVariableRef CVarXGearCCPreGate(TEXT("xgear.CCPreGate"), GXGearCCPreGate, TEXT("CC RI1 段 5c A の陰性対照（手元・開発の版だけ）: 出撃の前の門のビット 1 = 買う長押しを始めない / 2 = スコープに入らない / 4 = 秒読みの間に開いた R の画面を出撃で閉じる（既定 7 = 全部・0 = 外す）"), ECVF_Cheat);
 #else
-static const int32 GXGearCCPreGate = 3;
+static const int32 GXGearCCPreGate = 7;
 #endif
 void AXGearCCPawn::TickAltLook(float Dt)
 {
@@ -2670,6 +2670,11 @@ void AXGearCCPawn::TickRdmInput(APlayerController* PC)
 		if (U.HoldKind != 0) { UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] 口 16: 長押しを止めた（%s・品 %s）"), bOff ? TEXT("画面の段・抜ける確かめ・キーを止める口") : TEXT("入力を読まない回りが挟まった"), KeyOf(U.HoldItem)); }
 		U.HoldKind = 0; U.HoldItem = 0; U.HoldSlot = -1;
 	}
+	// 🔴 段 5c A（実装の監査 1 巡目 4）: 秒読みの間に開いた R の画面は、出撃の瞬間に閉じる = 暗い画面・止まった照準で試合を始めない。出撃の後に自分で開いた画面には触らない
+	const bool bPreNow = Gs->Phase == EXGearCCPhase::PreMatch;
+	const bool bDeployClose = U.bWasPre && !bPreNow && U.bOpen && (GXGearCCPreGate & 4) != 0;
+	U.bWasPre = bPreNow;
+	if (bDeployClose) { U.bOpen = false; ++U.LogN[0]; UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] 口 16: 出撃 = 秒読みの間に開いた画面を閉じた")); }
 	// 🔴 段 4b: 枠の変わり目（届いた欄 → 前の回りの写し）。空になった = その時から表の 5 秒を実時間で数える（サーバーの時刻と比べない）/ 品が出た = 滑り込む動き
 	//    🔴 §16.18 H の F-2: 5 秒を数え始めるのは「品 → 255（買った後の空）」を、入力を読んでいる回りに見た時だけ。途中から見た 255 = 輪だけ・数字なし（EmptyT −1）。
 	//       0（品が無い = 2 試合目の 0 戻り・口の切・並びが 3 品より少ない）= 待っていない = 輪も数字も出さない
@@ -2693,7 +2698,7 @@ void AXGearCCPawn::TickRdmInput(APlayerController* PC)
 	//   🔴 同じ回りに「買えた」の答えが届いている時は止めない（買うと枠が空になる = 答えと一緒に届く。止めると、下の答えの枝が「押してから」を読めない）
 	const bool bBuyAnsNow = U.bSeen && uint8(NetSkill.RdmSeq - U.SeqSeen) != 0;
 	if (U.HoldKind != 0 && !U.bHoldAns && !bBuyAnsNow && (U.HoldSlot < 0 || U.HoldSlot > 2 || U.Slot[U.HoldSlot] != U.HoldItem)) { U.HoldKind = 0; }
-	if (Pr[3])
+	if (Pr[3] && !bDeployClose)
 	{
 		U.bOpen = !U.bOpen; ++U.LogN[0];
 		if (U.bOpen && U.Sel < 0) { U.Sel = 0; }

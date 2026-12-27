@@ -96,6 +96,7 @@ struct FXGearCCStoreUi
 	int32 Sel = -1;                    // 選んだ枠
 	double SelT = -99.0;
 	bool bOpen = false;                // R の画面
+	bool bWasPre = false;              // 🔴 段 5c A: 前の回りは出撃の前だった（秒読みの間に開いた R の画面を、出撃の瞬間に閉じる）
 	int32 HovSlot = -1;                // R の画面で指している枠
 	int32 HoldKind = 0;                // 長押し 0 = 無し / 1 = 数字キー / 2 = 左（R の画面）
 	int32 HoldSlot = -1;               // 長押しの枠

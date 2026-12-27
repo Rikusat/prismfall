@@ -67,7 +67,7 @@ public:
 	UPROPERTY(Replicated) uint8 MoveKind = 255;            // 🔴 tune9 段 1（docs/78 §5z-34・案 B）: 走行の型 0 = 前の走行 / 1 = 新しい走行 / 255 = 未定（= 前の走行）。書くのはサーバーだけ（規則の Begin = 試合ごと・規則の無い世界は世界の時刻 1 秒）= 全員に同じ値
 	// 🔴 docs/78 §5z-15: 上の 8 ビット = サーバーの xgear.CCTune（1 重散弾 / 2 アサルトの威力 / 4 低空飛行 / 8 衛星攻撃 / 16 ジャマーの分身 / 32 サポートの付け替えと加速パネル / 64 bot）。下の 8 ビット = xgear.CC5t
 	uint8 TuneBits() const { return uint8(Rule5t >> 8); }
-	UPROPERTY(Replicated) uint8 RuleRi = 0;                // 🔴 RI1 段 2（DESIGN_ri1.md §14.1）: サーバーの xgear.CCRi の写し（1 オーバードライブ / 2 回復の弾 / 4 スローフィールド / 8 エナジーシールド = RI1 段 3 / 16 ストア = 段 4 / 32 ロール専用アイテム = 段 5a）。技の式は下 3 ビット（& 7）・読む側は必ずビットで読む。書くのは規則だけ（XGearCCSkills.cpp の DealBits = 出撃の前の秒読みの最初の回りから・段 5c A）・手元の見え・HUD・機体の設定・bot の目が読む
+	UPROPERTY(Replicated) uint8 RuleRi = 0;                // 🔴 RI1 段 2（DESIGN_ri1.md §14.1）: サーバーの xgear.CCRi の写し（1 オーバードライブ / 2 回復の弾 / 4 スローフィールド / 8 エナジーシールド = RI1 段 3 / 16 ストア = 段 4 / 32 ロール専用アイテム = 段 5a）。技の式は下 3 ビット（& 7）・読む側は必ずビットで読む（例外 = スコープの秒読みの門だけ != 0 = 配る条件と同じ・段 5c A）。書くのは規則だけ（XGearCCSkills.cpp の DealBits = 出撃の前の秒読みの最初の回りから・段 5c A）・手元の見え・HUD・機体の設定・bot の目が読む
 	UPROPERTY(Replicated) uint8 RdmCfg = 0;                // 🔴 RI1 段 4（DESIGN_ri1.md §16.17 A）: ストアの決まり（全員 = 盤面の決まり）。ビット 1 = 値段が 1 倍の組（0 = 10 倍の組）/ 2 = 使わない（段 5a D で消した）。規則が 1 回書く（出撃の前の秒読みの最初の回り・口 16 が切なら書かない）
 	UPROPERTY(Replicated) float BridgeFallTime = -1.f;     // 🔴 段 3: 可動橋が倒れ始めたサーバーの時刻（< 0 = 立っている）。角 = 時刻の関数
 

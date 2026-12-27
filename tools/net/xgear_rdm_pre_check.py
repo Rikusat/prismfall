@@ -3,17 +3,19 @@
 """xgear_rdm_pre_check.py — 出撃の前の秒読みの間の配り方と「買えない」の確かめ（RI1 段 5c A・DESIGN_ri1.md §16.21 G の 3〜9）。UE は走らせない = ログを読むだけ。
 
   使い方:
-    py -3 -X utf8 tools/net/xgear_rdm_pre_check.py <手元のログ> --role <0|1|2|3|4> [--server <サーバーのログ>] [--want deal|none|off|late] [--rig hold|holdoff|cross|crossbug] [--scope gate|off] [--rere <前のロール>] [--back 0|15]
+    py -3 -X utf8 tools/net/xgear_rdm_pre_check.py <手元のログ> --role <0|1|2|3|4> [--server <サーバーのログ>] [--want deal|none|off|late] [--rig hold|holdoff|cross|crossbug|open|openoff] [--scope gate|off] [--rere <前のロール>] [--back 0|15]
       手元のログ = スタンドアロンなら ue.log 1 本（サーバーと手元が同じ）・形 A なら client.log（--server に server.log）
       --want deal = 配る（既定）/ none = 口 0（xgear.CCRi 0）/ off = 陰性対照 xgear.CCPreDeal 0（出撃の後は口 63 のまま）/ late = 試合が始まってから入った人（形 A）
       --rere R    = 秒読みの間に、ロール R から --role へ選び直した（形 A・xgear.CCRoleReq）
       --back N    = 秒読みの途中で xgear.CCRi を 63 → N（0 か 15）へ替えた（xgear.CCRoleScriptFile の負の秒）
       --rig hold  = 秒読みの間に実キーで押した（xgear.CCStoreRigKeys に負の秒）= 長押しが始まらない・買えた 0・出撃の後の押し直しは満ちる
-      --rig holdoff = 同じ手で、買う方の門だけ外す（xgear.CCPreGate 2）= 手元の長押しは秒読みの間に始まる・それでもサーバーは買わせない（陰性対照 + サーバーの守り）
+      --rig holdoff = 同じ手で、買う方の門だけ外す（xgear.CCPreGate 6・ビルド s5c_a1 では 2）= 手元の長押しは秒読みの間に始まる・それでもサーバーは買わせない（陰性対照 + サーバーの守り）
       --rig cross = 形 A・手元の門を外し、出撃の 1 秒前から出撃の後まで買う印を送り続ける（サーバーに xgear.CCRdmStart 10000）= 印は届いている・全部「離すまで数えない」・満ちた 0・買えた 0（金は在る）
       --rig crossbug = 同じ形 + サーバーに xgear.CCRdmBug 22（1 度離すまで数えない を立てない）= 満ちた・買えた が 1 行以上（陽性対照 = cross の 0 が空振りでない事）
+      --rig open  = 秒読みの間に R で画面を開いたまま出撃し、出撃の後にもう 1 度 R で開く = 出撃の瞬間に閉じる・後から自分で開いた画面は開いたまま
+      --rig openoff = 陰性対照 xgear.CCPreGate 3（出撃で閉じる枝だけ外す）= 出撃の後も開いたまま
       --scope gate = 秒読みの間に右クリックを押した = 「スコープ 入」が出撃の前に 0 行・後に 1 行以上（口 0 でも同じ = 前から入らない）
-      --scope off  = 陰性対照 xgear.CCPreGate 1（スコープの門だけ外す）= 出撃の前に 1 行以上 入る
+      --scope off  = 陰性対照 xgear.CCPreGate 5（スコープの門だけ外す・ビルド s5c_a1 では 1）= 出撃の前に 1 行以上 入る
     py -3 -X utf8 tools/net/xgear_rdm_pre_check.py <手元のログ> --role N --selftest   # 陰性対照 = ログの写しを 1 つずつ壊して、それぞれ ❌ になるか
   終了コード 0 = 全部 ✅
 """
@@ -171,6 +173,22 @@ def check(cl, sv, a, say=True):
         row(len(full) >= 1, "陽性: 出撃の後に押し直した長押しは満ちる（%d 行）" % len(full))
         first = [re.search(r"t=([\d.]+)", l) for l in post_s if "長押しが満ちた（品の番号" in l]
         row(first and first[0] and float(first[0].group(1)) >= a.first, "最初に満ちた時刻 = %s 秒（出撃をまたいだ長押しで満ちていない = %.1f 秒より後）" % (first[0].group(1) if first and first[0] else "—", a.first))
+    if a.rig in ("open", "openoff"):
+        opn = [t for t, l in pre_c if "[CC-STORE] 口 16: R = 画面を開いた" in l]
+        cls = [t for t, l in pre_c if "[CC-STORE] 口 16: " in l and "閉じた" in l]
+        row(len(opn) == 1 and not cls, "秒読みの間に R の画面を開いたまま出撃した（開いた行 %d・閉じた行 %d）" % (len(opn), len(cls)))
+        dep = [t for t, l in cl if "[CC-STORE] 口 16: 出撃 = 秒読みの間に開いた画面を閉じた" in l]
+        hud = [(t, int(m.group(1))) for t, m in ((t, re.match(r"\[CC-STORE\] 口 16 の HUD: 画面 (\d)", l)) for t, l in post_c) if m]
+        again = [t for t, l in post_c if "[CC-STORE] 口 16: R = 画面を開いた" in l]
+        if a.rig == "open":
+            row(len(dep) == 1 and 0.0 <= (dep[0] - d).total_seconds() < 0.5, "出撃の瞬間に閉じた（行 %d・出撃から %s 秒）" % (len(dep), "%.3f" % (dep[0] - d).total_seconds() if dep else "—"))
+            h0 = [v for t, v in hud if not again or t < again[0]]
+            row(h0 and not any(h0), "出撃の後・押し直す前の HUD の行 = 画面 %s（0 のはず）" % ("・".join(map(str, h0)) if h0 else "行が無い"))
+            h1 = [v for t, v in hud if again and t > again[0]]
+            row(again and h1 and all(h1), "出撃の後に自分で開いた画面は開いたまま（開いた行 %d・その後の HUD の行 = 画面 %s）" % (len(again), "・".join(map(str, h1)) if h1 else "行が無い"))
+        else:
+            row(not dep, "陰性対照: 閉じる枝を外した（閉じた行 %d）" % len(dep))
+            row(hud and hud[0][1] == 1, "陰性対照: 出撃の後も開いたまま（初めの HUD の行 = 画面 %s）" % (hud[0][1] if hud else "行が無い"))
     if a.rig in ("cross", "crossbug"):
         me = human(sv)
         inn = [re.search(r"買うビットが届いた刻み (\d+)・そのうち「離すまで数えない」で数えなかった (\d+)", l) for l in post_s if l.startswith("[CC-RDM-IN]") and me and ("｜ %s ｜" % me) in l]
@@ -234,6 +252,11 @@ def selftest(cl, sv, a):
     if a.rig == "hold":
         cases.append(("秒読みの間に長押しが始まる", lambda r: sub(r, lambda l: l.replace("= 出撃の前は買えない = 長押しは始まらない", "= 長押し")), "c"))
         cases.append(("出撃の後も満ちない", lambda r: drop(r, "長押しが満ちた"), "s"))
+    if a.rig == "open":
+        cases = [("出撃で閉じた行が無い", lambda r: drop(r, "出撃 = 秒読みの間に開いた画面を閉じた"), "c"),
+                 ("出撃の後の HUD が開いたまま", lambda r: [(t, l.replace("口 16 の HUD: 画面 0", "口 16 の HUD: 画面 1") if t >= d else l) for t, l in r], "c"),
+                 ("後から開いた画面まで閉じた", lambda r: [(t, l.replace("口 16 の HUD: 画面 1", "口 16 の HUD: 画面 0") if t >= d else l) for t, l in r], "c"),
+                 ("秒読みの間に開いていない", lambda r: [(t, l) for t, l in r if not (t < d and "R = 画面を開いた" in l)], "c")]
     if a.rig == "cross":
         cases = [("満ちた行が在る", lambda r: r + [(r[-1][0], "[CC-RDM] t=1.80 %s: 長押しが満ちた（品の番号 0・96 刻み）" % human(sv))], "s"),
                  ("印が届いていない", lambda r: sub(r, lambda l: re.sub(r"買うビットが届いた刻み \d+・そのうち「離すまで数えない」で数えなかった \d+", "買うビットが届いた刻み 0・そのうち「離すまで数えない」で数えなかった 0", l)), "s"),
@@ -265,7 +288,7 @@ def main():
     ap.add_argument("--server", default="")
     ap.add_argument("--role", type=int, required=True)
     ap.add_argument("--want", default="deal", choices=("deal", "none", "off", "late"))
-    ap.add_argument("--rig", default="", choices=("", "hold", "holdoff", "cross", "crossbug"))
+    ap.add_argument("--rig", default="", choices=("", "hold", "holdoff", "cross", "crossbug", "open", "openoff"))
     ap.add_argument("--first", type=float, default=1.0, help="--rig hold: 最初に満ちてよい時刻（秒）= 出撃の後に押し直した手の時刻 + 0.7")
     ap.add_argument("--scope", default="", choices=("", "gate", "off"))
     ap.add_argument("--rere", type=int, default=None, help="秒読みの間に、このロールから --role へ選び直した（形 A）")

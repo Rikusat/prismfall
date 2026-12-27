@@ -156,7 +156,7 @@ namespace XGearCCCfg
 	float RoleMisfireCd();              // xgear.CCRoleMisfireCd（同じ本人へ知らせる間隔 秒）
 	int32 RoleDroneWarn();              // xgear.CCRoleDroneWarn（1 = ドローンに狙われて近い本人の SeenBits 4 を書く）
 	float DroneWarnM();                 // xgear.CCDroneWarnM（近いと数える距離 m）
-	int32 Ri();                         // 🔴 RI1 段 2: xgear.CCRi（サーバーの規則が読む・1 オーバードライブ / 2 回復の弾 / 4 スローフィールド・既定 0）
+	int32 Ri();                         // 🔴 RI1 段 2: xgear.CCRi（サーバーの規則が読む・1 オーバードライブ / 2 回復の弾 / 4 スローフィールド / 8 エナジーシールド / 16 財布・購入・ポーチ / 32 ロール専用アイテム・既定 63）
 	bool LocalUnknown(const class UWorld* W);     // 🔴 RI1 段 3（台帳 C-458）: クライアントで手元の人の機体がまだ届いていない = 敵味方で門を分ける見えは「全部 敵」に倒す
 	int32 LocalTeamTrue(const class UWorld* W);   // 手元の人の機体の本当のチーム（届いていなければ −1・リグを見ない）
 	void NoMeNote(const class UWorld* W, int32 Site, int32 VictimTeam, bool bAsAlly);   // 計器（開発の版だけ）: 門 0 当たりの光 / 1 撃破の見せ場 / 2 杭の穴 / 3 回復の弾 / 4 状態の効果 / 5 スキルの効果の門 / 6 機体ごとの技の見え / 7 復帰の光 / 8 間の効果

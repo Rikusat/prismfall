@@ -49,8 +49,8 @@ def main():
             w, h = im.size
             full = im.resize((W, round(W * h / w)), Image.LANCZOS)
             # 技の枠 = 画面の下の真ん中 / ストア = 右上（画面の比で切る）
-            sk = im.crop((int(w * 0.28), int(h * 0.80), int(w * 0.72), int(h * 0.995)))
-            st = im.crop((int(w * 0.70), int(h * 0.0), int(w * 1.0), int(h * 0.235)))
+            sk = im.crop((int(w * 0.295), int(h * 0.815), int(w * 0.675), int(h * 0.985)))
+            st = im.crop((int(w * 0.755), int(h * 0.02), int(w * 1.0), int(h * 0.255)))   # 残高・3 枠・値段・理由の字（出撃の前は買えない）まで
             hh = 236
             sk = sk.resize((round(sk.width * hh / sk.height), hh), Image.LANCZOS)
             st = st.resize((round(st.width * hh / st.height), hh), Image.LANCZOS)
