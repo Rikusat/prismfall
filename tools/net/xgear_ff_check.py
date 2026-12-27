@@ -5,10 +5,12 @@
    🔴 ダメージの口で数えるだけでは構造上 0（弾は味方を通り抜け・爆風は味方を飛ばす）= 「誤射が起きうる場面」の証人が 0 なら「未測定」で落とす（空振りの合格にしない）。
 
    回し方（台本 20・単独）:
-     SHOTS="2" bash tools/look/cc_final/run_meas.sh s20 24 "xgear.CCMatch 1, xgear.CCRuleTest 20, xgear.CCPreSec 4"
+     SHOTS="2" bash tools/look/cc_final/run_meas.sh s20 24 "xgear.CCMatch 1, xgear.CCRi 0, xgear.CCTune 0, xgear.CC5t 0, xgear.CCRuleTest 20, xgear.CCPreSec 4"
      py -3 -X utf8 tools/net/xgear_ff_check.py C:/xgear_tools/meas/s20.log
    無人の試合（段 5 の後）: py -3 -X utf8 tools/net/xgear_ff_check.py <server.log> --match（台本の HP の行を見ない）
-   陰性対照（エンジンの中）: 同じ台本に xgear.CCFFTest 1（誤射の守りを外す）を足したランは、ダメージ・効果・HP の行が ❌（--expect-off）。"""
+   陰性対照（エンジンの中）: 同じ台本に xgear.CCFFTest 1（誤射の守りを外す）を足したランは、ダメージ・効果・HP の行が ❌（--expect-off）。
+   🔴 xgear.CCRi 0, xgear.CCTune 0, xgear.CC5t 0 = この道具の線が書かれた時の技の形（今の既定 = xgear.CCRi 63・xgear.CCTune 255・xgear.CC5t 175 で回すと数が違う）。2026-12-28 に最後のビルド s5c_a2 で空回し = 10 / 10 行（RI1 段 5c C-5）
+"""
 import io
 import re
 import sys

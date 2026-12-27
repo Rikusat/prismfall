@@ -126,7 +126,9 @@ def main():
     if len(own) > 20:
         st2 = [own[k + 1][1] - own[k][1] for k in range(len(own) - 1) if own[k + 1][0] - own[k][0] < 0.5]
         vs = [v for _t, v in own]
-        print("   自前の差し（追い付いた後・%d 行）: 幅 %.1f ms ｜ 行どうしの上向きの跳び 最大 %+.1f ms・下向き 最大 %+.1f ms" % (len(own), (max(vs) - min(vs)) * 1000.0, max(st2) * 1000.0, min(st2) * 1000.0))
+        # 🔴 RI1 段 5c C-5: 行の間が 0.5 秒以上（頭に書いてある回し方 = xgear.CCClockLog 0.5）だと、跳びを数える相手が 0 個 = 前はここで落ちて合否の行まで届かなかった
+        hop = "行どうしの上向きの跳び 最大 %+.1f ms・下向き 最大 %+.1f ms" % (max(st2) * 1000.0, min(st2) * 1000.0) if st2 else "行どうしの跳び = 未測定（行の間が 0.5 秒以上 = 測る時は xgear.CCClockLog を 0.25 に）"
+        print("   自前の差し（追い付いた後・%d 行）: 幅 %.1f ms ｜ %s" % (len(own), (max(vs) - min(vs)) * 1000.0, hop))
     snaps = [l.split("[CC-CLOCK] ")[1][:90] for l in C if "自前の差しをすぐ合わせた" in l]
     if snaps:
         print("   自前の差しをすぐ合わせた行 %d: %s" % (len(snaps), " / ".join(x.split(": ")[1].split("｜")[0].strip() for x in snaps[-4:])))

@@ -107,14 +107,18 @@ def rows(o, d):
     add("敵の器（敵チームの味方の HP）は届かない（読めた行）", "%d 行" % len(cont), "0 行", bool(play) and not cont)
     # 評価できる当たり = 窓（当たり → +hit_arrive 秒）に手元の行が在り、次の当たりが窓より後（前の当たりの値が上書きされる前に 2 Hz の行が読める）。
     #   除いた当たりは数と理由を出す（黙って甘くしない = docs/56 の類型 D）。評価できた数に下限を置く
+    # 🔴 RI1 段 5c C-5: 始まりの側も = 1 回目の当たりは、人の手元の画面が始まる前に起きる事がある（起動の長さで替わる）→ 手元の最初の行より前の当たりは評価できない（1 回だけ許す = 2 回以上なら ❌ のまま）
     t_last = cr[-1]["t"] if cr else -1.0
-    ev, ex_over, ex_end = [], 0, 0
+    t_first = cr[0]["t"] if cr else 1.0e9
+    ev, ex_over, ex_end, ex_pre = [], 0, 0, 0
     for i, h in enumerate(hits):
         t_next = hits[i + 1]["t"] if i + 1 < len(hits) else 1.0e9
         if h["t"] + d["hit_arrive"] > t_last:
             ex_end += 1
         elif t_next < h["t"] + d["hit_arrive"]:
             ex_over += 1
+        elif h["t"] < t_first and ex_pre == 0:
+            ex_pre += 1
         else:
             ev.append(h)
     def dbl_at(t):
@@ -125,7 +129,7 @@ def rows(o, d):
         want = db["r0b"] if db else h["r0"]   # 二度当ての周期は、同じ刻みの 2 回目の後の値
         if any(h["t"] < r["t"] <= h["t"] + d["hit_arrive"] and r["hit"].get(h["e0"], -9) >= 0 and abs(r["hit"][h["e0"]] - want) <= 1 for r in cr):
             got += 1
-    add("当てた敵の HP が当てた本人に届く（%.1f 秒以内・値 = 当てた後の HP）・評価できた当たり ≥ 5（除いた: 次の当たりが窓の内 %d・手元が閉じた後 %d）" % (d["hit_arrive"], ex_over, ex_end),
+    add("当てた敵の HP が当てた本人に届く（%.1f 秒以内・値 = 当てた後の HP）・評価できた当たり ≥ 5（除いた: 手元が始まる前 %d・次の当たりが窓の内 %d・手元が閉じた後 %d）" % (d["hit_arrive"], ex_pre, ex_over, ex_end),
         "%d / %d" % (got, len(ev)), "全部・≥ 5", len(ev) >= 5 and got == len(ev))
     late = 0
     for i, h in enumerate(hits):

@@ -3,9 +3,11 @@
 """xgear_roleswap_check.py — ロールの乗り換え（A → B → A）= 再使用の時間と回数を持ち越す・奥の手のたまりだけ 0（docs/78 §5l-1・Ric 2026-11-20）。
    台本 xgear.CCRoleSwapTest 1: アサルトが E（アーマーブレイク・再使用 14 秒）→ 倒れる → ジャマー → アサルト → 戻った後の E の残り。
    回し方:
-     SHOTS="2" bash tools/look/cc_final/run_meas.sh swap_def 16 "xgear.CCMatch 1, xgear.CCPreSec 3, xgear.CCRoleSwapTest 1, xgear.CCHitTest 5, xgear.CCHitTestDmg 5000"
+     SHOTS="2" bash tools/look/cc_final/run_meas.sh swap_def 16 "xgear.CCMatch 1, xgear.CCRi 0, xgear.CCPreSec 3, xgear.CCRoleSwapTest 1, xgear.CCHitTest 5, xgear.CCHitTestDmg 5000"
      SHOTS="2" bash tools/look/cc_final/run_meas.sh swap_neg 16 "…上と同じ…, xgear.CCRoleCarry 0"   ← 陰性対照（持ち越さない版）
-     py -3 -X utf8 tools/net/xgear_roleswap_check.py C:/xgear_tools/meas/swap_def.log --neg C:/xgear_tools/meas/swap_neg.log"""
+     py -3 -X utf8 tools/net/xgear_roleswap_check.py C:/xgear_tools/meas/swap_def.log --neg C:/xgear_tools/meas/swap_neg.log
+   🔴 xgear.CCRi 0 = この道具の線が書かれた時の技の形（今の既定 = xgear.CCRi 63・xgear.CCTune 255・xgear.CC5t 175 で回すと数が違う）。2026-12-28 に最後のビルド s5c_a2 で空回し = 4 / 4 行（RI1 段 5c C-5）
+"""
 import io
 import re
 import sys

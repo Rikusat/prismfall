@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """xgear_skill_check8.py — スキルの台本 8（xgear.CCRuleTest 8 = 波 3・オペレーターの スキャン / ドローン / レイ / 過負荷）の [CC-SKILL] の行を、設計の数（docs/89 §4.4）と比べる。
-  回し方: SHOTS="2" bash tools/look/cc_final/run_meas.sh s4_script8 82 "xgear.CCMatch 1, xgear.CCRuleTest 8, xgear.CCPreSec 4, xgear.CCEndgameSec 60"
-          py -3 -X utf8 tools/net/xgear_skill_check8.py C:/xgear_tools/meas/s4_script8.log [--neg]"""
+  回し方: SHOTS="2" bash tools/look/cc_final/run_meas.sh s4_script8 82 "xgear.CCMatch 1, xgear.CCRi 0, xgear.CCTune 0, xgear.CC5t 0, xgear.CCRuleTest 8, xgear.CCPreSec 4, xgear.CCEndgameSec 60"
+          py -3 -X utf8 tools/net/xgear_skill_check8.py C:/xgear_tools/meas/s4_script8.log [--neg]
+   🔴 xgear.CCRi 0, xgear.CCTune 0, xgear.CC5t 0 = この道具の線が書かれた時の技の形（今の既定 = xgear.CCRi 63・xgear.CCTune 255・xgear.CC5t 175 で回すと数が違う）。2026-12-28 に最後のビルド s5c_a2 で空回し = 14 / 14 行（RI1 段 5c C-5）
+"""
 import io
 import re
 import sys
@@ -14,7 +16,7 @@ for _s in (sys.stdout, sys.stderr):
         pass
 
 D = {"scan_sec": 5.0, "drone_speed": 24.0, "drone_dmg": 160.0, "ray_windup": 1.5, "ray_dmg": 350.0, "ray_edge": 0.4, "over": 1.4}
-DART = 60.0   # オペレーターの主射撃 1 発
+DART = 48.0   # オペレーターの主射撃 1 発（docs/89 §3 = 60 → 48・段 5 の統計から。ここは 60 のままだった = RI1 段 5c C-5 で直した）
 MARK = re.compile(r"台本 (\d+): (.*?) ｜ 印 (-?\d+)・B0 の HP ([0-9.]+)・B1 の HP ([0-9.]+)・出したドローン (\d+)・落とされた (\d+)・レイ (\d+) 発（当たり (\d+)）・O の奥の手 (\d+)・当たった弾 (\d+)・相 (\d+)")
 
 

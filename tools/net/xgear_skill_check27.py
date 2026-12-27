@@ -5,12 +5,13 @@
   決まり（Ric 2026-11-28）: 姿を消したジャマーが E（ジャミングパルス）を使うと、右クリックの透明が解ける。
     ・ミラージュ（F）の透明は解けない / E そのものは今までどおり効く（敵は封印）/ 解けた後は離して押し直すまで入らない（待ちの 3 秒は付かない）
   回し方:
-    既定（ビット 32 入）: SHOTS="2" bash tools/look/cc_final/run_meas.sh y_s27_on 30 "xgear.CCMatch 1, xgear.CCRuleTest 27, xgear.CCPreSec 4"
-    陰性対照（ビット 32 切）: … y_s27_off 30 "xgear.CCMatch 1, xgear.CCRuleTest 27, xgear.CCPreSec 4, xgear.CC5t 15"
+    既定（ビット 32 入）: SHOTS="2" bash tools/look/cc_final/run_meas.sh y_s27_on 30 "xgear.CCMatch 1, xgear.CCRi 0, xgear.CCTune 0, xgear.CC5t 47, xgear.CCRuleTest 27, xgear.CCPreSec 4"
+    陰性対照（ビット 32 切）: … y_s27_off 30 "xgear.CCMatch 1, xgear.CCRi 0, xgear.CCTune 0, xgear.CCRuleTest 27, xgear.CCPreSec 4, xgear.CC5t 15"
     py -3 -X utf8 tools/net/xgear_skill_check27.py C:/xgear_tools/meas/y_s27_on.log
     py -3 -X utf8 tools/net/xgear_skill_check27.py C:/xgear_tools/meas/y_s27_off.log --off
   終了コード 0 = 全部の行が決まりどおり。行が 1 つでも読めなければ ❌（「未測定」を通さない）。
   --selftest = 陰性対照: 既定のログを --off の決まりで読むと落ちる・切のログを既定の決まりで読むと落ちる（2 本のログが要る）。
+   🔴 xgear.CCRi 0, xgear.CCTune 0, xgear.CC5t 47 = この道具の線が書かれた時の技の形（今の既定 = xgear.CCRi 63・xgear.CCTune 255・xgear.CC5t 175 で回すと数が違う）。2026-12-28 に最後のビルド s5c_a2 で空回し = 37 / 37 行（RI1 段 5c C-5）
 """
 import io
 import re

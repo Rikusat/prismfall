@@ -3,13 +3,14 @@
 """xgear_skill_check.py — スキルの台本（xgear.CCRuleTest 4 = 波 1・サポート）の [CC-SKILL] の行を、設計の数（docs/89 §4）と比べる。
 
   回し方（単独のラン・盤面 B）:
-    SHOTS="5;11;22" bash tools/look/cc_final/run_meas.sh s4_script4 58 "xgear.CCMatch 1, xgear.CCRuleTest 4, xgear.CCPreSec 4"
+    SHOTS="5;11;22" bash tools/look/cc_final/run_meas.sh s4_script4 58 "xgear.CCMatch 1, xgear.CCRi 0, xgear.CCTune 0, xgear.CC5t 0, xgear.CCRuleTest 4, xgear.CCPreSec 4"
     py -3 -X utf8 tools/net/xgear_skill_check.py C:/xgear_tools/meas/s4_script4.log
     py -3 -X utf8 tools/net/xgear_skill_check.py <log> --neg     … 陰性対照: 設計の数を 1 つずつ動かして、全部の行が ❌ になることを確かめる
 
   台本（試合の時計の秒）: 3 = 置く（A0 の HP 300・S の HP 500）/ 4〜7 = S が Q（リペアビーム）/ 10〜15 = S が B0 へ E（スタンビーム）/ 20 = 奥の手を満にして F
     / 33〜36 = B0 を自陣の拠点の区画のすぐ外に置いて E（繋がる）/ 37〜40 = B0 を区画の中に置いて E（繋がらない）
   設計の数: リペア 90 HP/s・ビームの EN 20 /s・自己修復 5 秒後から 25 HP/s・スタン = 減速 ×0.70・0.8 秒で麻痺・最長 1.5 秒・区画 120 HP/s・8 秒
+   🔴 xgear.CCRi 0, xgear.CCTune 0, xgear.CC5t 0 = この道具の線が書かれた時の技の形（今の既定 = xgear.CCRi 63・xgear.CCTune 255・xgear.CC5t 175 で回すと数が違う）。2026-12-28 に最後のビルド s5c_a2 で空回し = 17 / 17 行（RI1 段 5c C-5）
 """
 import io
 import re

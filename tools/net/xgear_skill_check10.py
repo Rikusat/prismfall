@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """xgear_skill_check10.py — スキルの台本 10（xgear.CCRuleTest 10 = 波 3・オペレーターの飛行）の「飛行:」の行を、設計の数（docs/89 §13.3）と比べる。
-  回し方: SHOTS="2" bash tools/look/cc_final/run_meas.sh s4_script10 66 "xgear.CCMatch 1, xgear.CCRuleTest 10, xgear.CCPreSec 4"
-          py -3 -X utf8 tools/net/xgear_skill_check10.py C:/xgear_tools/meas/s4_script10.log [--neg]"""
+  回し方: SHOTS="2" bash tools/look/cc_final/run_meas.sh s4_script10 66 "xgear.CCMatch 1, xgear.CCRi 0, xgear.CCTune 0, xgear.CC5t 0, xgear.CCRuleTest 10, xgear.CCPreSec 4"
+          py -3 -X utf8 tools/net/xgear_skill_check10.py C:/xgear_tools/meas/s4_script10.log [--neg]
+   🔴 xgear.CCRi 0, xgear.CCTune 0, xgear.CC5t 0 = この道具の線が書かれた時の技の形（今の既定 = xgear.CCRi 63・xgear.CCTune 255・xgear.CC5t 175 で回すと数が違う）。2026-12-28 に最後のビルド s5c_a2 で空回し = 15 / 16 = 1 行は盤面を替えた後の場面の無さ・台帳 C-443 行（RI1 段 5c C-5）
+"""
 import io
 import re
 import sys

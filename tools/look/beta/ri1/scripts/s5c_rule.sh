@@ -1,11 +1,20 @@
 #!/usr/bin/env bash
 # RI1 段 5c C-5（Rb 2026-12-27）: 口（xgear.CCRi）を渡さない規則の台本・網の道具を 1 本（1 ジョブ・前景で待つ）。口を渡して 2 通り（既定 63 / 口 0）で回し、どれが口 0 を明示する物かを決める。
-#   使い方: s5c_rule.sh <札> <名> [口]     口を書かない = 既定のまま / 0 = xgear.CCRi 0 を足す
+#   使い方: s5c_rule.sh <札> <名> [口]     口を書かない = 既定のまま / 0 = xgear.CCRi 0 を足す / old = その道具の線が書かれた時の形（下の表 = 空回しで全部の行が通った形。s10 だけ 1 行 = 台帳 C-443）
 #   名 = s4 s6 s8 s10 s11 s14 s16 s27（スキルの台本）・s30 s37（加速パネル）・s19（押し合い）・s20（誤射）・s21（得点表）・hit（被弾の向き）・swap（ロールの乗り換え）・
 #        hp decoy hud clock（形 A = サーバー + クライアント）
 #   出力 = D:/xgear_tools/ri1s5c/rule_<札>_<名>/（ue.log か server.log・client.log）・合否 = 読む道具の行（最後に出す）
 cd "/c/Users/佐藤　陸/prismfall/prismfall" || exit 9
 T=$1; K=$2; RI=$3; D=D:/xgear_tools/ri1s5c; J="py -3 -X utf8 tools/xgear_job.py"; N=rule_${T}_$K; O=$D/$N
+# 台本 30・37 = 道具が無い（台本の行が自分で ✅ / 🔴 を付ける）。🔴 この shell の grep は 4 バイトの字に当たらない = LC_ALL=C でバイトで数える
+cnt() { local n=$1 a b; a=$(LC_ALL=C grep -a "台本 $n" $O/ue.log | LC_ALL=C grep -a -c "✅"); b=$(LC_ALL=C grep -a "台本 $n" $O/ue.log | LC_ALL=C grep -a -c "🔴"); LC_ALL=C grep -a "台本 $n" $O/ue.log | LC_ALL=C grep -a "🔴" | sed 's/^.*Warning: /  🔴 /' | cut -c1-200; echo "[台本 $n] $([ "$b" = 0 ] && [ "$a" -gt 0 ] && echo ✅ || echo ❌) ✅ の行 $a・🔴 の行 $b"; }
+if [ "$RI" = old ]; then case "$K" in
+  s4|s6|s8|s10|s11|s14|s20) RI="0, xgear.CCTune 0, xgear.CC5t 0";;
+  s27) RI="0, xgear.CCTune 0, xgear.CC5t 47";;
+  s30) RI="0, xgear.CCTune 127, xgear.CC5tP PanelShape=0";;
+  s37|swap) RI="0";;
+  *) RI="";;   # s16 s19 s21 hit hp decoy hud clock = 既定のままで全部の行が通る
+esac; fi
 X=""; [ -n "$RI" ] && X=", xgear.CCRi $RI"
 M="xgear.CCMatch 1"; P="py -3 -X utf8 tools/net/xgear_"
 case "$K" in
@@ -17,8 +26,8 @@ case "$K" in
   s14) SEC=42; EX="$M, xgear.CCRuleTest 14, xgear.CCPreSec 4"; RD="${P}skill_check14.py $O/ue.log";;
   s16) SEC=46; EX="$M, xgear.CCRuleTest 16, xgear.CCPreSec 4, xgear.CCEndgameSec 10"; RD="${P}skill_check16.py $O/ue.log";;
   s27) SEC=30; EX="$M, xgear.CCRuleTest 27, xgear.CCPreSec 4"; RD="${P}skill_check27.py $O/ue.log";;
-  s30) SEC=44; EX="$M, xgear.CCRuleTest 30, xgear.CCPreSec 4"; RD="grep -a -c 台本.30.*✅ $O/ue.log";;
-  s37) SEC=60; EX="$M, xgear.CCRuleTest 37, xgear.CCPreSec 4"; RD="grep -a -c 台本.37.*✅ $O/ue.log";;
+  s30) SEC=44; EX="$M, xgear.CCRuleTest 30, xgear.CCPreSec 4"; RD="cnt 30";;
+  s37) SEC=60; EX="$M, xgear.CCRuleTest 37, xgear.CCPreSec 4"; RD="cnt 37";;
   s19) SEC=22; EX="$M, xgear.CCRuleTest 19, xgear.CCPreSec 4"; RD="${P}push_check.py $O/ue.log";;
   s20) SEC=24; EX="$M, xgear.CCRuleTest 20, xgear.CCPreSec 4"; RD="${P}ff_check.py $O/ue.log";;
   s21) SEC=22; EX="$M, xgear.CCRuleTest 21, xgear.CCPreSec 4"; RD="${P}tab_check.py $O/ue.log";;
