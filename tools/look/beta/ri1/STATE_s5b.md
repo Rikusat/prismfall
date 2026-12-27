@@ -51,3 +51,8 @@
 - 今: 実装の監査 3 巡目（既定を入れる差分 impl3.diff）の返り待ち。返りは tools/look/cc_final/net_audit_ri1_s5b_impl3.md へ保存する。
 - 残り（順に）: 監査の受け → D のゲート（既定のままの同じ種 2 回 = dev/d63.sh・口 0 の 8 本 = g5b.sh <札> deto <字> z5 "xgear.CCRi 0"・台本 80 / 81 と壊す口の回し直し・盤面 B・一番重い場面・形 A・チーム撃破・導線・入口・通信量・出荷のコンパイル・網の道具の自己試験）→ bot の 8 本で M1〜M12 → 確認部屋 3 つ（台本 = D:/xgear_tools/ri1s5b/room/s5b_lite.txt・s5b_dead.txt・行は窓で押してから RUNBOOK へ）→ 報告 REPORT_ri1_s5b.md → 片付け。
 - 数の控え = D:/xgear_tools/ri1s5b/dev/notes.md（報告の元）。基準は登録しない。
+
+## 2026-12-27 13:4x = 済んで止まった（D まで・段 6 に入っていない）
+- 最後のビルド = s5b_d1（コミット 9f8a4a00）= `xgear.CCRi` の既定 63。ゲートは全部 回した（通らない物なし・線の外 2 つは前から）。報告 = `REPORT_ri1_s5b.md`・確認部屋 = RUNBOOK の BP249〜BP255・台帳 = C-475・C-476 を閉じ、C-477〜C-480 を足した。
+- 基準は登録していない。UE のプロセス 0。数の控え = `D:/xgear_tools/ri1s5b/dev/notes.md`。
+- 次 = Rb の判定。C-477（秒読みの間の口の写し）を直すなら基準の登録の前。
