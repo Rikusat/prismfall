@@ -744,8 +744,16 @@ def audit(src, reg):
         bad.append("秒読みの枝が「途中で入った機体を載せる → DealPre → 出撃の判定 → 返る」の順でない・DealPre の呼び手が 1 か所でない")
     i0_, i1_, i2_ = dp6_.find("if (Ri == 0)"), dp6_.find("return;"), dp6_.find("DealBits(B5, BT, Ri);")
     z0_ = re.sub(r"if \(PreRi != 0\)\s*\{[^{}]*\}", "", dp6_[max(i0_, 0):max(i1_, 0)])   # 口 0 の枝から「もう配った後だけ 0 へ戻す」を除いた残り
-    if "const int32 Ri = (GXGearCCPreDeal != 0) ? XGearCCCfg::Ri() : 0;" not in dp6_ or not (0 <= i0_ < i1_ < i2_) or re.search(r"\bDealBits\(|\bRdmPreShow\(|GS->", z0_):
-        bad.append("DealPre が「口 0 = 何も書かずに返る（もう配った後だけ 0 へ戻す）」の形でない = 口 0 の試合が前と違う")
+    # 🔴 実装の監査 2 巡目の「後でよい」2-a・2-b: 枠を見せる口 RdmPreShow( の呼び手（宣言 1 / 定義 1 / 秒読みの枝 2 = 配る・0 へ戻す）・口を見る前に書かない・0 へ戻す枝は 覚え・写し・枠 の 3 つとも
+    rp_ = {f: len(re.findall(r"\bRdmPreShow\(", F[f])) for f in F if re.search(r"\bRdmPreShow\(", F[f])}
+    if ("const int32 Ri = (GXGearCCPreDeal != 0) ? XGearCCCfg::Ri() : 0;" not in dp6_ or not (0 <= i0_ < i1_ < i2_) or re.search(r"\bDealBits\(|\bRdmPreShow\(|GS->", z0_)
+            or re.search(r"\bDealBits\(|\bRdmPreShow\(|GS->", dp6_[:max(i0_, 0)]) or rp_.get("XGearCCSkills.cpp", 0) > 2
+            or {f: n_ for f, n_ in rp_.items() if f != "XGearCCSkills.cpp"} != {"XGearCCRules.h": 1, "XGearCCRedeem.cpp": 1}
+            or not re.search(r"if \(PreRi != 0\)\s*\{\s*PreRi = 0;\s*DealBits\(0, 0, 0\);\s*const int32 N0 = RdmPreShow\(0\);", dp6_)):
+        bad.append("DealPre が「口 0 = 何も書かずに返る（もう配った後だけ、覚え・写し・枠を 0 へ戻す）」の形でない・または枠を見せる口 RdmPreShow の呼び手が増えた（今 %s）= 口 0 の試合が前と違う" % rp_)
+    ts6_ = body_of(sk6_, r"void UXGearCCRules::TickSkills\(float Dt\)") or ""
+    if "const int32 B5 = XGearCCCfg::Skill5t() & 255, BT = TuneNow();" not in dp6_ or "R5t = XGearCCCfg::Skill5t() & 255;" not in ts6_ or "RTune = TuneNow();" not in ts6_:
+        bad.append("秒読みの間に配る口の値が、出撃の後の最初の回り（TickSkills）と同じ式でない = 出撃の瞬間に技や値が替わる")
     cw6_ = body_of(rd6_, r"int32 UXGearCCRules::RdmCfgWant\(\) const") or ""
     for nm_, b_ in (("DealBits", db6_), ("DealPre", dp6_), ("RdmPreShow", ps6_), ("RdmCfgWant", cw6_)):
         if not b_:
@@ -770,8 +778,9 @@ def audit(src, reg):
         bad.append("口 xgear.CCRi の値 Ri() を直に読むファイルが、サーバーの 2 つでない（今 %s）= 手元は配られた写しを読む" % "・".join(rc_))
     # 🔴 実装の監査 1 巡目（net_audit_ri1_s5c_impl1.md）の「後でよい」1 の受け: 消しても・足しても素通りした字 = 口 16 の門・見せる行・配った口の覚え・控えの書き手の数・枠を置く口の呼び手・HUD の門・出撃で閉じる枝
     hu6_, hl6_ = F.get("XGearCCHUD.cpp", ""), F.get("XGearCCHUDLook.cpp", "")
-    if "const bool bShow = (Ri & 16) != 0;" not in ps6_ or "bShow && k < 3" not in ps6_:
-        bad.append("RdmPreShow の口 16 の門（bShow）が無い = 口 16 が切の組（8・15・47）でも枠を見せる")
+    if ("const bool bShow = (Ri & 16) != 0;" not in ps6_ or "bShow && k < 3" not in ps6_
+            or not re.search(r"const uint8 Cfg = bShow \? uint8\(RdmCfgWant\(\)\) : uint8\(0\);\s*if \(GS->RdmCfg != Cfg\) \{ GS->RdmCfg = Cfg; \}", ps6_)):   # 2 巡目の軽い物: 値段の組も同じ門で書く
+        bad.append("RdmPreShow の口 16 の門（bShow）が無い・または値段の組を書いていない = 口 16 が切の組（8・15・47）でも枠を見せる / 出撃の前と後で値段が替わる")
     if "const int32 N = RdmPreShow(Ri);" not in dp6_ or "\tPreRi = Ri;\n" not in dp6_:
         bad.append("DealPre が初めの枠を見せていない・または配った口を覚えていない（口を 0 に戻しても写しと枠が残る）")
     w3_ = {"XGearCCRules.h": 1, "XGearCCRules.cpp": 1, "XGearCCSkills.cpp": 1}
@@ -784,11 +793,18 @@ def audit(src, reg):
     if ss_ != {"XGearCCRules.h": 1, "XGearCCRedeem.cpp": 2}:   # 宣言 1 / 定義 1 + ストアの毎回り 1
         bad.append("枠を置く口 RdmSlotsStep( の呼び手がファイルごとの数と違う（今 %s）= 秒読みの間に規則の控えへ枠を置く道" % ss_)
     if ("GsTune->Phase != EXGearCCPhase::PreMatch" not in hu6_ or "U.WaitKind = bPre ? 3 :" not in pw6_
-            or any(s_ not in hl6_ for s_ in ("if (bPreS && !bOpen) {", "if (!bPreS) {", "S.WaitKind != 3)"))):
-        bad.append("秒読みの間の HUD の門（サポートの Q の合図・理由の字・+N/s・出撃をまたぐ字）が抜けている = 出撃の前後に嘘の字や音が出る")
-    if ("const bool bDeployClose = U.bWasPre && !bPreNow && U.bOpen && (GXGearCCPreGate & 4) != 0;" not in pw6_ or "\tU.bWasPre = bPreNow;\n" not in pw6_
-            or "if (bDeployClose) { U.bOpen = false;" not in pw6_):
-        bad.append("秒読みの間に開いた R の画面を出撃の瞬間に閉じる枝が無い = 暗い画面・止まった照準で試合が始まる")
+            or any(s_ not in hl6_ for s_ in ("const bool bPreS = G->Phase == EXGearCCPhase::PreMatch;", "if (bPreS && !bOpen) {", "if (!bPreS) {", "S.WaitKind != 3)",   # 2 巡目 2-d: 1 つ目 = 門の定義
+                                             "&& !bKitNo && !bPreS;", "&& !bOpen && !bPreS)", "if (bPreS) { H4Text(Canvas, Tx,", "bPreS ? TEXT(", "(bPreS && bFresh && S.WaitKind == 3 && S.WaitSlot == k)"))):
+        bad.append("秒読みの間の HUD の門（門の定義・サポートの Q の合図・理由の字・枠の暗さ・+N/s・出撃をまたぐ字・画面の字・横揺れ）が抜けている = 出撃の前後に嘘の字や音が出る")
+    if (not re.search(r"const bool bPreNow = Gs->Phase == EXGearCCPhase::PreMatch;\s*const bool bDeployClose = U\.bWasPre && !bPreNow && U\.bOpen && \(GXGearCCPreGate & 4\) != 0;\s*U\.bWasPre = bPreNow;\s*if \(bDeployClose\) \{ U\.bOpen = false;", pw6_)
+            or "if (Pr[3] && !bDeployClose)" not in pw6_):   # 2 巡目 2-c（定義と順）・2-e（同じ回りの R）
+        bad.append("秒読みの間に開いた R の画面を出撃の瞬間に閉じる枝が無い・順が違う・同じ回りの R で開き直す = 暗い画面・止まった照準で試合が始まる")
+    # 2 巡目の軽い物: 負の秒で動くリグ 2 つ = 1 つは出荷の版に無い・1 つは出荷の版で使えない旗（ECVF_Cheat）+ スタンドアロンの撮る口 17 だけ
+    so6_, gm6_ = F.get("XGearCCSoundRole.cpp", ""), F.get("XGearCCGameMode.cpp", "")
+    i6_ = so6_.find('TEXT("xgear.CCRoleScriptFile")')
+    if (i6_ < 0 or not _guard(so6_, i6_) or not re.search(r'TEXT\("xgear\.CCShotStartSec"\), GXGearCCShotStartSec, TEXT\("[^"]*"\), ECVF_Cheat\);', gm6_)
+            or not re.search(r"GXGearCCShotPair == 17 && GXGearCCShotStartSec < 0\.f && [^;{]*GetNetMode\(\) == NM_Standalone", gm6_)):
+        bad.append("負の秒のリグ（xgear.CCRoleScriptFile・xgear.CCShotStartSec）が、出荷の版で使えない形でない")
     rows.append({"key": "n10_pre_deal", "rule": "N-1・N-10", "n": len(bad), "limit": 0, "ok": not bad, "what": "RI1 段 5c A: 出撃の前の秒読みの間の配り方（書く所 1 つ・順・口 0 = 何も書かない・規則の控えに触らない・持ち主だけの欄の口 1 つ）・買えない門・スコープの門・陰性対照の口の固定・口 xgear.CCRi の既定と読み手", "where": bad[:6]})
     # 🔴 RI1 段 5a（DESIGN_ri1.md §16.19 K・L）: ノイズビーコン = 手元が「読めなくする」だけ（規則は変えない・嘘の数を出さない）
     bad = []
@@ -1067,6 +1083,24 @@ def selftest(reg, jobs=1):
             ("n10_pre_deal", "XGearCCHUDLook.cpp", "(WaitAge >= 0.f && WaitAge < 1.6f) ?", "(WaitAge >= 0.f && WaitAge < 1.6f && S.WaitKind != 3) ?", "replace"),   # f3: 出撃の後に「次の品を待っている」
             ("n10_pre_deal", "XGearCCPawn.cpp", "U.WaitKind = ((U.Raw[k] == Rdm::SlotWait) ? 1 : 2);", "U.WaitKind = bPre ? 3 : ((U.Raw[k] == Rdm::SlotWait) ? 1 : 2);", "replace"),   # f4: 出撃の後に「この枠に品は無い」
             ("n10_pre_deal", "XGearCCPawn.cpp", "\tif (bDeployClose) { ++U.LogN[0];", "\tif (bDeployClose) { U.bOpen = false; ++U.LogN[0];", "replace"),   # 出撃で R の画面を閉じない
+            # 実装の監査 2 巡目の「後でよい」2（壊しても通っていた書き換え a〜e と軽い物）
+            ("n10_pre_deal", "XGearCCSkills.cpp", "\tconst int32 Ri = (GXGearCCPreDeal != 0) ? XGearCCCfg::Ri() : 0;\n\tRdmPreShow(63);\n", "\tconst int32 Ri = (GXGearCCPreDeal != 0) ? XGearCCCfg::Ri() : 0;\n", "replace"),   # 2-a: 口を見る前に枠を見せる（口 0 の試合でも持ち主の欄へ書く）
+            ("n10_pre_deal", "XGearCCRules.cpp", "\nvoid UXGearCCRules::_T5C31() { RdmPreShow(63); }\n"),   # 2-a: ほかのファイルが見せる口を呼ぶ
+            ("n10_pre_deal", "XGearCCSkills.cpp", "const int32 N0 = 0;", "const int32 N0 = RdmPreShow(0);", "replace"),   # 2-b: 口を 0 へ戻しても枠が残る
+            ("n10_pre_deal", "XGearCCSkills.cpp", "\t\t\tDealBits(0, 0, 0);\n", "\t\t\tPreRi = 0;\n\t\t\tDealBits(0, 0, 0);\n", "replace"),   # 軽: 配った口の覚えを消さない（毎回り 0 へ戻し続ける）
+            ("n10_pre_deal", "XGearCCSkills.cpp", "const int32 B5 = XGearCCCfg::Skill5t() & 255, BT = XGearCCCfg::Tune() & 255;", "const int32 B5 = XGearCCCfg::Skill5t() & 255, BT = TuneNow();", "replace"),   # 軽: 配る値の式が違う
+            ("n10_pre_deal", "XGearCCRedeem.cpp", "\tconst uint8 Cfg = bShow ? uint8(RdmCfgWant()) : uint8(0);\n", "\tconst uint8 Cfg = bShow ? uint8(RdmCfgWant()) : uint8(0);\n\tif (GS->RdmCfg != Cfg) { GS->RdmCfg = Cfg; }\n", "replace"),   # 軽: 値段の組を書かない
+            ("n10_pre_deal", "XGearCCPawn.cpp", "\tconst bool bPreNow = false;\n", "\tconst bool bPreNow = Gs->Phase == EXGearCCPhase::PreMatch;\n", "replace"),   # 2-c: 門の定義が偽 = 出撃で閉じない
+            ("n10_pre_deal", "XGearCCPawn.cpp", "\tU.bWasPre = bPreNow;\n\tconst bool bDeployClose = U.bWasPre && !bPreNow && U.bOpen && (GXGearCCPreGate & 4) != 0;\n", "\tconst bool bDeployClose = U.bWasPre && !bPreNow && U.bOpen && (GXGearCCPreGate & 4) != 0;\n\tU.bWasPre = bPreNow;\n", "replace"),   # 2-c: 順が逆 = 境目を 1 度も見ない
+            ("n10_pre_deal", "XGearCCPawn.cpp", "\tif (Pr[3])\n", "\tif (Pr[3] && !bDeployClose)\n", "replace"),   # 2-e: 同じ回りの R で開き直す
+            ("n10_pre_deal", "XGearCCHUDLook.cpp", "\tconst bool bPreS = false;", "\tconst bool bPreS = G->Phase == EXGearCCPhase::PreMatch;", "replace"),   # 2-d: 門の定義が偽 = 秒読みの字も暗さも効かない
+            ("n10_pre_deal", "XGearCCHUDLook.cpp", "&& !bKitNo;", "&& !bKitNo && !bPreS;", "replace"),   # 2-d: 出撃の前も枠が「買える」の明るさ
+            ("n10_pre_deal", "XGearCCHUDLook.cpp", "if (WaitA > 0.01f && !bOpen) {", "if (WaitA > 0.01f && !bOpen && !bPreS) {", "replace"),   # 2-d: 理由の字が 2 つ重なる
+            ("n10_pre_deal", "XGearCCHUDLook.cpp", "if (false) { H4Text(Canvas, Tx, Py + 516.f * Sp, PreTx,", "if (bPreS) { H4Text(Canvas, Tx, Py + 516.f * Sp, PreTx,", "replace"),   # 2-d: R の画面に理由の字が無い
+            ("n10_pre_deal", "XGearCCHUDLook.cpp", "false ? TEXT(\"出撃の前", "bPreS ? TEXT(\"出撃の前", "replace"),   # 2-d: 秒読みの間に「照準と射撃は止まる」と書く
+            ("n10_pre_deal", "XGearCCHUDLook.cpp", "(false && bFresh && S.WaitKind == 3 && S.WaitSlot == k)", "(bPreS && bFresh && S.WaitKind == 3 && S.WaitSlot == k)", "replace"),   # 2-d: 押しても横揺れしない
+            ("n10_pre_deal", "XGearCCSoundRole.cpp", "#if 1\n\t// 🔴 試し（録音の確かめ・出荷の版に無い）", "#if !UE_BUILD_SHIPPING\n\t// 🔴 試し（録音の確かめ・出荷の版に無い）", "replace"),   # 軽: 命令のファイルを打つリグが出荷の版に残る
+            ("n10_pre_deal", "XGearCCGameMode.cpp", "capture port 17 only (s_0_pre, RI1 5c A).\"), ECVF_Default);", "capture port 17 only (s_0_pre, RI1 5c A).\"), ECVF_Cheat);", "replace"),   # 軽: 撮る秒の口が出荷の版でも使える
         ]
         base_rows, _ = audit(SRC, reg)
         base = {r["key"]: r["n"] for r in base_rows}
