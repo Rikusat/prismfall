@@ -317,6 +317,60 @@ TR_HEAD = (   # 弾の頭（カメラへ向く板・弾と一緒に飛ぶ）: �
     " return float4(col, saturate(body * (0.80 + 0.20 * core)));"
 )
 
+# ════ 🔴 VFX の外しの回（Rb 2026-12-28・docs/96 §6.22）: 菱形・三角・とがった薄い板の代わり = 丸い光の粒と、先の丸い弾 ════
+#   足りない訳: 在る粒の絵は 星・筋・輪・塵・菱形・三角 だけで、丸い粒が 1 つも無い / 在る弾の先は 菱形・六角・三角 だけ。
+DOT = (   # 丸い光の粒: 白い芯 + チームの色の面 + 濃い縁（明るい床と白い結晶の前でも縁で読める）。出る = 減速して膨らむ / 消える = 加速して縮む
+    "float t = saturate(Rt);"
+    " float2 p = (UV - 0.5) * 2.0;"
+    " float r = length(p);"
+    " float R = max(0.88 * (0.40 + 0.60 * F.eo(t / 0.14, Lin)) * (1.0 - F.ei((t - 0.30) / 0.70, Lin)), 0.002);"
+    " float q = r / R;"
+    " float body = 1.0 - smoothstep(0.88, 1.0, q);"
+    " float rim = body * smoothstep(0.62, 0.92, q);"
+    " float core = 1.0 - smoothstep(0.0, 0.58, q);"
+    " float3 sat = F.sat(Team);"
+    " float3 col = lerp(sat * GB, float3(1.0, 1.0, 1.0) * GC, saturate(core * 1.2));"
+    " col = lerp(col, sat * 0.22 + float3(0.01, 0.0, 0.03), rim * 0.80);"
+    " return float4(col, saturate(body * (0.82 + 0.18 * core)));"
+)
+TR_HEAD_R = (   # 弾の先（カメラへ向く板・弾と一緒に飛ぶ）: 先の丸い光の粒 = 白い芯・色の面・濃い縁。年齢で動かない（弾の見える大きさを飛ぶ間 変えない）
+    "float2 p = (UV - 0.5) * 2.0;"
+    " float d = length(p);"
+    " float body = 1.0 - smoothstep(0.90, 0.98, d);"
+    " float rim = body * smoothstep(0.60, 0.90, d);"
+    " float core = 1.0 - smoothstep(0.0, 0.40, d);"
+    " float3 sat = F.sat(Team);"
+    " float3 col = lerp(sat * GB, float3(1.0, 1.0, 1.0) * GC, saturate(core * 1.3));"
+    " col = lerp(col, sat * 0.22 + float3(0.01, 0.0, 0.03), rim * 0.85);"
+    " return float4(col, saturate(body * (0.80 + 0.20 * core)));"
+)
+TR_ROUND = (   # 弾の尾（速度に沿う板・y = 0 が先・1 が尾）: 先が半円の帯が、尾へ向かって細る。両脇の刃・羽・山形・三角の頭は無し。CAP = 先の半円の長さ（板の長さに対する比）・WB = 先の幅・PW = 細り方・BD = 流れる帯の濃さ（重い弾だけ）
+    "float y = saturate(UV.y);"
+    " float v = abs(UV.x - 0.5) * 2.0;"
+    " float c = saturate(y / CAP);"
+    " float cap = sqrt(saturate(c * (2.0 - c)));"
+    " float wd = max(WB * cap * pow(saturate(1.0 - y), PW), 0.001);"
+    " float body = saturate(1.0 - v / wd);"
+    " float band = 1.0 - BD * step(0.50, frac(y * 7.0 - Tm * 9.0)) * step(0.22, y);"
+    " float core = pow(body, CP) * saturate(1.0 - y * CL);"
+    " float3 sat = F.sat(Team);"
+    " float3 col = lerp(sat * GB * band, float3(1.0, 1.0, 1.0) * GC, saturate(core * 1.3));"
+    " col = lerp(sat * 0.28, col, smoothstep(0.10, 0.40, body));"
+    " return float4(col, saturate(body * AK));"
+)
+TR_NEEDLE_R = (   # 髪の毛ほどの線 + 等間隔の丸い光の節。先の三角の開き（前の版の頭）は無し = 先は TrHeadR の丸い粒だけ
+    "float y = saturate(UV.y);"
+    " float v = abs(UV.x - 0.5) * 2.0;"
+    " float bd = saturate(1.0 - abs(frac(y * 6.0) - 0.5) / 0.10) * step(0.08, y);"
+    " float bead = sqrt(saturate(bd * (2.0 - bd)));"
+    " float wd = max(0.23 * pow(saturate(1.0 - y), 0.5) + 0.15 * bead * (1.0 - y), 0.001);"
+    " float body = saturate(1.0 - v / wd);"
+    " float core = pow(body, 2.0) * saturate(1.0 - y * 1.3 + bead * 0.5);"
+    " float3 sat = F.sat(Team);"
+    " float3 col = lerp(sat * GB, float3(1.0, 1.0, 1.0) * GC, saturate(core * 1.6));"
+    " return float4(col, saturate(body * 2.2) * saturate(1.0 - y * 0.7));"
+)
+
 
 def sub(code, **kw):
     """式の中の大文字の名前（NGON・GB…）を数に置き換える。float3 は 'float3(r, g, b)' の文字列で渡す"""
@@ -382,5 +436,14 @@ MATS = {
     "TrArc":    dict(code=sub(TR_ARC, GB=3.0, GC=8.0), team=True, seed="none"),
     "TrHead":   dict(code=sub(TR_HEAD, HW=1.9, GB=4.0, GC=10.0), team=True, seed="none"),    # 弾の頭（細い菱形）
     "TrHeadW":  dict(code=sub(TR_HEAD, HW=1.25, GB=4.5, GC=11.0), team=True, seed="none"),   # 重い弾の頭（太い菱形）
+    # 🔴 VFX の外しの回（仮の見え = xgear.CCFxPlain 1）: 丸い粒と、先の丸い弾
+    "Dot":      dict(code=sub(DOT, GB=4.2, GC=11.0), team=True, seed="none"),                 # 丸い光の粒（チームの色）
+    "DotC":     dict(code=sub(DOT.replace("F.sat(Team)", "float3(0.62, 0.66, 1.0)"), GB=4.2, GC=12.0), team=False, seed="none"),   # 丸い光の粒（薄い菫 = 三角の羽の閃光 BurstC の代わり）
+    "TrHeadR":  dict(code=sub(TR_HEAD_R, GB=4.0, GC=10.0), team=True, seed="none"),
+    "TrHeadWR": dict(code=sub(TR_HEAD_R, GB=4.5, GC=11.0), team=True, seed="none"),
+    "TrPulseR": dict(code=sub(TR_ROUND, CAP=0.017, WB=0.62, PW=1.70, BD=0.0, CP=4.0, CL=3.2, GB=2.6, GC=7.5, AK=1.8), team=True, seed="none"),
+    "TrHeavyR": dict(code=sub(TR_ROUND, CAP=0.031, WB=0.90, PW=1.20, BD=0.55, CP=5.0, CL=3.6, GB=3.0, GC=7.0, AK=2.0), team=True, seed="none"),
+    "TrNeedleR": dict(code=sub(TR_NEEDLE_R, GB=2.6, GC=7.0), team=True, seed="none"),
+    "TrDartR":  dict(code=sub(TR_ROUND, CAP=0.025, WB=0.50, PW=1.27, BD=0.0, CP=2.0, CL=2.0, GB=2.6, GC=7.0, AK=2.0), team=True, seed="none"),
 }
-VER = "x1-v25"
+VER = "x1-v26"
