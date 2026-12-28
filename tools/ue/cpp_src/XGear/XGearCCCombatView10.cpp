@@ -306,10 +306,19 @@ void AXGearCCCombatView::X6PawnTick(const AXGearCCPawn* P, FGapPawn& G, bool bVi
 		const float Cl = FMath::Clamp((Age - (Skill::BreakSec - KCloseSec)) / KCloseSec, 0.f, 1.f), P2 = X.bBk ? 1.f : FMath::Clamp(1.f - BkAgo / 0.12f, 0.f, 1.f);
 		const FTransform Bt = P->Body->GetComponentTransform();
 		static const FName NHit(TEXT("Hit")), NHn(TEXT("Hn")), NMv(TEXT("Mv"));
+		FVector Cl6 = X.HitL, Cn6 = X.HitN;
+		if (bOwn)
+		{
+			// 自分の機体だけ: 船首の割れ目は後ろの自分の目から見えない → 当たった側へ寄せた背中の上に、自分の目の向きから投げる（下見 x6_look.py の OWNC と同じ。自分の画面だけ）
+			const FQuat Yq = FRotator(0.f, P->GetActorRotation().Yaw, 0.f).Quaternion();
+			const float Sd = Yq.UnrotateVector(Bt.TransformVectorNoScale(X.HitN)).Y >= 0.0 ? 1.f : -1.f;
+			Cl6 = Bt.InverseTransformPositionNoScale(Vp + Yq.RotateVector(FVector(-0.254f * Ext.X, 0.21f * Sd * Ext.Y, 0.67f * Ext.Z)));
+			Cn6 = Bt.InverseTransformVectorNoScale(Yq.RotateVector(FVector(-0.82f, 0.16f * Sd, 0.55f).GetSafeNormal()));
+		}
 		if (UMaterialInstanceDynamic* M = X6Film(LCrack, P, 8, TEXT("X6Crack_N"), Vio6, Age, Cl, P2, bOwn ? 1.f : 0.f, 1))
 		{
-			M->SetVectorParameterValue(NHit, FLinearColor(float(X.HitL.X), float(X.HitL.Y), float(X.HitL.Z), X.Seed));
-			M->SetVectorParameterValue(NHn, FLinearColor(float(X.HitN.X), float(X.HitN.Y), float(X.HitN.Z), Rh * (bOwn ? 2.46f : 1.72f)));
+			M->SetVectorParameterValue(NHit, FLinearColor(float(Cl6.X), float(Cl6.Y), float(Cl6.Z), X.Seed));
+			M->SetVectorParameterValue(NHn, FLinearColor(float(Cn6.X), float(Cn6.Y), float(Cn6.Z), Rh * (bOwn ? 1.57f : 1.72f)));
 		}
 		const FVector Hw = Bt.TransformPositionNoScale(X.HitL), Nw = Bt.TransformVectorNoScale(X.HitN).GetSafeNormal();
 		if (Age < 0.75f)

@@ -146,12 +146,17 @@ def stance(L, pos, yaw, t, own, role=0, pitch=-8., end=None, col=VIO):
     pr = math.radians(pitch if own else 0.); d = fw * math.cos(pr) + np.array([0, 0, math.sin(pr)]); mz = pos + np.array([0, 0, 30.]) + d * 194.; y = rt; z = np.cross(d, y); L.d6("X6Lens", "X6Lens", mz, M=np.stack([d, y, z], 1), P=P, col=col, Ex=ex, Mv=(0., 0., 0., 1. if own else 1.15 * sz ** .75))
 
 
+OWNC = tuple(float(x) for x in os.environ.get("X6_OWNC", "18,-34,24").split(","))      # 自分の割れ目の真ん中（横・前・高さ cm・機体の軸）
+
+
 def crack(L, pos, yaw, t, frm, role=0, end=0., col=VIO, seed=0.6, own=0):
     """破甲: frm = 撃った側の場所。当たった所 = 船体の箱の、撃った側を向いた面"""
     pos = np.array(pos, float); d = np.array(frm, float) - pos; d[2] = 0; d /= np.linalg.norm(d); fw, rt = rot(yaw - 90.)
     lo = lambda v: np.array([v @ fw, v @ rt, v[2]]); dl = lo(d); e = np.array([85., 134., 30.]) * .62; k = 1. / math.sqrt((dl[0] / e[0]) ** 2 + (dl[1] / e[1]) ** 2 + 1e-9); h = np.array([dl[0] * k, dl[1] * k, 14. - BZ[role]]); n = np.array([dl[0], dl[1], .45]); n /= np.linalg.norm(n)
-    L.film("X6Crack", pos, yaw, role, P=dict(P0=t, P1=end, P2=1., P3=float(own)), col=col, Hit=tuple(h) + (seed,), Hn=tuple(n) + (330. if own else 230.,))
-    w = pos + fw * h[0] + rt * h[1] + np.array([0, 0, h[2] + BZ[role]]); nw = fw * n[0] + rt * n[1] + np.array([0, 0, n[2]]); D = np.linalg.norm(pos - L.cam); tk = min(max(D / 800., 1.), 2.4)
+    w = pos + fw * h[0] + rt * h[1] + np.array([0, 0, h[2] + BZ[role]]); nw = fw * n[0] + rt * n[1] + np.array([0, 0, n[2]])
+    if own: sd = 1. if dl[0] >= 0 else -1.; sf, bk, up = OWNC; h = np.array([sd * sf, bk, up - BZ[role]]); n = np.array([sd * .16, -.82, .55]); n /= np.linalg.norm(n)      # 自分の機体 = 後ろの自分の目から見える、背中の上（当たった側へ寄せる）
+    L.film("X6Crack", pos, yaw, role, P=dict(P0=t, P1=end, P2=1., P3=float(own)), col=col, Hit=tuple(h) + (seed,), Hn=tuple(n) + (float(os.environ.get("X6_OWNS", "210")) if own else 230.,))
+    D = np.linalg.norm(pos - L.cam); tk = min(max(D / 800., 1.), 2.4)
     if t < .75:
         y = np.cross([0, 0, 1.], nw); y /= np.linalg.norm(y); z = np.cross(nw, y); L.d6("X6Hit", "X6Hit", w + nw * 4., M=np.stack([nw, y, z], 1), P=dict(P0=t, P1=0., P2=1., P3=0.), col=col, Mv=(0., 0., 0., tk))
     pl = (.9 * math.exp(-max(t - .04, 0) / .12) + .30 * (1 - end)); L.d6("X5Quad", "X6Pool", (w[0], w[1], L.floor_z + 1.1), yaw=0., scale=(1.9, 1.9, 1.), P=dict(P0=pl, P1=0., P2=1., P3=1.), col=col)
