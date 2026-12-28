@@ -637,6 +637,13 @@ AXGearCCPawn* UXGearCCRules::SpawnDecoy(AXGearCCPawn* Of, float Steer, float Sid
 	D->Sk.MirageK = Of->Sk.MirageK;   // 🔴 §5t: 新しいミラージュの速さ（分身も本体と同じ速さで動く）
 	D->Sk.PanelUntil = Of->Sk.PanelUntil;   // 🔴 監査 1 破-3 (a): 加速パネルの残りも写す（分身だけ遅いと見分けが付く）
 	if ((RTune & 128) != 0) { D->Sk.BreakBuffUntil = Of->Sk.BreakBuffUntil; if (D->Move && Of->Move) { D->Move->PanT = Of->Move->PanT; } }   // 🔴 docs/78 §5z-17: 構えのオーラ・パネルの加速の残り（運動の状態）も写す
+	// 🔴 Rb 2026-12-28 23:27（台本 82 ④a2 で見つけた・N-10）: 加速の残りを写しても、分身の最初の 2 刻みには加速パネルの設定（機体が毎フレーム入れる値）がまだ無い = 頭打ちが素の最高速に戻り、
+	//    本体 25.8 m/s の横で分身だけ 15.0 m/s に切られていた（光は付いたまま遅い = 見分けが付く）。加速が残っている時だけ、設定 5 つと頭打ちも写す（規則の口が切の時は前のまま）
+	if (XGearCCCfg::PanelAll() != 0 && (RRi & 32) != 0 && !XGearCCTestRi::DecoyNoCopy() && D->Move && Of->Move && Of->Move->PanT > 0.f)
+	{
+		D->Move->bPanTune = Of->Move->bPanTune; D->Move->bPanShort = Of->Move->bPanShort; D->Move->PanKIn = Of->Move->PanKIn; D->Move->PanSecIn = Of->Move->PanSecIn; D->Move->PanBleedIn = Of->Move->PanBleedIn;
+		D->Move->EnvMps = Of->Move->EnvMps;
+	}
 	// 🔴 Rb 2026-12-28 23:27・網の監査（tools/look/cc_final/net_audit_vfxr1_panel.md §1・N-10）: パネルを踏んだ瞬間の入りの蹴り（14 m/s → 0.35 秒で 0）も写す。前 = 加速の残りだけを写した =
 	//    踏んで 0.35 秒の内に影分身を出すと、本物だけが前へ出て（最大 1.8 m）見分けが付いた。口 xgear.CCPanelAll の内（切と xgear.CCRi 0 は前のまま = 同じ種の試合が 1 字も変わらない）
 	if (XGearCCCfg::PanelAll() != 0 && (RRi & 32) != 0 && !XGearCCTestRi::DecoyNoCopy() && D->Move && Of->Move && Of->Move->ExtT > 0.f && FMath::IsNearlyEqual(Of->Move->ExtT0, Tune::PanelKickSec, 0.001f))

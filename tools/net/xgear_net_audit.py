@@ -62,7 +62,7 @@ def load(src):
 # 🔴 RI1 段 5a C: V の道 RdmUseV( の呼び手（ファイルごとの数）= 定義 + 運動の留めを読む所 / 宣言 / 規則の台本 / bot の回す役の 1 行
 RD_USEV = {"XGearCCRedeem.cpp": 4, "XGearCCTestRi.cpp": 10, "XGearCCRules.h": 1}   # 🔴 2026-12-29（Rb 2026-12-28 23:27 = 敵も踏める加速パネル）: TestRi 9 → 10 = 台本 82 の「買って V で置く」のラムダ 1 行（出荷の版では空のファイル）   # 🔴 段 5b A-5: TestRi 8 → 9 = 台本 81 の「透明の間の V = 理由 12」の 1 行  #   # Redeem 4 = 定義 + 運動の留めを読む所 + bot の回す役 + 開発の版のリグの動詞 use（確認部屋の台本・#if !UE_BUILD_SHIPPING の中）
 # 🔴 Rb 2026-12-28 23:27: 敵も踏める加速パネルの口 PanelAll( = 定義 / 宣言 / 置く 2 か所 + 分身の写しの門 / 規則の台本 82。手元の見え・運動・HUD は 0（配られた FoePct だけを読む）
-PAN_ALL = {"XGearCCCfg.cpp": 1, "XGearCCCfg.h": 1, "XGearCCSkills.cpp": 3, "XGearCCTestRi.cpp": 1}
+PAN_ALL = {"XGearCCCfg.cpp": 1, "XGearCCCfg.h": 1, "XGearCCSkills.cpp": 4, "XGearCCTestRi.cpp": 1}
 # 🔴 RI1 段 5a（DESIGN_ri1.md §16.19 L）: ノイズの中で手元が止める読み手 = 口 XGearCCJam::（Local・Seen・Marks・SetLocal）を呼ぶ所（ファイルごとの数）。
 #    減った = 止めていた読み手が口を通らなくなった / 増えた = 新しい読み手（一覧に足して、止める物が決まりの内かを見てから）。規則・bot・運動のファイルは 0
 RD_JAM = {"XGearCCCombatView.cpp": 2, "XGearCCCombatView6.cpp": 3, "XGearCCHUD.cpp": 5, "XGearCCHUDLook.cpp": 9,   # 🔴 段 5b A-4: HUD 4 → 5 = ノイズの中で F を押した時の合図の枝 / HUDLook 8 → 9 = 衛星攻撃の枠の「NO SIGNAL」（どちらも手元の見えだけ・止める側）
@@ -660,6 +660,8 @@ def audit(src, reg):
     sd7_ = body_of(sk7_, r"AXGearCCPawn\* UXGearCCRules::SpawnDecoy\(") or ""
     if sd7_.count("D->Move->PanT = Of->Move->PanT;") != 1 or sd7_.count("D->Move->ExtT = Of->Move->ExtT;") != 1 or sd7_.count("!XGearCCTestRi::DecoyNoCopy()") < 1:
         bad.append("影分身の生まれ SpawnDecoy が、加速の残り（PanT）と入りの蹴り（ExtT）の両方を写す形でない = 踏んだ直後の分身だけが止まる")
+    if sd7_.count("D->Move->bPanTune = Of->Move->bPanTune;") != 1 or sd7_.count("D->Move->PanKIn = Of->Move->PanKIn;") != 1 or sd7_.count("D->Move->EnvMps = Of->Move->EnvMps;") != 1:
+        bad.append("影分身の生まれ SpawnDecoy が、加速パネルの設定（bPanTune・倍率 ほか）と頭打ち（EnvMps）を写す形でない = 加速中に生まれた分身だけが、最初の刻みで素の最高速に切られる")
     if lk7_.count("const bool bSee = !P->IsLookGone() && ((!bUnkX && P->Team == Lt) || (G->SeenNext > 0.f && G->bSeen));") != 1 or "Rn.bLit = Tw - G->InitT < 0.001f;" not in lk7_:
         bad.append("踏んだ時の光が、見通しと透明の門・「初めて見た回りに板の上に居た機体は光らせない」の形でない（N-10）")
     if "bIsDecoy" in lk7_ or len(re.findall(r"->Move\b", lk7_)) != 2 or "return (bOwn && P->Move) ? P->Move->PanT > 0.f : (P->StatusBits & 32) != 0;" not in lk7_:
@@ -1138,6 +1140,7 @@ def selftest(reg, jobs=1):
             ("n10_panel_all", "XGearCCMovement.cpp", "\nstatic bool _T5D2(const UXGearCCMovement* M) { return M->PanFoe[0]; }\n"),   # 運動が「敵の物」の印で分かれる
             ("n10_panel_all", "XGearCCPawn.cpp", "", "if (!bPanMine && Fd.FoePct <= 100) { continue; }", "replace"),   # 配られた値の門が無い
             ("n10_panel_all", "XGearCCSkills.cpp", "", "D->Move->ExtT = Of->Move->ExtT;", "replace"),   # 分身へ入りの蹴りを写さない（監査 §1 の破り）
+            ("n10_panel_all", "XGearCCSkills.cpp", "", "D->Move->EnvMps = Of->Move->EnvMps;", "replace"),   # 分身へ頭打ちを写さない（台本 82 ④a2 で見つけた）
             ("n10_panel_all", "XGearCCCombatView10.cpp", "const bool bSee = ", "const bool bSee = !P->IsLookGone() && ", "replace"),   # 透明の機体が踏んだ事を光で教える
             ("n10_panel_all", "XGearCCCombatView10.cpp", "", "Rn.bLit = Tw - G->InitT < 0.001f;", "replace"),   # 生まれた分身だけが光る
             ("n10_panel_all", "XGearCCCombatView10.cpp", "\nstatic bool _T5D3(const AXGearCCPawn* P) { return P->bIsDecoy; }\n"),   # 見えが分身かどうかを読む

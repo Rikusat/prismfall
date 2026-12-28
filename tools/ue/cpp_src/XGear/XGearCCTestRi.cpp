@@ -216,7 +216,7 @@ namespace
 		// 82（Rb 2026-12-28 23:27・敵も踏める加速パネル）: 走って踏む 1 本ごとの控え（0 = 味方 / 1 = 敵 / 2 = 敵のジャマー）
 		struct FPan82 { int32 En0 = 0, Fe0 = 0; float T0 = -1.f, TIn = -1.f, TOut = -1.f, VPrev = 0.f, VIn = 0.f, VPk = 0.f, KickDeg = -1.f, VRef = 0.f; bool bFlag = false; };
 		FPan82 P82[3]; FVector Home82[5]; float HomeYaw82[5] = { 0.f, 0.f, 0.f, 0.f, 0.f };
-		float T82 = 0.f, Qt82 = -1.f, DPan82 = 0.f, DExt82 = 0.f, Adv82[3] = { 0.f, 0.f, 0.f }; FVector P082[3]; FVector2D N82 = FVector2D(1.f, 0.f); bool bAdv82 = false; int32 Fr82 = 0, FlagBad82 = 0, On82[2] = { 0, 0 }; float PanTAt82[2] = { 0.f, 0.f };
+		float T82 = 0.f, Qt82 = -1.f, DPan82 = 0.f, DExt82 = 0.f, DVf82 = -1.f, DEnv82 = 0.f, VBorn82 = 0.f, Adv82[3] = { 0.f, 0.f, 0.f }; FVector P082[3]; FVector2D N82 = FVector2D(1.f, 0.f); bool bAdv82 = false; int32 Fr82 = 0, FlagBad82 = 0, On82[2] = { 0, 0 }; float PanTAt82[2] = { 0.f, 0.f };
 	};
 	FRiState GRi;
 
@@ -845,7 +845,7 @@ bool UXGearCCRules::TickTestRi()
 					Chk(Fo->Move->PanEnters == R.En0 && Fo->Move->PanFoeEnters == R.Fe0 && !R.bFlag && Fo->Move->PanT <= 0.f && R.VPk > 1.f && R.VPk <= A.VIn * 1.05f + 0.3f,
 					    TEXT("③ 陰性対照（口 0）: 敵が踏んでも加速しない"), FString::Printf(TEXT("敵: %s ｜ 味方: %s"), *RunS(1, Fo), *RunS(0, Al)));
 				}
-				PutHome(2); StartRun(Jm, 2); GRi.Dec.Reset(); GRi.Qt82 = -1.f; GRi.DExt82 = 0.f; GRi.bAdv82 = false; GRi.Step = 4;
+				PutHome(2); StartRun(Jm, 2); GRi.Dec.Reset(); GRi.Qt82 = -1.f; GRi.DExt82 = 0.f; GRi.DVf82 = -1.f; GRi.DEnv82 = 0.f; GRi.VBorn82 = 0.f; GRi.bAdv82 = false; GRi.Step = 4;
 			}
 		}
 		else if (GRi.Step == 4)
@@ -863,6 +863,7 @@ bool UXGearCCRules::TickTestRi()
 				const AXGearCCPawn* Pq[3] = { Jm, GRi.Dec[0].Get(), GRi.Dec[1].Get() };
 				for (int32 k = 0; k < 3; ++k) { if (Pq[k] && Pq[k]->Move) { GRi.Adv82[k] = float(FVector2D::DotProduct(FVector2D(Pq[k]->GetActorLocation() - GRi.P082[k]), GRi.N82)) / 100.f; if (k > 0) { GRi.DExt82 = FMath::Max(GRi.DExt82, FMath::Abs(Pq[k]->Move->ExtT - Jm->Move->ExtT)); } } }
 				GRi.bAdv82 = Tn >= GRi.DecT + 0.3f;
+				if (Tn <= GRi.DecT) { for (int32 k = 1; k < 3; ++k) { if (Pq[k] && Pq[k]->Move) { GRi.DVf82 = FMath::Max(GRi.DVf82, FMath::Abs(Pq[k]->Move->FwdSpeedMps - Jm->Move->FwdSpeedMps)); GRi.DEnv82 = FMath::Max(GRi.DEnv82, FMath::Abs(Pq[k]->Move->EnvMps - Jm->Move->EnvMps)); } } GRi.VBorn82 = Jm->Move->FwdSpeedMps; }
 				// 記録だけ: 生まれてから 0.3 秒の、本体と分身 2 体の 前向きの速さ・頭打ち・加速の残り・蹴りの残り・舵（どの刻みで差が出るかを名指すため）
 				FString Ln;
 				for (int32 k = 0; k < 3; ++k) { if (Pq[k] && Pq[k]->Move) { const UXGearCCMovement* Mk = Pq[k]->Move; Ln += FString::Printf(TEXT(" ｜ %s 前 %.1f 横 %.1f 頭打ち %.1f 残り %.3f 蹴り %.3f 絞り %.2f 舵 %.2f 押す %d"), k == 0 ? TEXT("本体") : TEXT("分身"), Mk->FwdSpeedMps, Mk->SideSpeedMps, Mk->EnvMps, Mk->PanT, Mk->ExtT, Mk->Throttle, Mk->Steer, Mk->NOthers); } }
@@ -885,9 +886,9 @@ bool UXGearCCRules::TickTestRi()
 			{
 				Chk(GRi.Fr82 > 5 && GRi.DPan82 <= 0.034f && GRi.FlagBad82 <= 2 && (bAll ? (R.TIn >= 0.f && R.bFlag) : (R.TIn < 0.f && !R.bFlag)), TEXT("④a 敵のジャマーが踏んで、その間に影分身を出す = 加速の残りと旗 32 が本体と同じ（口 0 = どれも加速しない）"),
 				    FString::Printf(TEXT("比べたフレーム %d・加速の残りの差 最大 %.3f 秒・旗 32 の食い違い %d（分身 2 体の延べ・生まれた回りの 1 フレームまで）・本体: %s"), GRi.Fr82, GRi.DPan82, GRi.FlagBad82, *RunS(2, Jm)));
-				const float Ad = FMath::Max(FMath::Abs(GRi.Adv82[1] - GRi.Adv82[0]), FMath::Abs(GRi.Adv82[2] - GRi.Adv82[0]));
-				Chk(GRi.bAdv82 && GRi.Adv82[0] > 1.f && Ad <= 0.25f && GRi.DExt82 <= 0.034f, TEXT("④a2 影分身が出てから 0.3 秒の、前への進みと入りの蹴りの残りが本体と同じ（陰性対照 = xgear.CCRiDecoyNoCopy 1）"),
-				    FString::Printf(TEXT("前への進み 本体 %.2f m・分身 %.2f・%.2f m（差 最大 %.2f m・線 0.25）・蹴りの残りの差 最大 %.3f 秒・写さない口 %d"), GRi.Adv82[0], GRi.Adv82[1], GRi.Adv82[2], Ad, GRi.DExt82, XGearCCTestRi::DecoyNoCopy() ? 1 : 0));
+				// 🔴 進み（m）は書くだけ: 分身は生まれた時から本体と別の向き（± 40°・塞がっていればさらに 55°）へ、向きの差が 70° を越えれば絞り 0.45 で動く作り（docs/78 §5z-17）= 本体と同じ進みにはならない
+				Chk(GRi.bAdv82 && GRi.VBorn82 > 20.f && GRi.DVf82 >= 0.f && GRi.DVf82 <= 1.5f && GRi.DEnv82 <= 1.f && GRi.DExt82 <= 0.034f, TEXT("④a2 影分身が生まれた回りの前向きの速さと頭打ち・入りの蹴りの残りが本体と同じ（陰性対照 = xgear.CCRiDecoyNoCopy 1）"),
+				    FString::Printf(TEXT("本体 %.1f m/s・速さの差 最大 %.2f m/s（線 1.5）・頭打ちの差 最大 %.2f m/s（線 1.0）・蹴りの残りの差 最大 %.3f 秒（線 0.034）・写さない口 %d ｜ 参考 = 0.3 秒の前への進み 本体 %.2f m・分身 %.2f・%.2f m（分身は別の向きへ動く作り = 比べない）"), GRi.VBorn82, GRi.DVf82, GRi.DEnv82, GRi.DExt82, XGearCCTestRi::DecoyNoCopy() ? 1 : 0, GRi.Adv82[0], GRi.Adv82[1], GRi.Adv82[2]));
 				GRi.T82 = Tn; GRi.Step = 5;
 			}
 		}
