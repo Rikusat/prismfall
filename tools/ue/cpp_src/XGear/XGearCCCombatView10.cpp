@@ -45,6 +45,7 @@ namespace
 	const FLinearColor Vio6(0.42f, 0.16f, 1.f, 1.f);   // 防御崩しの紫（前の見えと同じ色）
 	const float KRelSec = 0.16f;    // 構えが撃って解けた時の、ほどけて消える長さ 秒
 	const float KCloseSec = 0.45f;  // 割れ目が閉じる長さ 秒（破甲の 4 秒の終わりの内側 = 見えている長さは規則のまま）
+	const float KTailJump = 9000.f;   // この速さ（cm/秒）を越えた動き = 置き直し・瞬間移動 = 尾を曲げない（跳ぶ前の居場所も使わない）
 	const float KTailOut = 0.26f;   // 加速が終わった後の、尾が細って消える長さ 秒
 	const float KGateSec = 1.25f;   // 衝撃の余韻まで 秒（壁は規則の見えの長さ 0.45 秒。床の光とほこりは前の見えの粒と同じ 約 1.1 秒）
 	const float KPadOut = 0.32f;    // 区画の列から消えたパネル（4 枚目で押し出された・掃除）が畳まれる長さ 秒
@@ -252,7 +253,7 @@ void AXGearCCCombatView::X6PawnTick(const AXGearCCPawn* P, FGapPawn& G, bool bVi
 	if (bBk && !X.bBk) { X.bBk = true; X.BkAt = Tw; X.bCtr = false; X6Center(P, X, Tw, Ext); }
 	else if (bBk && !X.bCtr && Tw - X.BkAt < 0.12f) { X6Center(P, X, Tw, Ext); }
 	else if (!bBk && X.bBk) { X.bBk = false; X.BkEnd = Tw; }
-	if (bBo && !X.bBo) { X.bBo = true; X.BoAt = Tw; X.BoLen = 0.f; X.BoBend = 0.f; X.BoYaw = G.Vel.IsNearlyZero() ? float(P->GetActorRotation().Yaw) : float(G.Vel.Rotation().Yaw); }
+	if (bBo && !X.bBo) { X.bBo = true; X.BoAt = Tw; X.BoLen = 0.f; X.BoBend = 0.f; X.BoYaw = (G.Vel.IsNearlyZero() || G.Vel.SizeSquared2D() > FMath::Square(KTailJump)) ? float(P->GetActorRotation().Yaw) : float(G.Vel.Rotation().Yaw); }
 	else if (!bBo && X.bBo) { X.bBo = false; X.BoEnd = Tw; }
 	if (X.bSt && Tw - X.StAt > Skill::BreakBuffSec + 0.25f) { X.StAt = Tw - 0.45f; }   // 構えの間にもう 1 つ買った（規則 = 残りを 6 秒に戻す）= 縮み切った弧を、開いた姿に戻す
 	const float StAgo = X.bSt ? 0.f : Tw - X.StEnd, BkAgo = X.bBk ? 0.f : Tw - X.BkEnd, BoAgo = X.bBo ? 0.f : Tw - X.BoEnd;
@@ -335,7 +336,8 @@ void AXGearCCCombatView::X6PawnTick(const AXGearCCPawn* P, FGapPawn& G, bool bVi
 	// ── C 加速の尾: 翼の後ろへ流れる光 2 本 + 薄い空気の揺れ（速いほど長い = 前の見えと同じ式。曲がる時は、通ってきた道に沿う）──
 	if (bDrBo)
 	{
-		const float Sp = float(G.Vel.Size2D()) / 100.f;
+		float Sp = float(G.Vel.Size2D()) / 100.f;
+		if (Sp * 100.f > KTailJump) { Sp = 0.f; X.BoYaw = float(P->GetActorRotation().Yaw); X.BoBend = 0.f; }
 		const float A = 1.f - FMath::Exp(-Dt * 12.f);
 		if (Sp > 3.f) { X.BoYaw += FMath::FindDeltaAngleDegrees(X.BoYaw, float(G.Vel.Rotation().Yaw)) * A; }
 		X.BoLen = FMath::Lerp(X.BoLen, FMath::Clamp(Sp * 0.30f, 2.5f, 9.f) * 100.f, A);
@@ -343,10 +345,14 @@ void AXGearCCCombatView::X6PawnTick(const AXGearCCPawn* P, FGapPawn& G, bool bVi
 		{
 			// 0.25 秒前に居た所が、まっすぐ後ろからどれだけ横へずれているか → 尾の先の曲がり
 			float Bend = 0.f, BestD = 0.09f;
-			for (int32 k = 0; k < 6; ++k)
+			FVector Hn = Vp; float Tn = Tw;   // 新しい方からたどり、跳んだ所で止める
+			for (int32 j = 1; j <= 6 && j <= G.HI; ++j)
 			{
+				const int32 k = (G.HI - j) % 6;
+				if (G.HT[k] < 0.f || FVector::DistSquared2D(G.HPos[k], Hn) > FMath::Square(KTailJump * FMath::Max(Tn - G.HT[k], 0.02f))) { break; }
+				Hn = G.HPos[k]; Tn = G.HT[k];
 				const float Da = FMath::Abs(Tw - G.HT[k] - 0.25f);
-				if (G.HT[k] < 0.f || Da >= BestD) { continue; }
+				if (Da >= BestD) { continue; }
 				const FVector D = FRotator(0.f, -X.BoYaw, 0.f).RotateVector(G.HPos[k] - Vp);
 				if (D.X > -60.f) { continue; }
 				BestD = Da; Bend = float(D.Y) * FMath::Square(X.BoLen / FMath::Max(float(-D.X), 100.f));

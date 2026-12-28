@@ -231,7 +231,7 @@ def run(w, out, ts=None, cols=2, crop=None, scale=.5, team=RED, save=True):
         elif q == "p4":
             pad(L, me + [2600., -100., 0.], t, 1, team)
         elif q == "t1":
-            tail(L, me, 0., t, team, ln=900., end=max(t - 1.2, 0) / .26)
+            tail(L, me + [18., 0., 0.], 0., t, team, ln=630. * (1. - np.exp(-t * 12.)), end=max(t - 1.2, 0) / .26)
         elif q == "j0":
             pass
     return L.out(out, cols=cols, crop=crop, scale=scale, save=save)
