@@ -728,7 +728,7 @@ bool UXGearCCRules::TickTestRi()
 	}
 
 	// ════ 台本 82 加速パネルは敵も味方も踏んで加速できる（Rb 2026-12-28 23:27・口 xgear.CCPanelAll）════
-	//   M[0] Sp = 置くサポート / M[1] Al = 同じチームのアサルト / M[2] Fo = 相手チームのアサルト（同じ役 = 同じ速さの表）/ M[3] Fs = 相手チームのサポート / M[4] Jm = 相手チームのジャマー
+	//   M[0] Sp = 置くサポート / M[1] Al = 同じチームのディフェンダー / M[2] Fo = 相手チームのディフェンダー（同じ役 = 同じ速さの表・アサルトは片方が自機の枠なので使わない）/ M[3] Fs = 相手チームのサポート / M[4] Jm = 相手チームのジャマー
 	//   ① 品の道（V）で置いた区画の倍率 ② 味方が 14 m 手前から走って踏む = 計器の陽性対照 ③ 敵が同じ線を走って踏む = 同じ強さ・同じ長さ・同じ向き
 	//   ④ 敵のジャマーが踏み、加速の間に影分身を出す / 本体と分身を並べてパネルへ置く = 差が無い ⑤ 両チーム 3 枚ずつ = 6 枚とも運動に入る・4 枚目は自分のチームの古い 1 枚だけ消える
 	//   🔴 陰性対照 = 口 0: ③ 加速しない ④ 本体も分身も加速しない ⑤ 運動に入るのは自分のチームの 3 枚だけ
@@ -745,14 +745,14 @@ bool UXGearCCRules::TickTestRi()
 			if (T < 4.f) { return true; }
 			if ((RRi & 48) != 48 || (RTune & 160) != 160) { Fail(TEXT("口の 16・32（ストアと専用アイテム）か、調整の口の 32・128 が切 = 品の加速パネルが無い")); return true; }
 			AXGearCCPawn* Jm = Pick(4, -1, {});
-			AXGearCCPawn* Fo = Jm ? Pick(0, Jm->Team, { Jm }) : nullptr;
+			AXGearCCPawn* Fo = Jm ? Pick(1, Jm->Team, { Jm }) : nullptr;
 			AXGearCCPawn* Fs = Jm ? Pick(2, Jm->Team, { Jm }) : nullptr;
-			AXGearCCPawn* Al = Jm ? Pick(0, 1 - Jm->Team, {}) : nullptr;
+			AXGearCCPawn* Al = Jm ? Pick(1, 1 - Jm->Team, {}) : nullptr;
 			AXGearCCPawn* Sp = Jm ? Pick(2, 1 - Jm->Team, {}) : nullptr;
-			if (!Sp || !Al || !Fo || !Fs || !Jm) { Fail(TEXT("両チームのアサルトとサポート・片方のジャマーがそろわない")); return true; }
+			if (!Sp || !Al || !Fo || !Fs || !Jm) { Fail(TEXT("両チームのディフェンダーとサポート・片方のジャマーがそろわない")); return true; }
 			int64 Tr = 0;
 			if (!RiTFindSite(W, 6.f, 16.f, 28.f, GRi.C, GRi.Yaw, Tr)) { Fail(TEXT("走る線が見つからない")); return true; }
-			AddMon(Sp, TEXT("置くサポート")); AddMon(Al, TEXT("味方のアサルト")); AddMon(Fo, TEXT("敵のアサルト")); AddMon(Fs, TEXT("敵のサポート")); AddMon(Jm, TEXT("敵のジャマー"));
+			AddMon(Sp, TEXT("置くサポート")); AddMon(Al, TEXT("味方のディフェンダー")); AddMon(Fo, TEXT("敵のディフェンダー")); AddMon(Fs, TEXT("敵のサポート")); AddMon(Jm, TEXT("敵のジャマー"));
 			for (int32 i = 0; i < 5; ++i) { const AXGearCCPawn* Pp = MonP(i); GRi.Home82[i] = Pp->GetActorLocation(); GRi.HomeYaw82[i] = float(Pp->GetActorRotation().Yaw); }
 			for (AXGearCCPawn* Pp : { Sp, Fs }) { RdmAddHash(Pp, 200000, false); }
 			Put(Sp, GRi.C, GRi.Yaw);

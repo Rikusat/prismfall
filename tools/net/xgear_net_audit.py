@@ -60,7 +60,7 @@ def load(src):
 
 
 # 🔴 RI1 段 5a C: V の道 RdmUseV( の呼び手（ファイルごとの数）= 定義 + 運動の留めを読む所 / 宣言 / 規則の台本 / bot の回す役の 1 行
-RD_USEV = {"XGearCCRedeem.cpp": 4, "XGearCCTestRi.cpp": 9, "XGearCCRules.h": 1}   # 🔴 段 5b A-5: TestRi 8 → 9 = 台本 81 の「透明の間の V = 理由 12」の 1 行  #   # Redeem 4 = 定義 + 運動の留めを読む所 + bot の回す役 + 開発の版のリグの動詞 use（確認部屋の台本・#if !UE_BUILD_SHIPPING の中）
+RD_USEV = {"XGearCCRedeem.cpp": 4, "XGearCCTestRi.cpp": 10, "XGearCCRules.h": 1}   # 🔴 2026-12-29（Rb 2026-12-28 23:27 = 敵も踏める加速パネル）: TestRi 9 → 10 = 台本 82 の「買って V で置く」のラムダ 1 行（出荷の版では空のファイル）   # 🔴 段 5b A-5: TestRi 8 → 9 = 台本 81 の「透明の間の V = 理由 12」の 1 行  #   # Redeem 4 = 定義 + 運動の留めを読む所 + bot の回す役 + 開発の版のリグの動詞 use（確認部屋の台本・#if !UE_BUILD_SHIPPING の中）
 # 🔴 RI1 段 5a（DESIGN_ri1.md §16.19 L）: ノイズの中で手元が止める読み手 = 口 XGearCCJam::（Local・Seen・Marks・SetLocal）を呼ぶ所（ファイルごとの数）。
 #    減った = 止めていた読み手が口を通らなくなった / 増えた = 新しい読み手（一覧に足して、止める物が決まりの内かを見てから）。規則・bot・運動のファイルは 0
 RD_JAM = {"XGearCCCombatView.cpp": 2, "XGearCCCombatView6.cpp": 3, "XGearCCHUD.cpp": 5, "XGearCCHUDLook.cpp": 9,   # 🔴 段 5b A-4: HUD 4 → 5 = ノイズの中で F を押した時の合図の枝 / HUDLook 8 → 9 = 衛星攻撃の枠の「NO SIGNAL」（どちらも手元の見えだけ・止める側）
@@ -474,7 +474,7 @@ def audit(src, reg):
     rd_fld2 = {"XGearCCHUDLook.cpp": 2, "XGearCCNet.h": 2, "XGearCCPawn.cpp": 5, "XGearCCRedeem.cpp": 4, "XGearCCTestRi.cpp": 16}   # 🔴 段 5c A: Redeem 2 → 4 = 秒読みの間に見せた後の欄を読み返して数える 1 行 + ストアの最初の回りが、見せた枠と置いた枠を比べる証人の 1 行（どちらもサーバーの記録だけ・どこへも書かない）   # 🔴 段 5a: Pawn 4 → 5 = 手元の自機が自分の RdmFx のビット 4（ノイズの中）を読む 1 行 / TestRi 13 → 16 = 台本 81 のビット 4 の比べ 3 行    # 🔴 2026-12-26（RI1 段 4b）: 枠の中身と砂時計の効果 = 宣言 / 規則が写す RdmNet / 台本 80 の比べ / 手元の自機の入力の枝（自分の NetSkill の枠）・HUD の口 16 の道（Me->NetSkill の枠と効果）
     rd_st = {"XGearCCPawn.h": 1, "XGearCCRedeem.cpp": 19, "XGearCCTestRi.cpp": 3,   # 🔴 段 5b A-5: TestRi 2 → 3 = 台本 81 がジャマーの控えを読む 1 行（透明の間の V）
               "XGearCCBotEye.cpp": 2}   # 🔴 段 5a C: Redeem 15 → 17 = 記録 M11（倒した機体の控えの数え 1 行）+ 記録 [CC-RDM-I] の読む 1 行 / BotEye 1 → 2 = bot の目の「自分」の写し（FillSelf の Me だけ = 残高・ポーチ・枠。陰性対照 _T5A1）   # 🔴 段 5a: Redeem 14 → 15 = ノイズのビットを留める 1 行 / BotEye 0 → 1 = bot の目が「自分」の控えの bJam を読む 1 行（ほかの機体の控えは読まない = 陰性対照 _T5A1）   # 🔴 段 5a: TestRi 1 → 2 = 台本 81 の読むだけの参照（const &）1 行    # 🔴 段 4b: Redeem 12 → 14 = 枠を置く RdmSlotsStep ほか  # 規則の控え RdmS
-    rd_buy = {"XGearCCRedeem.cpp": 4, "XGearCCRules.h": 1, "XGearCCTestRi.cpp": 5}   # 🔴 段 5a C: Redeem 3 → 4 = bot の回す役の口 BotStore（旗 0 = 枠・5 秒・残高・ポーチを通る・人の機体と分身は通さない）   # 🔴 段 5a: TestRi 4 → 5 = 台本 81 の買う道 BuyR    # 🔴 段 4b: TestRi 3 → 4 = 枠を通る買い方 BuyS  # 買う道（定義・長押しが満ちた所・試しの口 / 宣言 / 台本 80）
+    rd_buy = {"XGearCCRedeem.cpp": 4, "XGearCCRules.h": 1, "XGearCCTestRi.cpp": 6}   # 🔴 2026-12-29: TestRi 5 → 6 = 台本 82 の同じ 1 行（PlacePan）   # 🔴 段 5a C: Redeem 3 → 4 = bot の回す役の口 BotStore（旗 0 = 枠・5 秒・残高・ポーチを通る・人の機体と分身は通さない）   # 🔴 段 5a: TestRi 4 → 5 = 台本 81 の買う道 BuyR    # 🔴 段 4b: TestRi 3 → 4 = 枠を通る買い方 BuyS  # 買う道（定義・長押しが満ちた所・試しの口 / 宣言 / 台本 80）
     for nm_, pat_, lim_ in (("持ち主だけの欄（RdmPouch・RdmSeq・…・NetSkill.Hash）", r"\bRdmPouch\b|\bRdmSeq\b|\bRdmLast\b|\bRdmDeny\b|\bRdmDenyWhy\b|\bRdmUseSeq\b|\bRdmUseItem\b|NetSkill\.Hash\b|\bN\.Hash\b", rd_fld),
                             ("段 4b の持ち主だけの欄（RdmSlots・RdmFx）", r"\bRdmSlots\b|\bRdmFx\b", rd_fld2),
                             ("規則の控え（RdmS）", r"\bRdmS\b", rd_st), ("買う道（RdmBuy(）", r"\bRdmBuy\(", rd_buy)):
