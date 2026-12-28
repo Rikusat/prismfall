@@ -236,7 +236,7 @@ def run(w, out, ts=None, cols=2, crop=None, scale=.5, team=RED, save=True):
             if t > .3:
                 cap(L, me, t - .0, 1, team)
         elif q == "g3":
-            gate(L, me + [2000., 100., 0.], t, foet)
+            gate(L, me + [float(os.environ.get("X6_GX", "2000")), 100., 0.], t, foet)
         elif q == "c1":
             cap(L, me, t, 1, team)
         elif q == "c3":
