@@ -77,6 +77,14 @@ def g_wsp(out, N=512, seed=61):
     er = flat(.9 * bil + .75 * wis + .35 * norm(big) + .25 * norm(b)); return [out.tex("X6Wsp", np.dstack([bil, wis, er, flat(big + .5 * warp)]))]
 
 
+def g_mst(out, N=512, seed=83):
+    """もやの幕の絵（上下左右がつながる・細かい筋を持たない）: R = やわらかい幕のひだ（U の向きに流れる）/ G = 雲の濃淡 / B = ほどける順（均した・なめらか）/ A = 細い筋（まばら）"""
+    psi = fftn(N, 3.0, seed, lo=1.5, hi=7); gy, gx = np.gradient(psi); k = np.hypot(gx, gy).mean(); vx, vy = 1.0 + .70 * gy / k, -.70 * gx / k; big = fftn(N, 2.1, seed + 1, lo=1.5, hi=20); w1 = fftn(N, 2.4, seed + 2, lo=1.5, hi=9); w2 = fftn(N, 2.4, seed + 3, lo=1.5, hi=9)
+    from scipy.ndimage import map_coordinates
+    Y, X = np.mgrid[0:N, 0:N].astype(np.float64); vl = lic(fftn(N, 1.0, seed + 4, lo=4, hi=34), vx, vy, 70, 1.5); fi = lic(fftn(N, .7, seed + 5, lo=8, hi=80), vx, vy, 56, 1.2); cl = map_coordinates(fftn(N, 1.9, seed + 6, lo=2, hi=48), [Y + 26 * w1, X + 26 * w2], order=1, mode="grid-wrap")
+    vl = (vl - vl.mean()) / vl.std(); fi = (fi - fi.mean()) / fi.std(); return [out.tex("X6Mst", np.dstack([norm(vl + .45 * big, 2, 99.3), norm(cl + .35 * vl, 2, 99), flat(.85 * cl + .62 * vl + .55 * big), norm(fi, 55, 99.7) ** 1.15]))]
+
+
 def g_flo(out, W=1024, H=256, seed=33):
     """流れる光の筋（U の向き = 進む向き・頭が明るく尾が長い・上下左右がつながる）: R = はっきりした筋 / G = 太くやわらかい筋 / B = ほどける順（均した）/ A = 髪の毛ほどの細い筋"""
     r = np.random.default_rng(seed); Y = (np.arange(H) + .5) / H
@@ -244,6 +252,83 @@ def g_cap(out):
     return [b.done(out, "X6Cap")]
 
 
+def g_pad(out):
+    """加速パネルの薄い発進装置 6 × 6 m（X = 進む向き・cm・床から 5.6 cm まで）= 面取りした金属の枠（断面 8 点・角は斜めに落とす）+ 光の溝 + 四隅の留め + 小さい灯り + ガラスの面。
+    UV0 = (辺に沿う長さ m, 枠の断面の位置 0〜1) / UV1 = (x ÷ 300, y ÷ 300) = 開く前の場所 / UV2 = (種類 0 枠・1 ガラス・2 光の溝・3 灯り・4 留め・5 留めの輪の光, 外の縁からの幅 cm) / UV3 = (辺の番号, 乱数)
+    開く動き（材の押し出し）が正しく曲がるよう、|x| か |y| = 250 の所に必ず頂点を置く"""
+    V = []; T = []; BR = 250.0
+
+    def face(P, uv, kd, w, k=0, rd=0.0):
+        """平らな多角形（扇）。P = 場所の並び・uv = 場所ごとの UV0。面の向きは面ごと（上か外を向く）"""
+        P = np.array(P, float); n = np.cross(P[1] - P[0], P[2] - P[0])
+        if np.linalg.norm(n) < 1e-9:
+            n = np.cross(P[2] - P[0], P[3] - P[0])
+        n /= max(np.linalg.norm(n), 1e-9); fl = n[2] < -1e-6 or (abs(n[2]) <= 1e-6 and n[:2] @ P[:, :2].mean(0) < 0)
+        if fl:
+            n = -n
+        b = len(V); c = n * .5 + .5
+        for p, q, ww in zip(P, uv, w if hasattr(w, "__len__") else [w] * len(P)):
+            V.append([p[0], p[1], p[2], n[0], n[1], n[2], q[0], q[1], p[0] / 300., p[1] / 300., float(kd), ww, float(k), rd, c[0], c[1], c[2], 1.])
+        for i in range(1, len(P) - 1):
+            t = [b, b + i, b + i + 1]; T.append(t if fl else [t[0], t[2], t[1]])      # 表 = 描く側（ゲームの網の決まり = 右ねじの逆）
+
+    def loop(w, z, cut):
+        """外の縁から w 入った、角を cut 落とした四角の輪（辺ごとに ±250 の所にも点）→ 場所と、辺に沿う長さ"""
+        a = 300.0 - w; c = max(cut, 0.0); P = [(a, -a + c), (a, -BR), (a, BR), (a, a - c), (a - c, a), (BR, a), (-BR, a), (-a + c, a), (-a, a - c), (-a, BR), (-a, -BR), (-a, -a + c), (-a + c, -a), (-BR, -a), (BR, -a), (a - c, -a)]; return [(x, y, z) for x, y in P]
+    prof = [(0, .2), (6.5, 4.4), (12.5, 4.4), (14.0, 3.0), (18.0, 3.0), (19.5, 4.4), (29.0, 4.4), (36.5, 1.3)]; kinds = [0, 0, 0, 2, 0, 0, 0]
+    for m in range(len(prof) - 1):
+        (w0, z0), (w1, z1) = prof[m], prof[m + 1]; A, D = loop(w0, z0, 34 - .586 * w0), loop(w1, z1, 34 - .586 * w1); n = len(A)
+        for i in range(n):
+            j = (i + 1) % n; sd = (i // 4) % 4; ax = 1 if sd % 2 == 0 else 0; g = lambda p: p[ax] / 100.
+            face([A[i], A[j], D[j], D[i]], [(g(A[i]), m / 7.), (g(A[j]), m / 7.), (g(D[j]), (m + 1) / 7.), (g(D[i]), (m + 1) / 7.)], kinds[m], [w0, w0, w1, w1], sd)
+    gs = [-263.5, -BR, -150., -50., 50., 150., BR, 263.5]      # ガラス
+    for i in range(7):
+        for j in range(7):
+            face([(gs[i], gs[j], 1.3), (gs[i + 1], gs[j], 1.3), (gs[i + 1], gs[j + 1], 1.3), (gs[i], gs[j + 1], 1.3)], [(gs[i] / 100, gs[j] / 100), (gs[i + 1] / 100, gs[j] / 100), (gs[i + 1] / 100, gs[j + 1] / 100), (gs[i] / 100, gs[j + 1] / 100)], 1, 40.)
+    for c in range(4):      # 四隅の留め（八角の台 + 光の輪 + 真ん中の低い台）
+        cx, cy = (1 if c & 1 else -1) * 279., (1 if c & 2 else -1) * 279.
+        def ring(r0, z0, r1, z1, kd, m=16, ph=.0):
+            for i in range(m):
+                a0, a1 = 2 * math.pi * (i + ph) / m, 2 * math.pi * (i + 1 + ph) / m; q = lambda r, a, z: (cx + r * math.cos(a), cy + r * math.sin(a), z); face([q(r0, a0, z0), q(r0, a1, z0), q(r1, a1, z1), q(r1, a0, z1)], [(a0, r0 / 40), (a1, r0 / 40), (a1, r1 / 40), (a0, r1 / 40)], kd, [r0, r0, r1, r1], c)
+        ring(37, .3, 31.5, 5.6, 4, 8, .5); ring(31.5, 5.6, 21.5, 5.6, 4, 8, .5); ring(23.3, 5.62, 19.5, 5.2, 4, 16); ring(19.5, 5.2, 16.5, 5.2, 5, 24); ring(16.5, 5.2, 14.5, 5.7, 4, 24); face([(cx + 14.5 * math.cos(2 * math.pi * i / 12), cy + 14.5 * math.sin(2 * math.pi * i / 12), 5.7) for i in range(12)], [(.5 + .3 * math.cos(2 * math.pi * i / 12), .5 + .3 * math.sin(2 * math.pi * i / 12)) for i in range(12)], 4, 10., c)
+    for e in range(2):      # 前後の辺の小さい灯り（2 つずつ）: 少し沈んだ四角 + ふち
+        for u in (-205., 205.):
+            x = (1 if e else -1) * 275.8
+            for (hx, hy, z), kd in (((4.6, 15.0, 4.55), 4), ((3.0, 13.2, 4.75), 3)):
+                face([(x - hx, u - hy, z), (x + hx, u - hy, z), (x + hx, u + hy, z), (x - hx, u + hy, z)], [(0, 0), (1, 0), (1, 1), (0, 1)], kd, 24., e)
+    for sd in range(4):      # 枠の留めねじ
+        for u in (-215., -120., -30., 60., 150., 235.):
+            w = 275.8; p = [(w, u), (-u, w), (-w, -u), (u, -w)][sd]
+            if sd % 2 == 0 and abs(abs(u) - 205) < 32:
+                continue
+            face([(p[0] + 1.9 * math.cos(math.pi * i / 3), p[1] + 1.9 * math.sin(math.pi * i / 3), 4.75) for i in range(6)], [(.5, .5)] * 6, 4, 24., sd, .5)
+    return [out.mesh("X6Pad", np.array(V, float), np.array(T, np.uint32))]
+
+
+def g_padfx(out):
+    """加速パネルの光: 種類 0 = 長い辺の低い光の膜 2 / 1 = 四隅の光の柱 4 / 2 = 柱の中を昇る光の粒 28 / 3 = 踏んだ時に機体の後ろへ残る尾 2（同じ網を機体の側でも使う）"""
+    b = B(77)
+    for k in range(2):
+        b.strip(0, k, 40, 8, 2)
+    for k in range(4):
+        b.strip(1, k, 20, 10, 4)
+    for k in range(28):
+        b.strip(2, k, 1, 1, 28)
+    return [b.done(out, "X6PadFx")]
+
+
+def g_tail(out):
+    """加速中の尾: 種類 0 = 翼の端の光の帯 2 / 1 = 細い糸 8 / 2 = 空気の揺れの帯 1"""
+    b = B(78)
+    for k in range(2):
+        b.strip(0, k, 48, 6, 2)
+    for k in range(8):
+        b.strip(1, k, 40, 1, 8)
+    for k in range(1):
+        b.strip(2, k, 24, 8, 1)
+    return [b.done(out, "X6Tail")]
+
+
 TOOLS = (fftn, flat, norm, smo, lic, quant, B)
 def hull_files():
     import x5_build as XB
@@ -264,7 +349,7 @@ def g_hull(out):
     return r
 
 
-GROUPS = dict(wsp=(g_wsp, ["T:X6Wsp"], ()), flo=(g_flo, ["T:X6Flo"], ()), crk=(g_crk, ["T:X6Crk"], (crack_segs,)), arc=(g_arc, ["X6Arc"], ()), lens=(g_lens, ["X6Lens"], ()), hit=(g_hit, ["X6Hit"], ()), ring=(g_ring, ["X6Ring"], ()), dust=(g_dust, ["X6Dust"], ()), cap=(g_cap, ["X6Cap"], ()), hull=(g_hull, ["X6Hull_%d" % k for k in range(5)], (), hull_files))
+GROUPS = dict(wsp=(g_wsp, ["T:X6Wsp"], ()), mst=(g_mst, ["T:X6Mst"], (lic,)), flo=(g_flo, ["T:X6Flo"], ()), crk=(g_crk, ["T:X6Crk"], (crack_segs,)), arc=(g_arc, ["X6Arc"], ()), lens=(g_lens, ["X6Lens"], ()), hit=(g_hit, ["X6Hit"], ()), ring=(g_ring, ["X6Ring"], ()), dust=(g_dust, ["X6Dust"], ()), cap=(g_cap, ["X6Cap"], ()), pad=(g_pad, ["X6Pad"], ()), padfx=(g_padfx, ["X6PadFx"], ()), tail=(g_tail, ["X6Tail"], ()), hull=(g_hull, ["X6Hull_%d" % k for k in range(5)], (), hull_files))
 
 
 # ════ 出す・確かめる ════

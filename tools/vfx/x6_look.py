@@ -43,7 +43,7 @@ def pv6():
     out = {}
     for k, d in XS.MATS.items():
         e = dict(d); c = d["code"]
-        c = c.replace(XS.nc(XS.UE_L.replace("* KL", "")), "float GLU = SunC.a > 0.001 ? SunC.a : 1.0;\n").replace(XS.nc(XS.UE_L), XS.PV_L).replace(XS.nc(XS.DAYU), "float DAY5 = step(MISC.w, 0.8); float DRK5 = 0.0;\n").replace("((float3)ResolvedView.ViewForward)", "g_fw6")
+        c = c.replace(XS.nc(XS.GL6), "" if d.get("lit6") else "float GLU = SunC.a > 0.001 ? SunC.a : 1.0;\n").replace(XS.nc(XS.UE_L.replace("* KL", "")), "float GLU = SunC.a > 0.001 ? SunC.a : 1.0;\n").replace(XS.nc(XS.UE_L), XS.PV_L).replace(XS.nc(XS.DAYU), "float DAY5 = step(MISC.w, 0.8); float DRK5 = 0.0;\n").replace("((float3)ResolvedView.ViewForward)", "g_fw6")
         e["inputs"] = [i for i in d["inputs"] if i != "Exk"]; e["vparams"] = dict(d["vparams"])
         if "SunC" in c:
             e["vparams"].update(L5.LIGHTS["day"])
@@ -171,13 +171,25 @@ def cap(L, pos, t, own, team, bl=1.):
     L.d6("X5Quad", "X6CapFloor", f + [0, 0, 1.3], scale=(3.2, 3.2, 1.), P=dict(P, Hf=320.), col=team, Ex=(134., 85., 36., R0)); L.d6("X6Cap", "X6Cap", f, P=P, col=team, Ex=(134., 85., 36., R0), Mv=(0., 0., 0., sz ** .8))
 
 
-FOE = dict(N06=(650., 180.), N11=(1100., 150.), N25=(2500., 300.), N95=(900., 500.), N08=(4600., 900.), N00=(4600., 900.)); ALY = dict(N08=(800., -300.), N95=(800., -400.))
+def pad(L, ct, t, mine, team, yaw=0., end=0., hit=None, HfK=1.):
+    """加速パネル: 床の光 → 装置（不透明）→ 光の膜と柱（味方だけ）"""
+    ct = np.array((ct[0], ct[1], L.floor_z), float); ta = .30; ph = .35 * t + .55 * (.5 * t * t / ta if t < ta else t - .5 * ta); P = dict(P0=t, P1=end, P2=1., P3=float(mine), Ph=ph * 2.); arm = min(t / ta, 1.)
+    L.d6("X6Pad", "X6Pad", ct, yaw=yaw, P=dict(P, Arm=arm), col=team, Hit=tuple(hit) if hit else (0., 0., 9., 0.)); L.d6("X5Quad", "X6PadFloor", ct + [0, 0, .6], yaw=yaw, scale=(4.6, 4.6, 1.), P=dict(P, Hf=460.), col=team)
+    if mine:
+        L.d6("X6PadFx", "X6PadFx", ct, yaw=yaw, P=P, col=team)
+
+
+def tail(L, pos, yaw, t, team, ln=500., end=0., bend=0.):
+    pos = np.array(pos, float); L.d6("X6Tail", "X6Tail", (pos[0], pos[1], L.floor_z), yaw=yaw, P=dict(P0=t, P1=end, P2=1., P3=1.), col=team, Ex=(134., 85., 46., ln), Mv=(bend, 0., 0., 1.))
+
+
+FOE = dict(N06=(650., 180.), N11=(1100., 150.), N25=(2500., 300.), N95=(900., 500.), N08=(4600., 900.), N00=(4600., 900.), NP6=(4600., 900.), NP9=(2600., 400.)); ALY = dict(N08=(800., -300.), N95=(800., -400.))
 
 
 def run(w, out, ts=None, cols=2, crop=None, scale=.5, team=RED, save=True):
-    n = w.endswith("n"); q = w.rstrip("n"); bg = dict(s1="N00", s2="N06", s3="N08", s4="N25", k1="N06", k2="N11", k3="N25", k4="N00", g1="N95", g3="N25", g0="N00", c1="N00", c3="N08", c2="N06").get(q, "N00"); L = Look6(bg, n)
+    n = w.endswith("n"); q = w.rstrip("n"); bg = dict(s1="N00", s2="N06", s3="N08", s4="N25", k1="N06", k2="N11", k3="N25", k4="N00", g1="N95", g3="N25", g0="N00", c1="N00", c3="N08", c2="N06", p1="NP6", p3="NP9", p4="N00", p2="NP6", t1="NP6").get(q, "N00"); L = Look6(bg, n)
     me = L.me; foe = me + np.array(FOE[bg] + (0.,)); aly = me + np.array(ALY[bg] + (0.,)) if bg in ALY else None; foet = BLUE if team == RED else RED
-    for t in ts or {"s": [.07, .18, .40, 1.5, 5.4, 5.9], "k": [.03, .07, .14, .32, 1.0, 3.0], "g": [.04, .08, .13, .20, .30, .42], "c": [.10, .30, 1.0, 1.1, 1.2, 2.0]}[q[0]]:
+    for t in ts or {"s": [.07, .18, .40, 1.5, 5.4, 5.9], "k": [.03, .07, .14, .32, 1.0, 3.0], "g": [.04, .08, .13, .20, .30, .42], "c": [.10, .30, 1.0, 1.1, 1.2, 2.0], "p": [.05, .12, .22, .34, .55, 2.0], "t": [.05, .12, .30, .80]}[q[0]]:
         L.frame("%s %.2f 秒" % (w, t)); L.hull(me, 0.)
         if bg in FOE:
             L.hull(foe, 180.)
@@ -205,6 +217,16 @@ def run(w, out, ts=None, cols=2, crop=None, scale=.5, team=RED, save=True):
             cap(L, aly, t, 0, team)
         elif q == "c2":
             cap(L, foe, t, 0, foet)
+        elif q == "p1":
+            pad(L, me + [500., 0., 0.], t, 1, team, end=max(t - 2.6, 0) / .4)
+        elif q == "p2":
+            pad(L, me + [60., 0., 0.], 3. + t, 1, team, hit=(-60., 0., t, 1.)); tail(L, me, 0., t, team)
+        elif q == "p3":
+            pad(L, me + [900., 0., 0.], t, 0, foet)
+        elif q == "p4":
+            pad(L, me + [2600., -100., 0.], t, 1, team)
+        elif q == "t1":
+            tail(L, me, 0., t, team, end=max(t - .6, 0) / .3)
         elif q == "j0":
             pass
     return L.out(out, cols=cols, crop=crop, scale=scale, save=save)
