@@ -72,8 +72,8 @@ UMaterialInstanceDynamic* AXGearCCCombatView::X2DrawSM(uint64 Key, UStaticMesh* 
 	if (!I)
 	{
 		int32 Ci = -1;
-		UStaticMeshComponent* Cn = (X2Insts.Num() < XGearCCFx2::PoolMax()) ? TakeComp(X2Pool, Ci, XGearCCFx2::PoolMax()) : nullptr;
-		if (!Cn || Ci < 0) { ++NX2Full; XGearCCFx2::PoolFull(MatN); return nullptr; }
+		UStaticMeshComponent* Cn = X2Take(Key, MatN, Ci);
+		if (!Cn || Ci < 0) { return nullptr; }
 		while (X2PoolMids.Num() <= Ci) { X2PoolMids.Add(nullptr); X2PoolMat.Add(nullptr); }
 		Cn->SetVisibility(true);
 		I = &X2Insts.Add(Key);
@@ -195,7 +195,7 @@ void AXGearCCCombatView::GapFirst(const AXGearCCPawn* P, FGapPawn& G, float Tw)
 		const FGapPawn& S = *Sp;
 		G.ImmuneUntil = S.ImmuneUntil; G.ImmuneN = S.ImmuneN; G.BreakAt = S.BreakAt; G.SealAt = S.SealAt; G.SlowAt = S.SlowAt; G.TnAuraAt = S.TnAuraAt;
 		// 🔴 網の監査 2 巡目: 旗の落ちと分身の生まれが同じコマに届き、分身を先に見た時は、元の控えがまだ「麻痺の中」= 空の免疫を写して、本物だけに殻が 5 秒 出た。麻痺の間は分身を出せない（XGearCCSkills）= 元が麻痺のままで分身が麻痺でないなら、麻痺はもう明けている
-		if ((S.Status & 1) != 0 && (P->StatusBits & 1) == 0) { G.ImmuneUntil = Tw + XGearCC::Skill::StunImmuneSec; G.ImmuneN = 3; }
+		if ((S.Status & 1) != 0 && (P->StatusBits & 1) == 0 && S.InitT < Tw - 1.f && Tw - S.StunAt > 0.2f) { G.ImmuneUntil = Tw + XGearCC::Skill::StunImmuneSec; G.ImmuneN = 3; }   // 4 巡目の気づき 1: いま麻痺したばかりの本物（分身の方が先に生まれた）・途中から入って初めて見た本物では、分身に殻を付けない
 #if !UE_BUILD_SHIPPING
 		if (Tw < G.ImmuneUntil) { UE_LOG(LogTemp, Warning, TEXT("[CC-GAP] 初めて見た機体へ麻痺明けの免疫を写した: %s（名札 %s・チーム %d）残り %.2f 秒 ｜ 写した元 %s"), *P->GetName(), *P->NameTag, int32(P->Team), G.ImmuneUntil - Tw, *X->GetName()); }
 #endif

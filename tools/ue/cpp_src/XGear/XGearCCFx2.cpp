@@ -119,6 +119,12 @@ namespace
 #else
 	const int32 GFxPool = 256;   // [配る版で閉じた口] xgear.CCFxPool
 #endif
+#if XGEAR_WITH_PROBE
+	int32 GFxPoolKeep = 96;
+	FAutoConsoleVariableRef CVarFxPoolKeep(TEXT("xgear.CCFxPoolKeep"), GFxPoolKeep, TEXT("CC VFX の外しの回（網の監査 4 巡目）: xgear.CCFxPool のうち、状態の印のために残す席。時間で消える飾り（弾けた輪・ひび・欠片）は使わない。96 = 既定 / 0 = 前（早い者勝ち = 後から来た印が欠ける）"), ECVF_Default);
+#else
+	const int32 GFxPoolKeep = 96;   // [配る版で閉じた口] xgear.CCFxPoolKeep
+#endif
 	int32 GFxGap = 1;   // 技の VFX の抜けを埋める回（Ric 2026-12-06）
 	FAutoConsoleVariableRef CVarFxGap(TEXT("xgear.CCFxGap"), GFxGap, TEXT("CC 技の VFX の抜けを埋める回（Ric 2026-12-06・tools/look/beta/vfx_m1/gap_design.md の 36 件）: 1 = 新しい見え（既定）/ 0 = 一覧の時の見え（前）。効果の版 xgear.CCFxSet 2 以上・崩した版（xgear.CCFxNeg 1）でない時だけ"), ECVF_Default);
 	int32 GFxTuneLook = 1;   // 🔴 docs/78 §5z-15・§5z-17（段 2）: 機体とスキルの調整の見え
@@ -540,29 +546,7 @@ FString PlainLine()
 	return FString::Printf(TEXT("外しの回の仮の見え（xgear.CCFxPlain %d）: 表 1 の番号ごとに描いた回り =%s ｜ とがった結晶の網（元 1）を描いた %d 回 ｜ 粒の代わりの系（元 2・3・6）を読んだ %d 回・無くて前の系へ落ちた %d 回"), GFxPlain, L.IsEmpty() ? TEXT(" まだ 0") : *L, NPlain[0], NPlUse, NPlMiss);
 }
 int32 PoolMax() { return FMath::Clamp(GFxPool, 32, 512); }   // 🔴 外しの回: xgear.CCFxPool
-#if !UE_BUILD_SHIPPING
-static TMap<FString, int32> NPoolFull;
-#endif
-void PoolFull(const TCHAR* MatN)
-{
-#if !UE_BUILD_SHIPPING
-	++NPoolFull.FindOrAdd(FString(MatN));
-#endif
-}
-FString PoolFullLine()
-{
-	FString L;
-#if !UE_BUILD_SHIPPING
-	if (NPoolFull.Num() > 0)
-	{
-		TMap<FString, int32> C = NPoolFull;
-		C.ValueSort([](int32 A, int32 B) { return A > B; });
-		int32 n = 0;
-		for (const TPair<FString, int32>& It : C) { if (n++ >= 6) { break; } L += FString::Printf(TEXT("%s%s %d"), (n == 1) ? TEXT(" ｜ 材 ") : TEXT("・"), *It.Key, It.Value); }
-	}
-#endif
-	return L;
-}
+int32 PoolKeep() { return FMath::Clamp(GFxPoolKeep, 0, 480); }   // 🔴 外しの回: xgear.CCFxPoolKeep
 TArrayView<const TCHAR* const> PlainNames()
 {
 	// 既定の試合で通る系のうち、外す元を含む物の全部。外す元 = 表 1 の元 1（とがった結晶）・元 2（四辺形の板 SM_X1_Shard）・元 3（薄い剥片 SM_CC_VfxShard2）・三角の欠け（BurstC）・菱形の弾の先（TrHead）と、

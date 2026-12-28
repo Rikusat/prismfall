@@ -169,6 +169,23 @@ bool AXGearCCCombatView::X2Ready()
 	return X2ReadyState > 0;
 }
 
+// 🔴 外しの回（網の監査 3・4 巡目 = N-10）: メッシュの効果の部品を 1 つ取る。上限 = xgear.CCFxPool（256・前 = 160）。
+//   時間で消える効果（弾けた輪・ひび・欠片 = 鍵の 0x800）は、最後の xgear.CCFxPoolKeep（96）席を使わない = 前と同じ 160 まで。混んだ時に先に欠けるのは飾り。
+//   前は早い者勝ち = 天蓋に重散弾が当たる（1 粒でひび 8 + 輪 1 = 9 個）と満杯になり、後から来た状態の印（影分身の印も）だけが欠けた = 本物が読めえた
+UStaticMeshComponent* AXGearCCCombatView::X2Take(uint64 Key, const TCHAR* MatN, int32& OutIdx)
+{
+	const bool bTimed = (Key >> 56) == 0x47 && (Key & 0x800) != 0;   // XGearCCCombatView6.cpp の GK の鍵（0x47）で、時間で消える物（GapCanopyHit・GapBlast・NewKey の 0x800。機体の印の鍵は 0x800 より小さい）
+	const int32 Max = XGearCCFx2::PoolMax();
+	UStaticMeshComponent* C = (X2Insts.Num() < Max - (bTimed ? XGearCCFx2::PoolKeep() : 0)) ? TakeComp(X2Pool, OutIdx, Max) : nullptr;
+	if (C && OutIdx >= 0) { return C; }
+	++NX2Full;
+#if !UE_BUILD_SHIPPING
+	if (!bTimed) { ++NX2FullMark; }
+	++X2FullMat.FindOrAdd(FString(MatN));
+#endif
+	return nullptr;
+}
+
 UMaterialInstanceDynamic* AXGearCCCombatView::X2Draw(uint64 Key, const TCHAR* MeshN, const TCHAR* MatN, const FTransform& T, const FLinearColor& Col, float P0, float P1, float P2, float P3)
 {
 	// 🔴 外しの回: 斜めの短い板が並ぶ輪（材 Glyph = スタンビームの当たっている印・回復中の足元ほか 6 か所・表 1 には無い）は、仮の見えでは切れ目の無い細い輪へ（斜めの切れ端が、薄い板が並んでいるように見える）。口 0 では前のまま
@@ -181,8 +198,8 @@ UMaterialInstanceDynamic* AXGearCCCombatView::X2Draw(uint64 Key, const TCHAR* Me
 	if (!I)
 	{
 		int32 Ci = -1;
-		UStaticMeshComponent* Cn = (X2Insts.Num() < XGearCCFx2::PoolMax()) ? TakeComp(X2Pool, Ci, XGearCCFx2::PoolMax()) : nullptr;   // 技の抜けを埋める回: 72 → 160 ／ 🔴 外しの回: 160 → 256（xgear.CCFxPool）= 混んだ試合で満杯になり、後から来た印だけが欠けていた（網の監査 3 巡目 N-10）
-		if (!Cn || Ci < 0) { ++NX2Full; XGearCCFx2::PoolFull(MatN); return nullptr; }
+		UStaticMeshComponent* Cn = X2Take(Key, MatN, Ci);
+		if (!Cn || Ci < 0) { return nullptr; }
 		while (X2PoolMids.Num() <= Ci) { X2PoolMids.Add(nullptr); X2PoolMat.Add(nullptr); }
 		Cn->SetVisibility(true);
 		I = &X2Insts.Add(Key);
@@ -213,6 +230,16 @@ UMaterialInstanceDynamic* AXGearCCCombatView::X2Draw(uint64 Key, const TCHAR* Me
 	return M;
 }
 
+// 計器: 上限で出せなかった物のうち、機体の印など（時間で消える飾りでない物）の数と、材の名の上位 6 つ
+FString AXGearCCCombatView::X2FullLine() const
+{
+	FString L = FString::Printf(TEXT("・うち印 %d"), NX2FullMark);
+	TMap<FString, int32> C = X2FullMat;
+	C.ValueSort([](int32 A, int32 B) { return A > B; });
+	int32 n = 0;
+	for (const TPair<FString, int32>& It : C) { if (n++ >= 6) { break; } L += FString::Printf(TEXT("%s%s %d"), (n == 1) ? TEXT(" ｜ 材 ") : TEXT("・"), *It.Key, It.Value); }
+	return L;
+}
 void AXGearCCCombatView::X2End()
 {
 	if (X2Insts.Num() > 0)
@@ -389,7 +416,7 @@ void AXGearCCCombatView::DrawX2Fields(const AXGearCCGameState* GS, int32 LocalTe
 	if (Now - LastLog >= 10.f || Now < LastLog)
 	{
 		LastLog = Now;
-		UE_LOG(LogTemp, Warning, TEXT("[CC-FX2] 素材の回・第 2 段: メッシュの効果 いま %d 個・置いた延べ %d・器 %d / %d（満杯で出せなかった %d%s）"), X2Insts.Num(), NX2Draw, X2Pool.Num(), XGearCCFx2::PoolMax(), NX2Full, *XGearCCFx2::PoolFullLine());
+		UE_LOG(LogTemp, Warning, TEXT("[CC-FX2] 素材の回・第 2 段: メッシュの効果 いま %d 個・置いた延べ %d・器 %d / %d（満杯で出せなかった %d%s）"), X2Insts.Num(), NX2Draw, X2Pool.Num(), XGearCCFx2::PoolMax(), NX2Full, *X2FullLine());
 	}
 }
 

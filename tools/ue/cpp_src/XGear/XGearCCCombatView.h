@@ -117,6 +117,9 @@ private:
 	TSet<FName> X2Missing;
 	uint32 X2Frame = 1;
 	int32 X2ReadyState = 0, NX2Draw = 0, NX2Full = 0;
+	int32 NX2FullMark = 0; TMap<FString, int32> X2FullMat;   // 外しの回: 計器 = 上限で出せなかった物のうち機体の印など / 材の名ごとの数（開発の版だけ数える）
+	UStaticMeshComponent* X2Take(uint64 Key, const TCHAR* MatN, int32& OutIdx);   // 部品を 1 つ取る（上限と、印のために残す席）
+	FString X2FullLine() const;
 	struct FX2Seen { float T0 = 0.f; float FloorZ = 0.f; };
 	TMap<uint32, FX2Seen> X2FieldSeen;   // 区画ごとの「初めて見た世界の時刻」と床の高さ
 	// 素材の回・第 3 段: 時間つきのメッシュの層（場の出来事 = 光の柱・広がる幕・床の輪）
