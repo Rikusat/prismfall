@@ -42,7 +42,7 @@ case "$G" in
         started; $J wait $N --dir $D 540 | tail -1 | cut -c1-50
         echo "$K（種 $SD・$EX・基準 z6）: $(cat $GD/det_$RN.done 2>/dev/null) ｜ $(tail -1 $GD/det_$RN.txt 2>/dev/null | cut -c1-200)";;
   deto) K=$3; B=$4; detex $K; [ -n "$EX" ] && EX="$EX, $5" || EX="$5"; N=deto${T}${B}_$K; RN=${T}o${B}_$K   # 🔴 12-22: det と別の名前（前 = det と同じ dete1_<字> = 新しいジョブを起こさず det の結果を読む罠）
-        case "$B" in z4|z5) ;; *) echo "基準が違う: $B"; exit 9;; esac   # 基準のラン = C:/xgear_tools/s5/batch/<基準>_det_<字>（det_seed.sh が server.log を比べる）
+        case "$B" in z4|z5|z6) ;; *) echo "基準が違う: $B"; exit 9;; esac   # 基準のラン = C:/xgear_tools/s5/batch/<基準>_det_<字>（det_seed.sh が server.log を比べる）
         old $N; [ -e /d/xgear_tools/vfx_r1/gj_$N.txt ] || $J start $N --dir $D -- bash tools/look/beta/tune2/det_seed.sh $RN "$SD" "$EX" ${B}_det_$K | tail -1 | cut -c1-60
         started; $J wait $N --dir $D 540 | tail -1 | cut -c1-50
         echo "$K（種 $SD・$EX・基準 $B）: $(cat $GD/det_$RN.done 2>/dev/null) ｜ $(tail -1 $GD/det_$RN.txt 2>/dev/null | cut -c1-200)";;
