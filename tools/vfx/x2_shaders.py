@@ -1455,7 +1455,7 @@ PL_FLOW = (
     " float tail = pow(s, 1.1 + 3.8 * h1) * (1.0 - smoothstep(0.45, 0.95, e));"
     " float fr = smoothstep(0.78, 0.92, s) * (1.0 - smoothstep(0.985, 1.0, s));"
     " float ed = saturate(UV.x / 0.10) * saturate((1.0 - UV.x) / 0.05) * saturate((1.0 - abs(x)) / 0.05);"
-    " float3 col = Col.rgb * (0.55 + 1.75 * max(fr, tail * tail));"
+    " float3 col = Col.rgb * (0.55 + 0.90 * max(fr, tail * tail));"   # 明るい線は明るい床に溶ける = 濃いチームの色で（撮影 s2 の D05）
     " return float4(col, saturate(max(tail * 0.88, fr)) * ed * saturate(P2) * Col.a);"
 )
 MATS.update({
@@ -1465,7 +1465,7 @@ MATS.update({
     "PlFlow": dict(code=PL_FLOW, inputs=["UV"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(60.0, 140.0)),
     "PlMist": dict(code=PL_MIST, inputs=["UV", "N", "V", "Tm", "Pd", "Sdp"], tex=["Noise"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(50.0, 130.0)),
 })
-VER = "x2-v61"   # v61 = 外しの回・直し 1 回目の材 5 つ（PlLine・PlBelt・PlDome・PlMist・PlFlow）｜ 段 2（docs/78 §5z-15・§5z-17）: 防弾ドーム Dome（絵 Cell・網 DomeS）・オーラの炎 Aura・スキャンの光の壁 ScanWall・機体の写しの種類 7 突進の金 / 8 構えの紫 / 9 破甲の割れ目 ｜ v49（tune3・docs/78 §5z-20）: 防弾ドームの柄 3 種の溶かし切り替え・稲妻・当たった所の白い光（Q0〜Q2）・道の式の視認性の段（P3）
+VER = "x2-v62"   # v61 = 外しの回・直し 1 回目の材 5 つ（PlLine・PlBelt・PlDome・PlMist・PlFlow）｜ 段 2（docs/78 §5z-15・§5z-17）: 防弾ドーム Dome（絵 Cell・網 DomeS）・オーラの炎 Aura・スキャンの光の壁 ScanWall・機体の写しの種類 7 突進の金 / 8 構えの紫 / 9 破甲の割れ目 ｜ v49（tune3・docs/78 §5z-20）: 防弾ドームの柄 3 種の溶かし切り替え・稲妻・当たった所の白い光（Q0〜Q2）・道の式の視認性の段（P3）
 
 # 式の入力の型（確かめ用）
 _TYPES = {"UV": "float2", "UV1": "float2", "UV2": "float2", "UV3": "float2", "Rt": "float", "Sd": "float", "Team": "float3", "Lin": "float", "Tm": "float",

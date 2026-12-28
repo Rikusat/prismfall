@@ -911,7 +911,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 							const float R1a = bOwn ? 66.f : 98.f * Sz, R1b = bOwn ? 22.f : 30.f * Sz, L1 = bOwn ? 34.f : 56.f * Sz;
 							for (int32 k = 0; k < 4; ++k)
 							{
-								const float Ph = FMath::Frac(Tw * 1.8f + 0.5f * float(k & 1)), An1 = FMath::DegreesToRadians(45.f + 90.f * float(k));
+								const float Ph = FMath::Frac(Tw * 1.8f), An1 = FMath::DegreesToRadians(45.f + 90.f * float(k));
 								const FVector Dv1 = Mr1 * FMath::Cos(An1) + Mu1 * FMath::Sin(An1);
 								const float Rh1 = FMath::Lerp(R1a, R1b, GEi(Ph));
 								Comet(GK(P, 232 + k), Mz + Dv1 * (Rh1 + L1 * (1.f - 0.35f * Ph)), Mz + Dv1 * Rh1, FLinearColor(0.42f, 0.16f, 1.f, FMath::Clamp(Ph / 0.15f, 0.f, 1.f) * FMath::Clamp((1.f - Ph) / 0.12f, 0.f, 1.f) * InA), bOwn ? 5.5f : 10.f * Sz, 3.0f, 0.5f);

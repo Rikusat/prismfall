@@ -239,7 +239,7 @@ void AXGearCCCombatView::DrawTuneFields(const AXGearCCGameState* GS, int32 Local
 						const FVector A3 = Cq(Ea[e]), D3 = Cq(Eb[e]) - A3;
 						X2Draw(K0 | uint64(20 + e), TEXT("Ribbon"), TEXT("Thread_N"), FTransform(D3.Rotation(), A3, FVector(float(D3.Size()) / 100.f, 0.13f, 1.f)), FLinearColor(Tc.R, Tc.G, Tc.B, 0.95f * K), float(D3.Size()), 0.f, 1.7f, 0.f);
 					}
-					Flow(K0 | 16, Tw * 1.2f, FLinearColor(Tc.R, Tc.G, Tc.B, 0.85f));   // 直し 1 回目: 前へふくらむ敵の色の波 = 加速する板・その向き
+					Flow(K0 | 16, Tw * 1.2f, FLinearColor(Tc.R, Tc.G, Tc.B, 1.f));   // 直し 1 回目: 前へふくらむ敵の色の波 = 加速する板・その向き
 					XGearCCFx2::PlainNote(3);
 				}
 			}
