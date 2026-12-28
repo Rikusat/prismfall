@@ -376,7 +376,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 				// P1 VFX 第 1 段: 当たった物の素材で着弾を変える。機体 = 見通しの門と透明の門の内側だけ（見えない敵の位置を光で教えない = 基準 M18）
 				const int32 Ltv = XGearCCCfg::LocalTeam(W);
 				int32 Surf = XGearCCFx2::SurfaceOf(Hit), ShTeam = 0;
-				bool bShow = true;
+				bool bShow = true, bX6Bk = false;   // bX6Bk = 構え（防御崩し）の弾が機体に当たった
 				if (const AXGearCCWall* Wl = Cast<AXGearCCWall>(Hit.GetActor())) { ShTeam = int32(Wl->Team); }
 				if (P)
 				{
@@ -393,7 +393,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 						static const float Wf[3] = { 0.12f, 0.34f, 1.0f };
 						const int32 Wt = XGearCCFx2::Weight(T.Weapon);
 						XGearCCFeel::Flinch(P, T.Dir, Wf[Wt] * (Surf == XGearCCFx2::Shield ? 0.4f : 1.f));
-						if (Surf == XGearCCFx2::Hull) { X6HitNote(P, FVector(Hit.ImpactPoint)); }   // 🔴 VFX の本作成・1 回目: 破甲の割れ目は、見えた弾が当たった所から広がる（門の内側だけ）
+						if (Surf == XGearCCFx2::Hull) { bX6Bk = X6HitNote(P, FVector(Hit.ImpactPoint), T.Shooter.Get()); }   // 🔴 VFX の本作成・1 回目: 破甲の割れ目は、見えた弾が当たった所から広がる（門の内側だけ）
 						if (Surf == XGearCCFx2::Hull && !T.bSndOwn) { AddHullGlow(P, Hit.ImpactPoint, T.Team, Wt); }   // 人が操る手元の機体の弾 = 機体の光は当たりの知らせの瞬間に出す（音・印・数字と同じフレーム = C-360）
 					}
 				}
@@ -431,7 +431,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 				}
 				// docs/78 §5z-13: 盾ごしの相手を破裂で隠さない = 盾に当たった破裂の重さの上限（口 1 = 軽い版 / 2 = いちばん小さい版）。当たった点 = 相手の真ん中（controls.md §5-4）
 				const int32 ShCap = (P && Surf == XGearCCFx2::Shield && XGearCCFx2::DefMesh(W)) ? XGearCCFx2::ShieldHitLook().Cap : 2;
-				if (bShow) { XGearCCFx2::Impact(W, HitPos, HitN, T.Team, Ltv, T.Weapon, Surf, ShTeam, FMath::Min(bMineHit ? 1 : 2, ShCap)); }
+				if (bShow) { XGearCCFx2::Impact(W, HitPos, HitN, T.Team, Ltv, T.Weapon, Surf, ShTeam, bX6Bk ? 0 : FMath::Min(bMineHit ? 1 : 2, ShCap)); }   // 構えの弾の当たりは、割れ目と火花（XGearCCCombatView10.cpp）が受け持つ = ふつうの着弾はいちばん小さい版
 				if (bShow && P && Surf == XGearCCFx2::Shield) { XGearCCSound::RoleBarrierBlock(W, P, HitPos); }   // 🔴 3 つ目の追記（docs/78 §5z-27）: バリアが弾を止めた音（当たった位置・見えている弾だけ）
 				if (bShow && Wp.SplashRM > 0.f) { GapBlast(Hit.ImpactPoint, Hit.ImpactNormal, T.Team, Wp.SplashRM); }   // 技の抜けを埋める回 G20: 爆風の範囲（規則の半径）
 			}

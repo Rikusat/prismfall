@@ -295,10 +295,12 @@ private:
 		float StAt = -9.f, StEnd = -9.f, BkAt = -9.f, BkEnd = -9.f, BoAt = -9.f, BoEnd = -9.f;    // 始まりと終わりを見た時刻
 		FVector HitL = FVector::ZeroVector, HitN = FVector::ForwardVector; float Seed = 0.f;      // 割れ目の真ん中と面の向き（船体の絵の部品の軸・cm）
 		FVector LastW = FVector::ZeroVector; float LastYaw = 0.f, LastT = -9.f;                   // 見えた弾が最後に当たった所（機体の中心からの差）・その時の向き・時刻
+		float BkRe = -9.f, BkCl = -9.f;                                                           // 構えている機体の弾がまた当たった（見えた）時刻 = 規則はそこから 4 秒へ延ばす / 割れ目の閉じ具合（0 未満 = まだ開いている・0→1 で閉じる）
+		FVector BornVel = FVector::ZeroVector; float BornT = -9.f;                                // 初めて見た機体（影分身）に写した、元の機体の速さと、写した時刻（速さは位置の差で測る = 生まれてすぐは 0 から始まる）
 		float Fz = 0.f, BoYaw = 0.f, BoLen = 0.f, BoBend = 0.f; FVector Fn = FVector::UpVector;   // 足元の床の高さと傾き・尾の向きと長さと曲がり
 	};
 	struct FX6Gate { uint32 Fk = 0, Id = 0; int32 Team = 0; float R = 1400.f, T0 = 0.f; bool bOwn = false; FVector Ct = FVector::ZeroVector, Fn = FVector::UpVector; };
-	struct FX6Ride { TWeakObjectPtr<const class AXGearCCPawn> P; float Tw = 0.f; bool bLit = false; };   // いま板の上に居る機体。bLit = この乗りの光はもう出した（か、出さないと決めた）
+	struct FX6Ride { TWeakObjectPtr<const class AXGearCCPawn> P; float Tw = 0.f; bool bLit = false, bBorn = false; };   // いま板の上に居る機体。bLit = この乗りの光はもう出した（か、出さないと決めた）・bBorn = この板の上で初めて見えた（影分身が出た）
 	struct FX6Hit { TWeakObjectPtr<const class AXGearCCPawn> P; float T = -9.f; FVector2D At = FVector2D::ZeroVector; };   // 踏んだ瞬間の光（機体ごと・3 つまで）
 	struct FX6Pad { uint32 Id = 0, Frame = 0; float Yaw = 0.f, HalfL = 300.f, HalfW = 300.f, SeenTw = 0.f, Lag = 0.f, T = 0.f, Arm = 0.f, End = 0.f, EndRm = 0.f, EndAt = 0.f, GoneTw = -1.f;
 	                FVector Ct = FVector::ZeroVector; FQuat Q = FQuat::Identity; FX6Hit Hit[3]; TArray<FX6Ride, TInlineAllocator<4>> On; };   // On = いま板の上に居る機体（敵と味方が同時に乗る事がある = Rb 2026-12-28 23:27）
@@ -318,9 +320,10 @@ private:
 	UMaterialInstanceDynamic* X6Film(int32 Lay, const AXGearCCPawn* P, uint32 KeyLay, const TCHAR* Mat, const FLinearColor& Col, float P0, float P1, float P2, float P3, int32 SortPri);
 	void X6End();
 	void X6Lamp(uint64 Key, const FVector& Pos, const FLinearColor& Col, float Cd, float RadiusCm, float Spec = 0.7f);
-	void X6HitNote(const AXGearCCPawn* P, const FVector& HitW);                                    // 見えた弾が当たった所（門を通った時だけ呼ぶ）
+	bool X6HitNote(const AXGearCCPawn* P, const FVector& HitW, const AXGearCCPawn* Shooter);       // 見えた弾が当たった所（門を通った時だけ呼ぶ）。戻り = 構えている機体の弾だった
 	void X6Center(const AXGearCCPawn* P, FX6Pawn& X, float Tw, const FVector& Ext);
 	void X6First(const AXGearCCPawn* P, FX6Pawn& X, const FX6Pawn* Src, float Tw);                 // 初めて見た機体（影分身 = 本物の控えを丸ごと写す）
+	static bool X6BornCopy();                                                                      // 元の速さを写すか（計器の口 xgear.CCFxR1Skip 131072 = 写さない = 陰性対照）
 	void X6PawnTick(const AXGearCCPawn* P, FGapPawn& G, bool bVis, bool bOwn, float Tw, const FVector& CamP, const FRotator& CamR, int32 LocalTeam);
 	void X6Floor(FX6Pawn& X, const FVector& Vp, float HalfZ, float Dt);                            // 足元の床の高さと傾き（1 フレームに 1 回）
 	void X6CapDraw(const AXGearCCPawn* P, FGapPawn& G, bool bOwn, float Tw, float Age, float Rem, float Bl, const FLinearColor& Tc, const FVector& CamP);

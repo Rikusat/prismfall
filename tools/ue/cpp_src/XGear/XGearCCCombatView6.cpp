@@ -195,6 +195,7 @@ void AXGearCCCombatView::GapFirst(const AXGearCCPawn* P, FGapPawn& G, float Tw)
 		const FGapPawn& S = *Sp;
 		G.ImmuneUntil = S.ImmuneUntil; G.ImmuneN = S.ImmuneN; G.BreakAt = S.BreakAt; G.SealAt = S.SealAt; G.SlowAt = S.SlowAt; G.TnAuraAt = S.TnAuraAt;
 		X6First(P, G.X6, &S.X6, Tw);   // 🔴 VFX の本作成・1 回目: 構え・破甲・加速の始まりと、割れ目の真ん中
+		if (X6BornCopy()) { G.X6.BornVel = S.Vel; G.X6.BornT = Tw; }   // 🔴 網の監査 破り 1: 加速の尾の長さ = 元の機体の速さから（G.Vel・HPos は写さない = 技の当たりの判定が読む）
 		// 🔴 網の監査 2 巡目: 旗の落ちと分身の生まれが同じコマに届き、分身を先に見た時は、元の控えがまだ「麻痺の中」= 空の免疫を写して、本物だけに殻が 5 秒 出た。麻痺の間は分身を出せない（XGearCCSkills）= 元が麻痺のままで分身が麻痺でないなら、麻痺はもう明けている
 		if ((S.Status & 1) != 0 && (P->StatusBits & 1) == 0 && S.InitT < Tw - 1.f && Tw - S.StunAt > 0.2f) { G.ImmuneUntil = Tw + XGearCC::Skill::StunImmuneSec; G.ImmuneN = 3; }   // 4 巡目の気づき 1: いま麻痺したばかりの本物（分身の方が先に生まれた）・途中から入って初めて見た本物では、分身に殻を付けない
 #if !UE_BUILD_SHIPPING

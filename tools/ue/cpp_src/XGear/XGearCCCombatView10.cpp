@@ -194,13 +194,18 @@ UMaterialInstanceDynamic* AXGearCCCombatView::X6Film(int32 Lay, const AXGearCCPa
 }
 
 // 見えた弾が機体に当たった所（見せ弾 = XGearCCCombatView.cpp の bShow の中 = 倒れ・透明・見通しの門を通った時だけ呼ばれる）。破甲の割れ目は、ここから広がる
-void AXGearCCCombatView::X6HitNote(const AXGearCCPawn* P, const FVector& HitW)
+bool AXGearCCCombatView::X6HitNote(const AXGearCCPawn* P, const FVector& HitW, const AXGearCCPawn* Shooter)
 {
 	FGapPawn* G = P ? GapP.Find(P) : nullptr;
-	if (!G || !GetWorld() || !P->Body) { return; }
+	if (!G || !GetWorld() || !P->Body) { return false; }
+	const float Tw = float(GetWorld()->GetTimeSeconds());
 	G->X6.LastW = HitW - P->GetActorLocation();
 	G->X6.LastYaw = float(P->GetActorRotation().Yaw);
-	G->X6.LastT = float(GetWorld()->GetTimeSeconds());
+	G->X6.LastT = Tw;
+	// 構えている機体の弾 = 規則は、当たるたびに破甲を 4 秒へ戻す（XGearCCCombat.cpp）。旗 16 は全員に配られる物・この道は当たった機体の門の内側だけ = 新しく教える事は無い（同じコマに割れ目が出る）
+	const bool bBrk = X6On(1) && Shooter && !Shooter->bDead && (Shooter->StatusBits & 16) != 0;
+	if (bBrk) { G->X6.BkRe = Tw; }
+	return bBrk;
 }
 
 // 割れ目の真ん中を決める（船体の絵の部品の軸・cm）。🔴 本物と分身で同じ所にする = 同じ名札の組の中で、いちばん新しい「見えた当たり」（0.6 秒の内）か、先に決めた仲間の値を使う。無ければ名札で決まる所（撃った側の向きを教えない）
@@ -242,12 +247,14 @@ static bool X6Boost(const AXGearCCPawn* P, bool bOwn)
 void AXGearCCCombatView::X6First(const AXGearCCPawn* P, FX6Pawn& X, const FX6Pawn* Src, float Tw)
 {
 	if (!P || ((GX6Skip >> LFirst) & 1) != 0) { return; }
-	if (Src) { X = *Src; X.LastT = -9.f; X.bFz = false; X.FzFr = 0; ++NX6Ctr[2]; return; }   // 足元の床は自分の所で測り直す
+	if (Src) { X = *Src; X.LastT = -9.f; X.bFz = false; X.FzFr = 0; X.BornVel = FVector::ZeroVector; X.BornT = -9.f; ++NX6Ctr[2]; return; }   // 足元の床は自分の所で測り直す。元の速さは呼び手（GapFirst）が入れる
 	const uint16 S6 = P->bDead ? uint16(0) : P->StatusBits;
 	if (S6 & 16) { X.bSt = true; X.StAt = Tw - 1.f; }
 	if (S6 & 32) { X.bBo = true; X.BoAt = Tw - 1.f; }
 	if (S6 & 8) { X.bBk = true; X.BkAt = Tw - 1.f; X6Center(P, X, Tw, P->Hull ? FVector(P->Hull->GetScaledBoxExtent()) : FVector(134.f, 85.f, 36.f)); }
 }
+
+bool AXGearCCCombatView::X6BornCopy() { return ((GX6Skip >> LFirst) & 1) == 0; }
 
 // 足元の床の高さと傾き（1 フレームに 1 回だけ測る。構え・破甲・加速・制圧 2 倍が同じ値を使う）
 void AXGearCCCombatView::X6Floor(FX6Pawn& X, const FVector& Vp, float HalfZ, float Dt)
@@ -276,7 +283,7 @@ void AXGearCCCombatView::X6PawnTick(const AXGearCCPawn* P, FGapPawn& G, bool bVi
 	const bool bSt = (S6 & 16) != 0, bBk = (S6 & 8) != 0, bBo = X6Boost(P, bOwn);
 	if (bSt && !X.bSt) { X.bSt = true; X.StAt = Tw; }
 	else if (!bSt && X.bSt) { X.bSt = false; X.StEnd = Tw; }
-	if (bBk && !X.bBk) { X.bBk = true; X.BkAt = Tw; X.bCtr = false; X6Center(P, X, Tw, Ext); }
+	if (bBk && !X.bBk) { X.bBk = true; X.BkAt = Tw; X.BkCl = -9.f; X.bCtr = false; X6Center(P, X, Tw, Ext); }
 	else if (bBk && !X.bCtr && Tw - X.BkAt < 0.12f) { X6Center(P, X, Tw, Ext); }
 	else if (!bBk && X.bBk) { X.bBk = false; X.BkEnd = Tw; }
 	if (bBo && !X.bBo) { X.bBo = true; X.BoAt = Tw; X.BoLen = 0.f; X.BoBend = 0.f; X.BoYaw = (G.Vel.IsNearlyZero() || G.Vel.SizeSquared2D() > FMath::Square(KTailJump)) ? float(P->GetActorRotation().Yaw) : float(G.Vel.Rotation().Yaw); }
@@ -286,6 +293,16 @@ void AXGearCCCombatView::X6PawnTick(const AXGearCCPawn* P, FGapPawn& G, bool bVi
 	const bool bDrSt = (X.bSt || (StAgo >= 0.f && StAgo < KRelSec)) && X6On(1);
 	const bool bDrBk = (X.bBk || (BkAgo >= 0.f && BkAgo < 0.12f)) && X6On(1);
 	const bool bDrBo = (X.bBo || (BoAgo >= 0.f && BoAgo < KTailOut)) && X6On(4);
+	if (bDrBk)
+	{
+		// 割れ目の閉じ具合（見えない間も進める）。残り = 自分は配られた終わりの時刻（持ち主だけに届く）／ ほかの機体は旗だけ → 始まりか、見えた当て直しから 4 秒と見込む。見込みを 0.30 秒 過ぎても旗が在る = 見えない所で当て直された → 旗が落ちるまで開いたまま
+		float Rem = FMath::Max(X.BkAt, X.BkRe) + Skill::BreakSec - Tw;
+		if (bOwn && P->NetSkill.BreakUntil > 0.f) { if (const AXGearCCGameState* Gs = AXGearCCGameState::Get(GetWorld())) { Rem = P->NetSkill.BreakUntil - Gs->Now(); } }
+		if (X.bBk && Rem < -0.30f) { Rem = Skill::BreakSec; }
+		const float Dc = FMath::Clamp(float(GetWorld()->GetDeltaSeconds()), 0.f, 0.1f), Tg = X.bBk ? (KCloseSec - Rem) / KCloseSec : 1.f;
+		if (Tg >= X.BkCl) { X.BkCl = X.bBk ? Tg : FMath::Min(1.f, FMath::Max(X.BkCl, 0.f) + Dc / 0.10f); }   // 旗が先に落ちた = 0.10 秒で閉じ切る
+		else { X.BkCl = FMath::Max(Tg, X.BkCl - Dc * 6.f); }                                               // 閉じかけに当て直された = なめらかに開く
+	}
 	if (!bVis || !(bDrSt || bDrBk || bDrBo)) { X.bFz = false; return; }
 
 	// 足元の床（毎フレーム測る = TickGap の 0.15 秒ごとの値では、坂を走る時に印が段になって跳ぶ）
@@ -321,9 +338,10 @@ void AXGearCCCombatView::X6PawnTick(const AXGearCCPawn* P, FGapPawn& G, bool bVi
 	if (bDrBk)
 	{
 		const float Age = Tw - X.BkAt;
-		const float Cl = FMath::Clamp((Age - (Skill::BreakSec - KCloseSec)) / KCloseSec, 0.f, 1.f), P2 = X.bBk ? 1.f : FMath::Clamp(1.f - BkAgo / 0.12f, 0.f, 1.f);
+		const float Cl = FMath::Clamp(X.BkCl, 0.f, 1.f), P2 = X.bBk ? 1.f : FMath::Clamp(1.f - BkAgo / 0.12f, 0.f, 1.f);
+		const float ReK = (X.BkRe > X.BkAt + 0.06f) ? 0.40f * FMath::Exp(-FMath::Max(Tw - X.BkRe, 0.f) / 0.11f) : 0.f;   // 当て直されるたびに、割れ目がもう一度 熱くなる（始めの山の 4 割）
 		const FTransform Bt = P->Body->GetComponentTransform();
-		static const FName NHit(TEXT("Hit")), NHn(TEXT("Hn")), NMv(TEXT("Mv"));
+		static const FName NHit(TEXT("Hit")), NHn(TEXT("Hn")), NMv(TEXT("Mv")), NEc(TEXT("Ec"));
 		FVector Cl6 = X.HitL, Cn6 = X.HitN;
 		if (bOwn)
 		{
@@ -333,16 +351,26 @@ void AXGearCCCombatView::X6PawnTick(const AXGearCCPawn* P, FGapPawn& G, bool bVi
 			Cl6 = Bt.InverseTransformPositionNoScale(Vp + Yq.RotateVector(FVector(-0.254f * Ext.X, 0.21f * Sd * Ext.Y, 0.67f * Ext.Z)));
 			Cn6 = Bt.InverseTransformVectorNoScale(Yq.RotateVector(FVector(-0.82f, 0.16f * Sd, 0.55f).GetSafeNormal()));
 		}
-		if (UMaterialInstanceDynamic* M = X6Film(LCrack, P, 8, TEXT("X6Crack_N"), Vio6, Age, Cl, P2, bOwn ? 1.f : 0.f, 1))
+		if (UMaterialInstanceDynamic* M = X6Film(LCrack, P, 8, TEXT("X6Crack_N"), Vio6, Age, X.BkCl, P2, bOwn ? 1.f : 0.f, 1))
 		{
+			// 割れ目の柄を読む面 = 船体を包む楕円（船体の箱の 62 %・部品の軸 = 右・前・上。最後の数 = 楕円の真ん中の高さ）。船体の細かい面へ投げると砂嵐になる
+			M->SetVectorParameterValue(NEc, FLinearColor(float(Ext.Y) * 0.62f, float(Ext.X) * 0.62f, 34.f, -KNoz6[FMath::Clamp(P->RoleIdx, 0, 4)].Bz));
+			M->SetVectorParameterValue(NMv, FLinearColor(ReK, 0.f, 0.f, 0.f));
 			M->SetVectorParameterValue(NHit, FLinearColor(float(Cl6.X), float(Cl6.Y), float(Cl6.Z), X.Seed));
 			M->SetVectorParameterValue(NHn, FLinearColor(float(Cn6.X), float(Cn6.Y), float(Cn6.Z), Rh * (bOwn ? 1.57f : 1.72f)));
 		}
 		const FVector Hw = Bt.TransformPositionNoScale(X.HitL), Nw = Bt.TransformVectorNoScale(X.HitN).GetSafeNormal();
-		if (Age < 0.75f)
+		// 当たった瞬間の山（芯の光・丸い火花・薄い霧）+ 船体の後ろから漏れる光（破甲の間ずっと・割れ目と一緒に閉じる）。自分の機体 = 当たった所の山は 0.75 秒で消し、漏れる光は背中の割れ目に付ける
+		auto Hit6 = [&](uint32 Lk, const FVector& At, const FVector& N6, float P1h, float P3h)
 		{
-			const FVector Yv = FVector::CrossProduct(FVector::UpVector, Nw).GetSafeNormal();
-			if (UMaterialInstanceDynamic* M = X6Draw(LHit, K6(Id, 9), TEXT("X6Hit"), TEXT("X6Hit_N"), FTransform(FRotationMatrix::MakeFromXY(Nw, Yv).ToQuat(), Hw + Nw * 4.f), Vio6, Age, 0.f, P2, 0.f, 2.6f, 2)) { M->SetVectorParameterValue(NMv, FLinearColor(0.f, 0.f, 0.f, bOwn ? 0.8f : Sz)); }
+			const FVector Yv = FVector::CrossProduct(FVector::UpVector, N6).GetSafeNormal();
+			if (UMaterialInstanceDynamic* M = X6Draw(LHit, K6(Id, Lk), TEXT("X6Hit"), TEXT("X6Hit_N"), FTransform(FRotationMatrix::MakeFromXY(N6, Yv).ToQuat(), At + N6 * 4.f), Vio6, Age, P1h, P2, P3h, 2.6f, 2)) { M->SetVectorParameterValue(NMv, FLinearColor(0.f, 0.f, 0.f, bOwn ? 0.8f : Sz)); }
+		};
+		if (!bOwn) { Hit6(9, Hw, Nw, X.BkCl, 0.f); }
+		else
+		{
+			if (Age < 0.75f) { Hit6(9, Hw, Nw, (Age - 0.30f) / 0.45f, 0.f); }
+			Hit6(12, Bt.TransformPositionNoScale(Cl6), Bt.TransformVectorNoScale(Cn6).GetSafeNormal(), X.BkCl, 1.f);
 		}
 		const float Pl = (0.9f * FMath::Exp(-FMath::Max(Age - 0.04f, 0.f) / 0.12f) + 0.30f * (1.f - Cl)) * P2;
 		X6Draw(LPool, K6(Id, 10), TEXT("X5Quad"), TEXT("X6Pool_N"), FTransform(Tilt, FVector(Hw.X, Hw.Y, X.Fz) + X.Fn * 1.1f, FVector(1.9f, 1.9f, 1.f)), Vio6, Pl, 0.f, 1.f, 1.f, 1.f, -2);
@@ -353,14 +381,17 @@ void AXGearCCCombatView::X6PawnTick(const AXGearCCPawn* P, FGapPawn& G, bool bVi
 	// ── C 加速の尾: 翼の後ろへ流れる光 2 本 + 薄い空気の揺れ（速いほど長い = 前の見えと同じ式。曲がる時は、通ってきた道に沿う）──
 	if (bDrBo)
 	{
-		float Sp = float(G.Vel.Size2D()) / 100.f;
+		// 🔴 N-10（tools/look/cc_final/net_audit_vfxr1_look.md 破り 1）: 機体の速さは位置の差で測る = 生まれたばかりの影分身は 0 から始まり、分身の尾だけ遅れて短かった。写した元の速さを 0.10 秒まで使い、0.25 秒までに自分の速さへ移る。その間は曲がりも変えない（写した値のまま）
+		const float BornK = FMath::SmoothStep(0.10f, 0.25f, Tw - X.BornT);
+		const FVector Vm = (BornK >= 1.f || Tw < X.BornT) ? G.Vel : FMath::Lerp(X.BornVel, G.Vel, double(BornK));
+		float Sp = float(Vm.Size2D()) / 100.f;
 		if (Sp * 100.f > KTailJump) { Sp = 0.f; X.BoYaw = float(P->GetActorRotation().Yaw); X.BoBend = 0.f; }
 		const float A = 1.f - FMath::Exp(-Dt * 12.f);
-		if (Sp > 3.f) { X.BoYaw += FMath::FindDeltaAngleDegrees(X.BoYaw, float(G.Vel.Rotation().Yaw)) * A; }
+		if (Sp > 3.f) { X.BoYaw += FMath::FindDeltaAngleDegrees(X.BoYaw, float(Vm.Rotation().Yaw)) * A; }
 		X.BoLen = FMath::Lerp(X.BoLen, FMath::Clamp(Sp * 0.30f, 2.5f, 9.f) * 100.f, A);
 		const FQuat Yq = Tilt * FRotator(0.f, X.BoYaw, 0.f).Quaternion();
 		{
-			// 0.25 秒前に居た所が、まっすぐ後ろからどれだけ横へずれているか → 尾の先の曲がり
+			// 0.25 秒前に居た所が、まっすぐ後ろからどれだけ横へずれているか → 尾の先の曲がり（生まれて 0.25 秒は居場所の控えが無い = 写した曲がりのまま）
 			float Bend = 0.f, BestD = 0.09f;
 			FVector Hn = Vp; float Tn = Tw;   // 新しい方からたどり、跳んだ所で止める
 			for (int32 j = 1; j <= 6 && j <= G.HI; ++j)
@@ -374,7 +405,7 @@ void AXGearCCCombatView::X6PawnTick(const AXGearCCPawn* P, FGapPawn& G, bool bVi
 				if (D.X > -60.f) { continue; }
 				BestD = Da; Bend = float(D.Y) * FMath::Square(X.BoLen / FMath::Max(float(-D.X), 100.f));
 			}
-			X.BoBend = FMath::Lerp(X.BoBend, FMath::Clamp(Bend, -0.45f * X.BoLen, 0.45f * X.BoLen), 1.f - FMath::Exp(-Dt * 9.f));
+			if (BornK >= 1.f || Tw < X.BornT) { X.BoBend = FMath::Lerp(X.BoBend, FMath::Clamp(Bend, -0.45f * X.BoLen, 0.45f * X.BoLen), 1.f - FMath::Exp(-Dt * 9.f)); }
 		}
 		const float P2 = FMath::SmoothStep(3.5f, 7.f, Sp) * (bOwn ? 0.85f : 1.f);
 		if (P2 > 0.01f)
@@ -595,21 +626,22 @@ void AXGearCCCombatView::TickX6()
 					const FGapPawn* G = GapP.Find(P);
 					if (!G || !G->bInit) { continue; }
 					FX6Ride* Rd = Pd.On.FindByPredicate([P](const FX6Ride& R) { return R.P.Get() == P; });
-					if (!Rd) { FX6Ride Rn; Rn.P = P; Rn.bLit = Tw - G->InitT < 0.001f; Rd = &Pd.On[Pd.On.Add(Rn)]; }
+					if (!Rd) { FX6Ride Rn; Rn.P = P; Rn.bLit = Rn.bBorn = Tw - G->InitT < 0.001f; Rd = &Pd.On[Pd.On.Add(Rn)]; }
 					Rd->Tw = Tw;
 					const FVector2D Hp(FMath::Clamp(float(D.X), -240.f, 240.f), FMath::Clamp(float(D.Y), -240.f, 240.f));
 					if (!Rd->bLit && X6Boost(P, P == Me && P->IsPlayerControlled()))
 					{
 						Rd->bLit = true;
-						const bool bSee = !P->IsLookGone() && ((!bUnkX && P->Team == Lt) || (G->SeenNext > 0.f && G->bSeen));   // N-10: 見通しの無い敵が踏んだ事を、光で教えない（板の持ち主でなく、踏んだ機体で見る = 自分の板を敵が踏む事がある）
+						// 🔴 N-10（net_audit_vfxr1_look.md 破り 2 の (c)）: 踏んですぐ影分身を出すと、敵の画面では分身が先に板の上へ出て、少し遅れて着く本物だけが光った = 同じ名札の機体がこの板の上で生まれた組は、だれも光らせない
+						const bool bTwin = Pd.On.ContainsByPredicate([P](const FX6Ride& R) { const AXGearCCPawn* C = R.P.Get(); return R.bBorn && C && C != P && C->Team == P->Team && C->RoleIdx == P->RoleIdx && C->NameTag == P->NameTag; });
+						const bool bSee = !bTwin && !P->IsLookGone() && ((!bUnkX && P->Team == Lt) || (G->SeenNext > 0.f && G->bSeen));   // N-10: 見通しの無い敵が踏んだ事を、光で教えない（板の持ち主でなく、踏んだ機体で見る = 自分の板を敵が踏む事がある）
 						if (bSee)
 						{
 							FX6Hit* Hs = &Pd.Hit[0];
 							for (FX6Hit& Q : Pd.Hit) { if (Q.T < Hs->T) { Hs = &Q; } }   // いちばん古い席
-							Hs->P = P; Hs->T = Tw; ++NX6Ev[2];
+							Hs->P = P; Hs->T = Tw; Hs->At = Hp; ++NX6Ev[2];   // 🔴 N-10（破り 2）: 光は踏んだ所に残す（前は 0.35 秒 機体を追った = 透明になった敵の居場所と、分身との違いを教えた）
 						}
 					}
-					for (FX6Hit& Q : Pd.Hit) { if (Q.P.Get() == P && Tw - Q.T < 0.35f && Tw >= Q.T) { Q.At = Hp; } }
 				}
 			}
 			float HitK = 0.f, LmK = 0.f; FVector2D LmP = FVector2D::ZeroVector; double LmW = 0.0;   // 踏んだ瞬間 = 板のまわりの床も明るくなる / 灯の強さと所
