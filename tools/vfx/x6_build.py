@@ -263,10 +263,10 @@ def g_cap(out):
 
 
 def g_pad(out):
-    """加速パネルの薄い発進装置 6 × 6 m（X = 進む向き・cm・床から 5.6 cm まで）= 面取りした金属の枠（断面 8 点・角は斜めに落とす）+ 光の溝 + 四隅の留め + 小さい灯り + ガラスの面。
+    """加速パネルの薄い発進装置 6 × 6 m（X = 進む向き・cm・床から 8.8 cm まで。盤面の白い線 = 床 +4 cm がガラスの上へ突き抜けないよう、縁の裾のほかを ZU だけ上げる）= 面取りした金属の枠（断面 8 点・角は斜めに落とす）+ 光の溝 + 四隅の留め + 小さい灯り + ガラスの面。
     UV0 = (辺に沿う長さ m, 枠の断面の位置 0〜1) / UV1 = (x ÷ 300, y ÷ 300) = 開く前の場所 / UV2 = (種類 0 枠・1 ガラス・2 光の溝・3 灯り・4 留め・5 留めの輪の光, 外の縁からの幅 cm) / UV3 = (辺の番号, 乱数)
     開く動き（材の押し出し）が正しく曲がるよう、|x| か |y| = 250 の所に必ず頂点を置く"""
-    V = []; T = []; BR = 250.0
+    V = []; T = []; BR = 250.0; ZU = 3.2
 
     def face(P, uv, kd, w, k=0, rd=0.0):
         """平らな多角形（扇）。P = 場所の並び・uv = 場所ごとの UV0。面の向きは面ごと（上か外を向く）"""
@@ -285,7 +285,7 @@ def g_pad(out):
     def loop(w, z, cut):
         """外の縁から w 入った、角を cut 落とした四角の輪（辺ごとに ±250 の所にも点）→ 場所と、辺に沿う長さ"""
         a = 300.0 - w; c = max(cut, 0.0); P = [(a, -a + c), (a, -BR), (a, BR), (a, a - c), (a - c, a), (BR, a), (-BR, a), (-a + c, a), (-a, a - c), (-a, BR), (-a, -BR), (-a, -a + c), (-a + c, -a), (-BR, -a), (BR, -a), (a - c, -a)]; return [(x, y, z) for x, y in P]
-    prof = [(0, .2), (6.5, 4.4), (12.5, 4.4), (14.0, 3.0), (18.0, 3.0), (19.5, 4.4), (29.0, 4.4), (36.5, 1.3)]; kinds = [0, 0, 0, 2, 0, 0, 0]
+    prof = [(w, z + (ZU if w else 0)) for w, z in [(0, .2), (6.5, 4.4), (12.5, 4.4), (14.0, 3.0), (18.0, 3.0), (19.5, 4.4), (29.0, 4.4), (36.5, 1.3)]]; kinds = [0, 0, 0, 2, 0, 0, 0]
     for m in range(len(prof) - 1):
         (w0, z0), (w1, z1) = prof[m], prof[m + 1]; A, D = loop(w0, z0, 34 - .586 * w0), loop(w1, z1, 34 - .586 * w1); n = len(A)
         for i in range(n):
@@ -294,24 +294,24 @@ def g_pad(out):
     gs = [-263.5, -BR, -150., -50., 50., 150., BR, 263.5]      # ガラス
     for i in range(7):
         for j in range(7):
-            face([(gs[i], gs[j], 1.3), (gs[i + 1], gs[j], 1.3), (gs[i + 1], gs[j + 1], 1.3), (gs[i], gs[j + 1], 1.3)], [(gs[i] / 100, gs[j] / 100), (gs[i + 1] / 100, gs[j] / 100), (gs[i + 1] / 100, gs[j + 1] / 100), (gs[i] / 100, gs[j + 1] / 100)], 1, 40.)
+            face([(gs[i], gs[j], 1.3 + ZU), (gs[i + 1], gs[j], 1.3 + ZU), (gs[i + 1], gs[j + 1], 1.3 + ZU), (gs[i], gs[j + 1], 1.3 + ZU)], [(gs[i] / 100, gs[j] / 100), (gs[i + 1] / 100, gs[j] / 100), (gs[i + 1] / 100, gs[j + 1] / 100), (gs[i] / 100, gs[j + 1] / 100)], 1, 40.)
     for c in range(4):      # 四隅の留め（八角の台 + 光の輪 + 真ん中の低い台）
         cx, cy = (1 if c & 1 else -1) * 272., (1 if c & 2 else -1) * 272.
         def ring(r0, z0, r1, z1, kd, m=16, ph=.0):
             for i in range(m):
-                a0, a1 = 2 * math.pi * (i + ph) / m, 2 * math.pi * (i + 1 + ph) / m; q = lambda r, a, z: (cx + r * math.cos(a), cy + r * math.sin(a), z); face([q(r0, a0, z0), q(r0, a1, z0), q(r1, a1, z1), q(r1, a0, z1)], [(a0, r0 / 40), (a1, r0 / 40), (a1, r1 / 40), (a0, r1 / 40)], kd, [r0, r0, r1, r1], c)
-        ring(29.8, .3, 25.6, 5.6, 4, 8, .5); ring(25.6, 5.6, 18.4, 5.6, 4, 8, .5); ring(19.8, 5.62, 16.8, 5.2, 4, 16); ring(16.8, 5.2, 14.0, 5.2, 5, 24); ring(14.0, 5.2, 12.3, 5.7, 4, 24); face([(cx + 12.3 * math.cos(2 * math.pi * i / 12), cy + 12.3 * math.sin(2 * math.pi * i / 12), 5.7) for i in range(12)], [(.5 + .3 * math.cos(2 * math.pi * i / 12), .5 + .3 * math.sin(2 * math.pi * i / 12)) for i in range(12)], 4, 10., c)
+                a0, a1 = 2 * math.pi * (i + ph) / m, 2 * math.pi * (i + 1 + ph) / m; q = lambda r, a, z: (cx + r * math.cos(a), cy + r * math.sin(a), z + (ZU if z > .5 else 0)); face([q(r0, a0, z0), q(r0, a1, z0), q(r1, a1, z1), q(r1, a0, z1)], [(a0, r0 / 40), (a1, r0 / 40), (a1, r1 / 40), (a0, r1 / 40)], kd, [r0, r0, r1, r1], c)
+        ring(29.8, .3, 25.6, 5.6, 4, 8, .5); ring(25.6, 5.6, 18.4, 5.6, 4, 8, .5); ring(19.8, 5.62, 16.8, 5.2, 4, 16); ring(16.8, 5.2, 14.0, 5.2, 5, 24); ring(14.0, 5.2, 12.3, 5.7, 4, 24); face([(cx + 12.3 * math.cos(2 * math.pi * i / 12), cy + 12.3 * math.sin(2 * math.pi * i / 12), 5.7 + ZU) for i in range(12)], [(.5 + .3 * math.cos(2 * math.pi * i / 12), .5 + .3 * math.sin(2 * math.pi * i / 12)) for i in range(12)], 4, 10., c)
     for e in range(2):      # 前後の辺の小さい灯り（2 つずつ）: 少し沈んだ四角 + ふち
         for u in (-205., 205.):
             x = (1 if e else -1) * 275.8
-            for (hx, hy, z), kd in (((4.6, 15.0, 4.55), 4), ((3.0, 13.2, 4.75), 3)):
+            for (hx, hy, z), kd in (((4.6, 15.0, 4.55 + ZU), 4), ((3.0, 13.2, 4.75 + ZU), 3)):
                 face([(x - hx, u - hy, z), (x + hx, u - hy, z), (x + hx, u + hy, z), (x - hx, u + hy, z)], [(0, 0), (1, 0), (1, 1), (0, 1)], kd, 24., e)
     for sd in range(4):      # 枠の留めねじ
         for u in (-215., -120., -30., 60., 150., 235.):
             w = 275.8; p = [(w, u), (-u, w), (-w, -u), (u, -w)][sd]
             if sd % 2 == 0 and abs(abs(u) - 205) < 32:
                 continue
-            face([(p[0] + 1.9 * math.cos(math.pi * i / 3), p[1] + 1.9 * math.sin(math.pi * i / 3), 4.75) for i in range(6)], [(.5, .5)] * 6, 4, 24., sd, .5)
+            face([(p[0] + 1.9 * math.cos(math.pi * i / 3), p[1] + 1.9 * math.sin(math.pi * i / 3), 4.75 + ZU) for i in range(6)], [(.5, .5)] * 6, 4, 24., sd, .5)
     return [out.mesh("X6Pad", np.array(V, float), np.array(T, np.uint32))]
 
 
