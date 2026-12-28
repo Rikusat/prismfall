@@ -956,10 +956,10 @@ bool UXGearCCRules::TickTestRi()
 			// ⑦ 加速の残りが全部 0 になってから、もう 1 枚（−3 m）= いちばん古い 8 m の板が終わる。その瞬間に 1 機・終わった後にもう 1 機を、8 m の板だけが在る所（6.5 m）へ置く（口が切 = 板はその場で消える = どちらも味方の機体で）
 			const int32 R7 = PlacePan(Sp, -3.f, false);
 			PutHome(0);
-			AXGearCCPawn* Pa = bAll ? Fo : Al;
-			Put(Pa, GRi.C + Fw * 650.f, GRi.Yaw);
-			GRi.Cap82[0] = Pa->Move->PanEnters; GRi.Cap82[2] = R7; GRi.T82 = Tn; GRi.Step = 11;
+			if (bAll) { Put(Fo, GRi.C + Fw * 650.f, GRi.Yaw); }
+			GRi.Cap82[0] = (bAll ? Fo : Al)->Move->PanEnters; GRi.Cap82[2] = R7; GRi.T82 = Tn; GRi.Step = 11;
 		}
+		else if (GRi.Step == 11 && !bAll && Tn >= GRi.T82 + 0.04f && Tn < GRi.T82 + 0.10f) { Put(Al, GRi.C + Fw * 650.f, GRi.Yaw); }   // 口が切 = その場で消える。同じ回りに置くと、機体の運動がまだ前の一覧で踏む = 0.04 秒後に置く
 		else if (GRi.Step == 11 && Tn >= GRi.T82 + 0.15f)
 		{
 			AXGearCCPawn* Pa = bAll ? Fo : Al;
