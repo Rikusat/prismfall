@@ -29,6 +29,19 @@ elif [ "$K" = boost1 ]; then
     if [ $i = 1 ] || [ $i = 4 ]; then key $(py -3 -c "print($t+0.8)") w; else key $(py -3 -c "print($t+0.8)") "w space"; fi
     key $(py -3 -c "print($t+4.2)") ""; t=$((t+7)); done
   S=$((t+4))
+elif [ "$K" = cap4 ] || [ "$K" = cap41 ]; then
+  # 監査 net_audit_vfxr1_panel.md §2 ①: 敵が 4 枚目を置いて、いちばん古い 1 枚（= 自機がこれから踏む板）が消える瞬間に踏む。4 枚目の時刻を 0.05 秒ずつずらして 7 回（cap41 = 製品の走りの型 1）
+  if [ "$K" = cap4 ]; then SB="$SB, xgear.CCIdleFwd 0, xgear.CCMoveKind 0"; CB="xgear.CCIdleFwd 0, xgear.CCMoveKind 0"; else SB="$SB, xgear.CCMoveKind 1"; CB="xgear.CCMoveKind 1"; fi
+  p() { py -3 -c "print(round($1+$2,3))"; }
+  v 26:rdm:foe:role:2; t=28
+  for d in ${CAPD:-1.90 1.95 2.00 2.05 2.10 2.15 2.20}; do
+    v $t:me:-12:-104:0; v $(p $t 0.05):rdm:me:clear:0
+    v $(p $t 0.10):foe:9:0;  v $(p $t 0.15):rdm:foe:give:pan; v $(p $t 0.20):rdm:foe:use:0
+    v $(p $t 0.30):foe:9:8;  v $(p $t 0.35):rdm:foe:give:pan; v $(p $t 0.40):rdm:foe:use:0
+    v $(p $t 0.50):foe:16:8; v $(p $t 0.55):rdm:foe:give:pan; v $(p $t 0.60):rdm:foe:use:0
+    v $(p $t 0.70):foe:22:8; v $(p $t 0.75):rdm:foe:give:pan; v $(p $t $d):rdm:foe:use:0
+    key $(p $t 1.0) w; key $(p $t 3.2) ""; t=$(p $t 5); done
+  S=$(py -3 -c "print(int($t+3))")
 else
   SB="$SB, xgear.CCMoveKind 1"; CB="xgear.CCMoveKind 1"
   v 26:rdm:foe:role:2
