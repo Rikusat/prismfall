@@ -99,6 +99,9 @@ INPUTS = {
     # 🔴 RI1 VFX の磨き込み（docs/96 §6.16・Rb 2026-12-23）: X5 の絵・網・材（名前の頭 X5）。段 30 の関数・前の式の頭（PRELUDE2）・杭と壁の形の元も入力に数える
     "33_build_cc_vfx5.py": ["tools/ue/33_build_cc_vfx5.py", "tools/ue/30_build_cc_vfx2.py", "tools/vfx/x5_build.py", "tools/vfx/x5_shaders.py", "tools/vfx/x1_shaders.py", "tools/vfx/x2_shaders.py",
                              "tools/vfx/x2_meshes.py", "tools/vfx/wall_crest.py", "tools/ue/cpp_src/XGear/XGearCCVfxBuild.cpp"],
+    # 🔴 VFX の本作成・1 回目（docs/96 §6.25・Rb 2026-12-28）: X6 の絵・網・材（名前の頭 X6）。段 33・30 の関数・借りる式と網の道具・船体の元の glb の読み手（x5_build）も入力に数える
+    "34_build_cc_vfx6.py": ["tools/ue/34_build_cc_vfx6.py", "tools/ue/33_build_cc_vfx5.py", "tools/ue/30_build_cc_vfx2.py", "tools/vfx/x6_build.py", "tools/vfx/x6_shaders.py", "tools/vfx/x5_build.py", "tools/vfx/x5_shaders.py",
+                             "tools/vfx/x1_shaders.py", "tools/vfx/x2_shaders.py", "tools/ue/cpp_src/XGear/XGearCCVfxBuild.cpp"],
     "31_import_cc_voice.py": ["assets/audio/cc/voice/*.wav", "data/audio/cc_voice_manifest.json", "tools/ue/31_import_cc_voice.py"],   # Ric の音（ElevenLabs）
     "32_import_cc_amb.py": ["assets/audio/cc/amb/*.wav", "data/audio/cc_amb_manifest.json", "tools/ue/32_import_cc_amb.py"],   # Ric の環境音（ElevenLabs Sound Effects v3・docs/78 §5z-21）
     # ready の前段（UE を使わない工程）
@@ -130,7 +133,7 @@ DEPENDS_ON = {
 #    参照先の中身は STAGED_INPUT が実ファイルとして hash しているので、安全性は落ちない。
 ENV_KEYS = ("XG_REIMPORT", "XG_MOTION_REIMPORT", "XG_MOTION_REIMPORT_ANIM",
             "XG_ALLOW_MISSING_GLB", "XG_F2_TRACK", "XG_SKEL_SKIP",
-            "XG_X5_TEX", "XG_X5_MESHES", "XG_X5_MATS")
+            "XG_X5_TEX", "XG_X5_MESHES", "XG_X5_MATS", "XG_X6_TEX", "XG_X6_MESHES", "XG_X6_MATS")
 
 # 成果物（UE プロジェクトの Content/XGear 相対）。**0 件になる宣言は受領書を書かせない**。
 #   ⚠ 実配置は `AI/<key>/<key>_ai/{StaticMeshes,Textures,Materials}/*.uasset` の**深さ 4**。
@@ -165,6 +168,7 @@ ARTIFACTS = {
     "22_build_cc_vfx.py": ["VFX/*.uasset"],
     "30_build_cc_vfx2.py": ["VFX2/*.uasset"],
     "33_build_cc_vfx5.py": ["VFX2/*_X2_X5*.uasset"],   # RI1 VFX の磨き込みの資産だけ（段 30 の側は下の除外で数えない）
+    "34_build_cc_vfx6.py": ["VFX2/*_X2_X6*.uasset"],   # VFX の本作成・1 回目の資産だけ（同じく段 30 の側は下の除外で数えない）
     "23_build_cc_ui.py": ["UI/M_CC_UI_Plate.uasset"],
     "25_import_cc_ui_parts.py": ["UI/CC/*.uasset"],
     "24_build_cc_team_rim.py": ["Materials/M_CC_TeamRim.uasset", "Materials/M_CC_TeamTint.uasset", "Materials/M_CC_AllySil.uasset"],   # p228: 壁越しの味方の影の材   # p226: 色の殻の材（欠けると色分けが出ない）
@@ -199,7 +203,7 @@ ARTIFACT_EXCLUDE = {
     "17_build_cc_basin.py": ["CC/Kit/**/*.uasset", "CC/KitMaterials/*.uasset",   # C-2N-B: 18 の領分
                              "CC/KitAssets/**/*.uasset"],                        # 🔴 C-2N-D: 20 の領分
     # RI1 VFX の磨き込み: 名前の頭 X5 は段 33 の持ち物（段 30 の受領書から外す）
-    "30_build_cc_vfx2.py": ["VFX2/*_X2_X5*.uasset"],
+    "30_build_cc_vfx2.py": ["VFX2/*_X2_X5*.uasset", "VFX2/*_X2_X6*.uasset"],   # X6 = 段 34 の持ち物
 }
 
 

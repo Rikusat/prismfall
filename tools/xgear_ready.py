@@ -83,6 +83,7 @@ CC_CONTENT = ["02_import_ai_assets.py", "17_build_cc_basin.py",
               "22_build_cc_vfx.py",            # 🔴 段 6 c（docs/92 §6）: Niagara の効果の材と効果（C++ の XGearCCVfxBuild が雛形から組む = ビルドの後に走る）
               "30_build_cc_vfx2.py",           # 🔴 P1 VFX（docs/78 §5z-8）: 新しい効果の材と効果 /Game/XGear/VFX2（22 の後 = 材の表と欠片のメッシュが在ってから・式 = tools/vfx/x1_shaders.py）
               "33_build_cc_vfx5.py",           # 🔴 RI1 VFX の磨き込み（docs/96 §6.16）: 技 4 つの新しい絵・網・材（名前の頭 X5）→ /Game/XGear/VFX2（30 の後 = 絵 T_X2_Noise と材の表が在ってから・30 の資産は作り直さない）
+              "34_build_cc_vfx6.py",           # 🔴 VFX の本作成・1 回目（docs/96 §6.25）: 防御崩し・ゲートインパクト・加速パネルの新しい絵・網・材（名前の頭 X6）→ /Game/XGear/VFX2（33 の後 = 絵 T_X2_Noise と網 X5Quad が在ってから・30 と 33 の資産は作り直さない）
               "23_build_cc_ui.py",             # 🔴 段 6 b（docs/92 §8）: HUD の UI 用の材（切り子の板）
               "25_import_cc_ui_parts.py",      # 🔴 β P2（docs/94）: Ric の UI の部品のテクスチャ + 紋章とスキルの枠の材（入力 = tools/ui/xgear_ui_prep.py の生成物）
               "24_build_cc_team_rim.py",       # 🔴 段 7（docs/92 §6.5）: 機体のチームの縁の光の材（重ね描き）
