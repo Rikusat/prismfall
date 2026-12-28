@@ -310,7 +310,7 @@ void AXGearCCCombatView::X6PawnTick(const AXGearCCPawn* P, FGapPawn& G, bool bVi
 		const FVector Mz = P->MuzzleWorld(Aim) + X5VisOff(P);
 		const FMatrix Ax = FRotationMatrix::MakeFromXY(Aim, FVector::CrossProduct(FVector::UpVector, Aim).GetSafeNormal());
 		Vec(X6Draw(LLens, K6(Id, 4), TEXT("X6Lens"), TEXT("X6Lens_N"), FTransform(Ax.ToQuat(), Mz), Vio6, Age, P1, P2, Own, 1.4f, 1), FLinearColor(0.f, 0.f, 0.f, bOwn ? 1.f : 1.15f * FMath::Pow(Sz, 0.75f)));
-		if (bOwn || Sz < 1.9f) { X6Lamp(K6(Id, 5), Mz - Aim * 70.f - FVector(0.f, 0.f, 18.f), Vio6, (bOwn ? 9.f : 13.f) * E3(Age / 0.3f) * (1.f - 0.6f * P1) * P2 * (0.88f + 0.12f * FMath::Sin(Tw * 13.f)), 330.f); }
+		if (bOwn) { X6Lamp(K6(Id, 5), Mz - Aim * 70.f - FVector(0.f, 0.f, 18.f), Vio6, 9.f * E3(Age / 0.3f) * (1.f - 0.6f * P1) * P2 * (0.88f + 0.12f * FMath::Sin(Tw * 13.f)), 330.f); }
 	}
 
 	// ── A 破甲: 当たった点から広がる割れ目（船体の膜）+ 当たった瞬間の山（0.75 秒まで）+ 床の紫の光。終わりの 0.45 秒で閉じる ──
