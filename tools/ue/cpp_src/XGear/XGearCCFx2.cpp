@@ -114,16 +114,16 @@ namespace
 	const int32 GFxPlain = 1;   // [配る版で閉じた口] xgear.CCFxPlain
 #endif
 #if XGEAR_WITH_PROBE
-	int32 GFxPool = 256;
-	FAutoConsoleVariableRef CVarFxPool(TEXT("xgear.CCFxPool"), GFxPool, TEXT("CC VFX の外しの回（網の監査 3 巡目）: メッシュの効果（状態の印・技の帯・区画の縁）を同時に描ける数の上限。256 = 既定 / 160 = 前（混んだ試合で満杯になり、後から来た印だけが欠けた）"), ECVF_Default);
+	int32 GFxPool = 512;
+	FAutoConsoleVariableRef CVarFxPool(TEXT("xgear.CCFxPool"), GFxPool, TEXT("CC VFX の外しの回（網の監査 3 巡目）: メッシュの効果（状態の印・技の帯・区画の縁）を同時に描ける数の上限。512 = 既定 / 160 = 前（混んだ試合で満杯になり、後から来た印だけが欠けた。飾りは xgear.CCFxPoolKeep の分だけ手前 = 前と同じ 160 で止まる）"), ECVF_Default);
 #else
-	const int32 GFxPool = 256;   // [配る版で閉じた口] xgear.CCFxPool
+	const int32 GFxPool = 512;   // [配る版で閉じた口] xgear.CCFxPool
 #endif
 #if XGEAR_WITH_PROBE
-	int32 GFxPoolKeep = 96;
-	FAutoConsoleVariableRef CVarFxPoolKeep(TEXT("xgear.CCFxPoolKeep"), GFxPoolKeep, TEXT("CC VFX の外しの回（網の監査 4 巡目）: xgear.CCFxPool のうち、状態の印のために残す席。時間で消える飾り（弾けた輪・ひび・欠片）は使わない。96 = 既定 / 0 = 前（早い者勝ち = 後から来た印が欠ける）"), ECVF_Default);
+	int32 GFxPoolKeep = 352;
+	FAutoConsoleVariableRef CVarFxPoolKeep(TEXT("xgear.CCFxPoolKeep"), GFxPoolKeep, TEXT("CC VFX の外しの回（網の監査 4 巡目）: xgear.CCFxPool のうち、状態の印のために残す席。時間で消える飾り（弾けた輪・ひび・欠片）は使わない。352 = 既定（飾りは 512 − 352 = 160 まで = 前と同じ）/ 0 = 前（早い者勝ち = 後から来た印が欠ける）"), ECVF_Default);
 #else
-	const int32 GFxPoolKeep = 96;   // [配る版で閉じた口] xgear.CCFxPoolKeep
+	const int32 GFxPoolKeep = 352;   // [配る版で閉じた口] xgear.CCFxPoolKeep
 #endif
 	int32 GFxGap = 1;   // 技の VFX の抜けを埋める回（Ric 2026-12-06）
 	FAutoConsoleVariableRef CVarFxGap(TEXT("xgear.CCFxGap"), GFxGap, TEXT("CC 技の VFX の抜けを埋める回（Ric 2026-12-06・tools/look/beta/vfx_m1/gap_design.md の 36 件）: 1 = 新しい見え（既定）/ 0 = 一覧の時の見え（前）。効果の版 xgear.CCFxSet 2 以上・崩した版（xgear.CCFxNeg 1）でない時だけ"), ECVF_Default);

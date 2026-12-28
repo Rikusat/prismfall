@@ -169,15 +169,22 @@ bool AXGearCCCombatView::X2Ready()
 	return X2ReadyState > 0;
 }
 
-// 🔴 外しの回（網の監査 3・4 巡目 = N-10）: メッシュの効果の部品を 1 つ取る。上限 = xgear.CCFxPool（256・前 = 160）。
-//   時間で消える効果（弾けた輪・ひび・欠片 = 鍵の 0x800）は、最後の xgear.CCFxPoolKeep（96）席を使わない = 前と同じ 160 まで。混んだ時に先に欠けるのは飾り。
+// 🔴 外しの回（網の監査 3・4 巡目 = N-10）: メッシュの効果の部品を 1 つ取る。上限 = xgear.CCFxPool（512・前 = 160）。
+//   時間で消える効果（弾けた輪・ひび・欠片 = 鍵の 0x800）は、最後の xgear.CCFxPoolKeep（352）席を使わない = 前と同じ 160 まで（密な 10 秒で、飾りも入れて 388 個 要った = 2026-12-28 の形 A）。混んだ時に先に欠けるのは飾り。
 //   前は早い者勝ち = 天蓋に重散弾が当たる（1 粒でひび 8 + 輪 1 = 9 個）と満杯になり、後から来た状態の印（影分身の印も）だけが欠けた = 本物が読めえた
 UStaticMeshComponent* AXGearCCCombatView::X2Take(uint64 Key, const TCHAR* MatN, int32& OutIdx)
 {
-	const bool bTimed = (Key >> 56) == 0x47 && (Key & 0x800) != 0;   // XGearCCCombatView6.cpp の GK の鍵（0x47）で、時間で消える物（GapCanopyHit・GapBlast・NewKey の 0x800。機体の印の鍵は 0x800 より小さい）
+	auto Timed = [](uint64 K) { return (K >> 56) == 0x47 && (K & 0x800) != 0; };
+	const bool bTimed = Timed(Key);   // XGearCCCombatView6.cpp の GK の鍵（0x47）で、時間で消える物（GapCanopyHit・GapBlast・NewKey の 0x800。機体の印の鍵は 0x800 より小さい）
 	const int32 Max = XGearCCFx2::PoolMax();
 	UStaticMeshComponent* C = (X2Insts.Num() < Max - (bTimed ? XGearCCFx2::PoolKeep() : 0)) ? TakeComp(X2Pool, OutIdx, Max) : nullptr;
-	if (C && OutIdx >= 0) { return C; }
+	if (C && OutIdx >= 0)
+	{
+#if !UE_BUILD_SHIPPING
+		if (!bTimed) { int32 Nm = 1; for (const auto& E : X2Insts) { Nm += Timed(E.Key) ? 0 : 1; } NX2MarkMax = FMath::Max(NX2MarkMax, Nm); }   // 計器: 印が同時に要った数（新しく取った時だけ数える）
+#endif
+		return C;
+	}
 	++NX2Full;
 #if !UE_BUILD_SHIPPING
 	if (!bTimed) { ++NX2FullMark; }
@@ -233,7 +240,7 @@ UMaterialInstanceDynamic* AXGearCCCombatView::X2Draw(uint64 Key, const TCHAR* Me
 // 計器: 上限で出せなかった物のうち、機体の印など（時間で消える飾りでない物）の数と、材の名の上位 6 つ
 FString AXGearCCCombatView::X2FullLine() const
 {
-	FString L = FString::Printf(TEXT("・うち印 %d"), NX2FullMark);
+	FString L = FString::Printf(TEXT("・うち印 %d・印は同時に最大 %d 個"), NX2FullMark, NX2MarkMax);
 	TMap<FString, int32> C = X2FullMat;
 	C.ValueSort([](int32 A, int32 B) { return A > B; });
 	int32 n = 0;

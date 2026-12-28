@@ -117,7 +117,7 @@ private:
 	TSet<FName> X2Missing;
 	uint32 X2Frame = 1;
 	int32 X2ReadyState = 0, NX2Draw = 0, NX2Full = 0;
-	int32 NX2FullMark = 0; TMap<FString, int32> X2FullMat;   // 外しの回: 計器 = 上限で出せなかった物のうち機体の印など / 材の名ごとの数（開発の版だけ数える）
+	int32 NX2FullMark = 0, NX2MarkMax = 0; TMap<FString, int32> X2FullMat;   // 外しの回: 計器 = 上限で出せなかった物のうち機体の印など / 材の名ごとの数（開発の版だけ数える）
 	UStaticMeshComponent* X2Take(uint64 Key, const TCHAR* MatN, int32& OutIdx);   // 部品を 1 つ取る（上限と、印のために残す席）
 	FString X2FullLine() const;
 	struct FX2Seen { float T0 = 0.f; float FloorZ = 0.f; };
