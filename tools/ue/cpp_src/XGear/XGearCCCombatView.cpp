@@ -954,6 +954,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 				if (bGapX2 && Fd.Kind == 6) { continue; }   // 技の抜けを埋める回: 道はメッシュで描いた（天蓋は前の線の見えのまま + 波紋の層 = G15）
 				if (GSv->Now() >= Fd.EndTime) { continue; }   // 終わった区画は描かない（配り直しが届く前でも）
 				if (Fd.Kind == 9 || Fd.Kind == 10) { continue; }   // 🔴 RI1 段 5a: 置く物（ビーコン・センサー）は自分の見えが描く（既定の輪を出さない）
+				if (Fd.Kind == 5 && !FMath::IsNearlyEqual(Fd.R, Skill::PulseRM, 0.5f) && X6On(2)) { continue; }   // 🔴 VFX の本作成・1 回目: 衝撃は TickX6 が描く（太さが一定の古い輪を重ねない）。ジャミングパルスは前のまま
 				if (Fd.Kind == 1 && int32(Fd.Team) != LocalTeam && XGearCCFx2::Plain(W))
 				{
 					// 🔴 外しの回 4: 敵の回復フィールドの縁 = 途切れた帯（持ち主の色。味方の縁 = 切れ目の無い帯 = XGearCCCombatView7.cpp）

@@ -85,6 +85,16 @@ def g_mst(out, N=512, seed=83):
     vl = (vl - vl.mean()) / vl.std(); fi = (fi - fi.mean()) / fi.std(); return [out.tex("X6Mst", np.dstack([norm(vl + .45 * big, 2, 99.3), norm(cl + .35 * vl, 2, 99), flat(.85 * cl + .62 * vl + .55 * big), norm(fi, 55, 99.7) ** 1.15]))]
 
 
+def g_veil(out, N=512, seed=191):
+    """立ちのぼるもやの筋の絵（上下左右がつながる・V の増える向き = 上）: R = やわらかい筋（まばら・中に細い筋を持つ）/ G = 細い筋 / B = ほどける順（均した）/ A = 大きな濃淡"""
+    from scipy.ndimage import gaussian_filter, map_coordinates
+    z = lambda a: (a - a.mean()) / a.std(); f = fftn; psi = f(N, 2.55, seed, lo=1.6, hi=12); gy, gx = np.gradient(psi); k = np.hypot(gx, gy).mean(); m = np.hypot(gx, gy) / k; q = np.tanh(m * .62) / np.maximum(m, 1e-6); vx, vy = .42 + q * gy / k, 1.0 - q * gx / k      # 上へ昇りながら横へなびく流れ
+    br = lic(f(N, 1.5, seed + 1, lo=3, hi=18, ax=1.3, ay=.8), vx, vy, 30, 3.0); md = lic(f(N, 1.0, seed + 2, lo=9, hi=46, ax=1.3, ay=.8), vx, vy, 30, 2.4); fi = lic(f(N, .7, seed + 3, lo=20, hi=110, ax=1.3, ay=.8), vx, vy, 26, 2.0)
+    big = z(f(N, 2.2, seed + 4, lo=1, hi=8, ax=1.2, ay=.8)); cl = z(f(N, 1.55, seed + 5, lo=4, hi=90)); w1 = f(N, 2.0, seed + 6, lo=5, hi=40); w2 = f(N, 2.0, seed + 7, lo=5, hi=40); Y, X = np.mgrid[0:N, 0:N].astype(float); wp = lambda a, e: z(map_coordinates(a, [Y + e * w1, X + e * w2], order=1, mode="grid-wrap")); br, md, fi = wp(br, 6), wp(md, 3.5), wp(fi, 2)
+    r = smo(-.7, 2.1, br + .40 * big + .22 * cl); d = norm(.8 * md + .45 * cl, 6, 99.5); e = norm(fi + .3 * cl, 8, 99.6); a = r ** 1.25 * (.22 + .78 * d ** 1.15) * (.55 + .45 * e)
+    return [out.tex("X6Veil", np.dstack([np.clip(a / np.percentile(a, 99.7), 0, 1), np.clip(r ** .8 * norm(fi + .25 * md, 45, 99.7) ** 1.35, 0, 1), flat(.75 * br + .60 * md + .22 * fi + .45 * big + .35 * cl), norm(big + .35 * br + .35 * cl, 2, 99)]))]
+
+
 def g_flo(out, W=1024, H=256, seed=33):
     """流れる光の筋（U の向き = 進む向き・頭が明るく尾が長い・上下左右がつながる）: R = はっきりした筋 / G = 太くやわらかい筋 / B = ほどける順（均した）/ A = 髪の毛ほどの細い筋"""
     r = np.random.default_rng(seed); Y = (np.arange(H) + .5) / H
@@ -191,13 +201,13 @@ def g_arc(out):
 
 
 def g_lens(out):
-    """砲口のレンズ: 種類 3 = 背景を曲げる円い板 / 0 = 奥行きの違う細い輪 5 / 1 = 内へ巻き込まれる糸 14 / 2 = 芯の点"""
-    b = B(72); b.strip(3, 0, 40, 8, 1)
-    for k in range(5):
-        b.strip(0, k, 96, 2, 5)
-    for k in range(14):
-        b.strip(1, k, 26, 2, 14)
-    b.strip(2, 0, 1, 1, 1); return [b.done(out, "X6Lens")]
+    """砲口のレンズ: 種類 3 = 円い板（背景を曲げる・縁の光・巻き込む流れ・芯を 1 枚に描く）/ 0 = 前と後ろに浮く細い輪 2 / 1 = 下から集まる糸 9"""
+    b = B(72); b.strip(3, 0, 64, 10, 1)
+    for k in range(2):
+        b.strip(0, k, 72, 2, 2)
+    for k in range(9):
+        b.strip(1, k, 26, 2, 9)
+    return [b.done(out, "X6Lens")]
 
 
 def g_hit(out):
@@ -230,9 +240,9 @@ def g_dust(out):
     """圧の壁の副: 種類 0 = 低い土ぼこり 60 / 1 = 丸い火花 70 / 2 = 始めに中心へ引かれる短い光 34 / 3 = 上へちぎれる霧の筋 26"""
     b = B(74)
     for k in range(60):
-        b.strip(0, k, 3, 3, 60)
-    for k in range(26):
-        b.strip(3, k, 14, 2, 26)
+        b.strip(0, k, 4, 2, 60)
+    for k in range(44):
+        b.strip(3, k, 2, 2, 44)
     for k in range(34):
         b.strip(2, k, 6, 1, 34)
     for k in range(70):
@@ -286,11 +296,11 @@ def g_pad(out):
         for j in range(7):
             face([(gs[i], gs[j], 1.3), (gs[i + 1], gs[j], 1.3), (gs[i + 1], gs[j + 1], 1.3), (gs[i], gs[j + 1], 1.3)], [(gs[i] / 100, gs[j] / 100), (gs[i + 1] / 100, gs[j] / 100), (gs[i + 1] / 100, gs[j + 1] / 100), (gs[i] / 100, gs[j + 1] / 100)], 1, 40.)
     for c in range(4):      # 四隅の留め（八角の台 + 光の輪 + 真ん中の低い台）
-        cx, cy = (1 if c & 1 else -1) * 279., (1 if c & 2 else -1) * 279.
+        cx, cy = (1 if c & 1 else -1) * 272., (1 if c & 2 else -1) * 272.
         def ring(r0, z0, r1, z1, kd, m=16, ph=.0):
             for i in range(m):
                 a0, a1 = 2 * math.pi * (i + ph) / m, 2 * math.pi * (i + 1 + ph) / m; q = lambda r, a, z: (cx + r * math.cos(a), cy + r * math.sin(a), z); face([q(r0, a0, z0), q(r0, a1, z0), q(r1, a1, z1), q(r1, a0, z1)], [(a0, r0 / 40), (a1, r0 / 40), (a1, r1 / 40), (a0, r1 / 40)], kd, [r0, r0, r1, r1], c)
-        ring(37, .3, 31.5, 5.6, 4, 8, .5); ring(31.5, 5.6, 21.5, 5.6, 4, 8, .5); ring(23.3, 5.62, 19.5, 5.2, 4, 16); ring(19.5, 5.2, 16.5, 5.2, 5, 24); ring(16.5, 5.2, 14.5, 5.7, 4, 24); face([(cx + 14.5 * math.cos(2 * math.pi * i / 12), cy + 14.5 * math.sin(2 * math.pi * i / 12), 5.7) for i in range(12)], [(.5 + .3 * math.cos(2 * math.pi * i / 12), .5 + .3 * math.sin(2 * math.pi * i / 12)) for i in range(12)], 4, 10., c)
+        ring(29.8, .3, 25.6, 5.6, 4, 8, .5); ring(25.6, 5.6, 18.4, 5.6, 4, 8, .5); ring(19.8, 5.62, 16.8, 5.2, 4, 16); ring(16.8, 5.2, 14.0, 5.2, 5, 24); ring(14.0, 5.2, 12.3, 5.7, 4, 24); face([(cx + 12.3 * math.cos(2 * math.pi * i / 12), cy + 12.3 * math.sin(2 * math.pi * i / 12), 5.7) for i in range(12)], [(.5 + .3 * math.cos(2 * math.pi * i / 12), .5 + .3 * math.sin(2 * math.pi * i / 12)) for i in range(12)], 4, 10., c)
     for e in range(2):      # 前後の辺の小さい灯り（2 つずつ）: 少し沈んだ四角 + ふち
         for u in (-205., 205.):
             x = (1 if e else -1) * 275.8
@@ -318,14 +328,15 @@ def g_padfx(out):
 
 
 def g_tail(out):
-    """加速中の尾: 種類 0 = 翼の端の光の帯 2 / 1 = 細い糸 8 / 2 = 空気の揺れの帯 1"""
+    """加速中の尾: 種類 0 = 翼の端の光の帯 2 / 1 = 翼の後ろの縁から出る細い糸 12 / 2 = 空気の揺れの帯 1 / 3 = 踏んだ瞬間に画面の外寄りを流れる細い線 10（自機だけ）"""
     b = B(78)
+    b.strip(2, 0, 24, 8, 1)
     for k in range(2):
         b.strip(0, k, 48, 6, 2)
-    for k in range(8):
-        b.strip(1, k, 40, 1, 8)
-    for k in range(1):
-        b.strip(2, k, 24, 8, 1)
+    for k in range(12):
+        b.strip(1, k, 40, 1, 12)
+    for k in range(10):
+        b.strip(3, k, 4, 2, 10)
     return [b.done(out, "X6Tail")]
 
 
@@ -349,7 +360,7 @@ def g_hull(out):
     return r
 
 
-GROUPS = dict(wsp=(g_wsp, ["T:X6Wsp"], ()), mst=(g_mst, ["T:X6Mst"], (lic,)), flo=(g_flo, ["T:X6Flo"], ()), crk=(g_crk, ["T:X6Crk"], (crack_segs,)), arc=(g_arc, ["X6Arc"], ()), lens=(g_lens, ["X6Lens"], ()), hit=(g_hit, ["X6Hit"], ()), ring=(g_ring, ["X6Ring"], ()), dust=(g_dust, ["X6Dust"], ()), cap=(g_cap, ["X6Cap"], ()), pad=(g_pad, ["X6Pad"], ()), padfx=(g_padfx, ["X6PadFx"], ()), tail=(g_tail, ["X6Tail"], ()), hull=(g_hull, ["X6Hull_%d" % k for k in range(5)], (), hull_files))
+GROUPS = dict(wsp=(g_wsp, ["T:X6Wsp"], ()), mst=(g_mst, ["T:X6Mst"], (lic,)), veil=(g_veil, ["T:X6Veil"], (lic,)), flo=(g_flo, ["T:X6Flo"], ()), crk=(g_crk, ["T:X6Crk"], (crack_segs,)), arc=(g_arc, ["X6Arc"], ()), lens=(g_lens, ["X6Lens"], ()), hit=(g_hit, ["X6Hit"], ()), ring=(g_ring, ["X6Ring"], ()), dust=(g_dust, ["X6Dust"], ()), cap=(g_cap, ["X6Cap"], ()), pad=(g_pad, ["X6Pad"], ()), padfx=(g_padfx, ["X6PadFx"], ()), tail=(g_tail, ["X6Tail"], ()), hull=(g_hull, ["X6Hull_%d" % k for k in range(5)], (), hull_files))
 
 
 # ════ 出す・確かめる ════

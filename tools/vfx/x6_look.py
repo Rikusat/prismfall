@@ -43,13 +43,13 @@ def pv6():
     out = {}
     for k, d in XS.MATS.items():
         e = dict(d); c = d["code"]
-        c = c.replace(XS.nc(XS.GL6), "" if d.get("lit6") else "float GLU = SunC.a > 0.001 ? SunC.a : 1.0;\n").replace(XS.nc(XS.UE_L.replace("* KL", "")), "float GLU = SunC.a > 0.001 ? SunC.a : 1.0;\n").replace(XS.nc(XS.UE_L), XS.PV_L).replace(XS.nc(XS.DAYU), "float DAY5 = step(MISC.w, 0.8); float DRK5 = 0.0;\n").replace("((float3)ResolvedView.ViewForward)", "g_fw6")
+        c = c.replace(XS.nc(XS.UE_L.replace("* KL", "")), "float GLU = SunC.a > 0.001 ? SunC.a : 1.0;\n").replace(XS.nc(XS.UE_L), XS.PV_L).replace(XS.nc(XS.GL6), "" if d.get("lit6") else "float GLU = SunC.a > 0.001 ? SunC.a : 1.0;\n").replace(XS.nc(XS.DAYU), "float DAY5 = step(MISC.w, 0.8); float DRK5 = 0.0;\n").replace("((float3)ResolvedView.ViewForward)", "g_fw6")
         e["inputs"] = [i for i in d["inputs"] if i != "Exk"]; e["vparams"] = dict(d["vparams"])
         if "SunC" in c:
             e["vparams"].update(L5.LIGHTS["day"])
         if d.get("lit6"):
-            i = c.index("oNw = "); t = c[i:]; q = {n: re.search(n + r" = (.*?);", t).group(1) for n in ("oNw", "oRo", "oMe", "oAo", "oEm")}; bs = re.search(r"return float4\((.*?), 1\.0\);", t).group(1); j = c.rindex("\n", 0, i) + 1
-            c = X5S.LIT + "float GLU = SunC.a > 0.001 ? SunC.a : 1.0;\n" + c[:j] + c[j:i] + "float3 b6_ = %s; float me6 = %s; float3 l6 = LT.lit(b6_ * (1.0 - me6), %s, normalize(CAM.xyz - Wp), %s, 1.0, max(%s, 0.12), 0.04, SunD.xyz, SunC.rgb, SkyC.rgb) + LT.lit(float3(0.0, 0.0, 0.0), %s, normalize(CAM.xyz - Wp), %s, 1.0, max(%s, 0.12), 0.04 + 0.60 * me6, SunD.xyz, SunC.rgb, SkyC.rgb) * me6 * (b6_ * 2.4 + 0.05); return float4(l6 + %s, 1.0);" % (bs, q["oMe"], q["oNw"], q["oAo"], q["oRo"], q["oNw"], q["oAo"], q["oRo"], q["oEm"])
+            i = c.index("oNw = "); t = c[i:]; q = {n: re.search(n + r" = (.*?);", t).group(1) for n in ("oNw", "oRo", "oMe", "oAo", "oSp", "oEm")}; bs = re.search(r"return float4\((.*?), 1\.0\);", t).group(1); j = c.rindex("\n", 0, i) + 1
+            c = X5S.LIT + "float GLU = SunC.a > 0.001 ? SunC.a : 1.0; float3 SK6 = SkyC.rgb * (MISC.w < 0.8 ? float3(0.80, 1.22, 2.05) : float3(1.0, 1.0, 1.0)); float3 SU6 = SunC.rgb * (MISC.w < 0.8 ? float3(0.42, 0.86, 1.9) : float3(1.0, 1.0, 1.0));\n" + c[:j] + c[j:i] + "float3 b6_ = %s; float me6 = %s; float3 l6 = LT.lit(b6_ * (1.0 - me6), %s, normalize(CAM.xyz - Wp), (%s) * saturate(4.0 * (%s)), 1.0, max(%s, 0.12), 0.08 * (%s), SunD.xyz, SU6, SK6) + LT.lit(float3(0.0, 0.0, 0.0), %s, normalize(CAM.xyz - Wp), %s, 1.0, max(%s, 0.12), 0.04 + 0.60 * me6, SunD.xyz, SU6, SK6) * me6 * (b6_ * 2.4 + 0.05); return float4(l6 + %s, 1.0);" % (bs, q["oMe"], q["oNw"], q["oAo"], q["oSp"], q["oRo"], q["oSp"], q["oNw"], q["oAo"], q["oRo"], q["oEm"])
             e["vparams"].update(L5.LIGHTS["day"]); e["opaque"] = True
             if "Wp" not in e["inputs"]:
                 e["inputs"] = e["inputs"] + ["Wp"]
@@ -143,14 +143,14 @@ def stance(L, pos, yaw, t, own, role=0, pitch=-8., end=None, col=VIO):
     pos = np.array(pos, float); D = np.linalg.norm(pos - L.cam); sz = 1. if own else min(max(D / 800., 1.), 2.4); fw, rt = rot(yaw); p1 = max(t - (HOLD - 1.), 0.) if end is None else end; f = (pos[0], pos[1], L.floor_z)
     R0 = 160. if own else 150.; ex = (134., 85., 36., R0); mv = (0., 0., 0., 1. if own else 1.15 * sz ** .85); P = dict(P0=t, P1=p1, P2=1., P3=float(own))
     L.d6("X5Quad", "X6ArcFloor", (f[0], f[1], f[2] + 1.2), yaw=yaw, scale=(4.2, 4.2, 1.), P=dict(P, Hf=420.), col=col, Ex=ex, Mv=mv); L.film("X6ArcRim", pos, yaw, role, P=P, col=col, Ex=ex, Mv=mv); L.d6("X6Arc", "X6Arc", f, yaw=yaw, P=P, col=col, Ex=ex, Mv=mv)
-    pr = math.radians(pitch if own else 0.); d = fw * math.cos(pr) + np.array([0, 0, math.sin(pr)]); mz = pos + np.array([0, 0, 30.]) + d * 194.; y = rt; z = np.cross(d, y); L.d6("X6Lens", "X6Lens", mz, M=np.stack([d, y, z], 1), P=P, col=col, Ex=ex, Mv=(0., 0., 0., 1. if own else 1.45 * sz))
+    pr = math.radians(pitch if own else 0.); d = fw * math.cos(pr) + np.array([0, 0, math.sin(pr)]); mz = pos + np.array([0, 0, 30.]) + d * 194.; y = rt; z = np.cross(d, y); L.d6("X6Lens", "X6Lens", mz, M=np.stack([d, y, z], 1), P=P, col=col, Ex=ex, Mv=(0., 0., 0., 1. if own else 1.15 * sz ** .75))
 
 
-def crack(L, pos, yaw, t, frm, role=0, end=0., col=VIO, seed=0.6):
+def crack(L, pos, yaw, t, frm, role=0, end=0., col=VIO, seed=0.6, own=0):
     """破甲: frm = 撃った側の場所。当たった所 = 船体の箱の、撃った側を向いた面"""
     pos = np.array(pos, float); d = np.array(frm, float) - pos; d[2] = 0; d /= np.linalg.norm(d); fw, rt = rot(yaw - 90.)
     lo = lambda v: np.array([v @ fw, v @ rt, v[2]]); dl = lo(d); e = np.array([85., 134., 30.]) * .62; k = 1. / math.sqrt((dl[0] / e[0]) ** 2 + (dl[1] / e[1]) ** 2 + 1e-9); h = np.array([dl[0] * k, dl[1] * k, 14. - BZ[role]]); n = np.array([dl[0], dl[1], .45]); n /= np.linalg.norm(n)
-    L.film("X6Crack", pos, yaw, role, P=dict(P0=t, P1=end, P2=1., P3=0.), col=col, Hit=tuple(h) + (seed,), Hn=tuple(n) + (230.,))
+    L.film("X6Crack", pos, yaw, role, P=dict(P0=t, P1=end, P2=1., P3=float(own)), col=col, Hit=tuple(h) + (seed,), Hn=tuple(n) + (330. if own else 230.,))
     w = pos + fw * h[0] + rt * h[1] + np.array([0, 0, h[2] + BZ[role]]); nw = fw * n[0] + rt * n[1] + np.array([0, 0, n[2]]); D = np.linalg.norm(pos - L.cam); tk = min(max(D / 800., 1.), 2.4)
     if t < .75:
         y = np.cross([0, 0, 1.], nw); y /= np.linalg.norm(y); z = np.cross(nw, y); L.d6("X6Hit", "X6Hit", w + nw * 4., M=np.stack([nw, y, z], 1), P=dict(P0=t, P1=0., P2=1., P3=0.), col=col, Mv=(0., 0., 0., tk))
@@ -180,7 +180,7 @@ def pad(L, ct, t, mine, team, yaw=0., end=0., hit=None, HfK=1.):
 
 
 def tail(L, pos, yaw, t, team, ln=500., end=0., bend=0.):
-    pos = np.array(pos, float); L.d6("X6Tail", "X6Tail", (pos[0], pos[1], L.floor_z), yaw=yaw, P=dict(P0=t, P1=end, P2=1., P3=1.), col=team, Ex=(134., 85., 46., ln), Mv=(bend, 0., 0., 1.))
+    pos = np.array(pos, float); L.d6("X6Tail", "X6Tail", (pos[0], pos[1], L.floor_z), yaw=yaw, P=dict(P0=t, P1=end, P2=1., P3=1.), col=team, Ex=(134., 85., 50., ln), Mv=(bend, 1., 0., 1.))
 
 
 FOE = dict(N06=(650., 180.), N11=(1100., 150.), N25=(2500., 300.), N95=(900., 500.), N08=(4600., 900.), N00=(4600., 900.), NP6=(4600., 900.), NP9=(2600., 400.)); ALY = dict(N08=(800., -300.), N95=(800., -400.))
@@ -204,7 +204,7 @@ def run(w, out, ts=None, cols=2, crop=None, scale=.5, team=RED, save=True):
         elif q in ("k1", "k2", "k3"):
             crack(L, foe, 180., t, me, end=min(max((t - 3.5) / .5, 0), 1))
         elif q == "k4":
-            crack(L, me, 0., t, me + [900, 100, 0], end=min(max((t - 3.5) / .5, 0), 1))
+            crack(L, me, 0., t, me + [900, 100, 0], end=min(max((t - 3.5) / .5, 0), 1), own=1)
         elif q in ("g1", "g0"):
             gate(L, me, t, team, own=1)
             if t > .3:
@@ -220,13 +220,13 @@ def run(w, out, ts=None, cols=2, crop=None, scale=.5, team=RED, save=True):
         elif q == "p1":
             pad(L, me + [500., 0., 0.], t, 1, team, end=max(t - 2.6, 0) / .4)
         elif q == "p2":
-            pad(L, me + [60., 0., 0.], 3. + t, 1, team, hit=(-60., 0., t, 1.)); tail(L, me, 0., t, team)
+            xh = min(-230. + 4400. * t, 240.); pad(L, me + [-xh, 0., 0.], 3. + t, 1, team, hit=(xh, 0., t, 1.)); tail(L, me, 0., t, team, ln=900.)
         elif q == "p3":
             pad(L, me + [900., 0., 0.], t, 0, foet)
         elif q == "p4":
             pad(L, me + [2600., -100., 0.], t, 1, team)
         elif q == "t1":
-            tail(L, me, 0., t, team, end=max(t - .6, 0) / .3)
+            tail(L, me, 0., t, team, ln=900., end=max(t - 1.2, 0) / .26)
         elif q == "j0":
             pass
     return L.out(out, cols=cols, crop=crop, scale=scale, save=save)

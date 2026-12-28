@@ -298,7 +298,7 @@ private:
 	};
 	struct FX6Gate { uint32 Fk = 0, Id = 0; int32 Team = 0; float R = 1400.f, T0 = 0.f; bool bOwn = false; FVector Ct = FVector::ZeroVector, Fn = FVector::UpVector; };
 	struct FX6Pad { uint32 Id = 0, Frame = 0; int32 Team = 0; float Yaw = 0.f, HalfL = 300.f, HalfW = 300.f, SeenTw = 0.f, Lag = 0.f, T = 0.f, Arm = 0.f, End = 0.f, EndAt = 0.f, GoneTw = -1.f, HitT = -9.f, WhoTw = -9.f;
-	                FVector Ct = FVector::ZeroVector; FQuat Q = FQuat::Identity; FVector2D HitP = FVector2D::ZeroVector; TWeakObjectPtr<const class AXGearCCPawn> Who; };
+	                FVector Ct = FVector::ZeroVector; FQuat Q = FQuat::Identity; FVector2D HitP = FVector2D::ZeroVector; TWeakObjectPtr<const class AXGearCCPawn> Who, HitWho; };
 	TArray<FX6Gate> X6Gates;
 	TMap<uint32, FX6Pad> X6Pads;
 	TMap<uint64, FX2Inst> X6Insts;

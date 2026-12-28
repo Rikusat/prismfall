@@ -225,7 +225,7 @@ def make_x6(key, d):
         cu.set_editor_property("additional_outputs", ao)
     rgb = mask(m, cu, True, -700, 40, name)
     if lit:
-        for pin, prop, what in ((None, P.MP_BASE_COLOR, "基の色"), ("oNw", P.MP_NORMAL, "法線"), ("oRo", P.MP_ROUGHNESS, "粗さ"), ("oMe", P.MP_METALLIC, "金属"), ("oAo", P.MP_AMBIENT_OCCLUSION, "陰り"), ("oEm", P.MP_EMISSIVE_COLOR, "自分の光")):
+        for pin, prop, what in ((None, P.MP_BASE_COLOR, "基の色"), ("oNw", P.MP_NORMAL, "法線"), ("oRo", P.MP_ROUGHNESS, "粗さ"), ("oMe", P.MP_METALLIC, "金属"), ("oAo", P.MP_AMBIENT_OCCLUSION, "陰り"), ("oSp", P.MP_SPECULAR, "映り込みの強さ"), ("oEm", P.MP_EMISSIVE_COLOR, "自分の光")):
             con(rgb if pin is None else cu, pin or "", prop, name, what)
     else:
         con(rgb if d.get("raw") else G["times_expk"](m, rgb, name), "", P.MP_EMISSIVE_COLOR, name, "発光")
