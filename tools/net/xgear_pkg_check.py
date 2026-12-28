@@ -61,6 +61,7 @@ DIST_CLOSED = [
     # 🔴 RI1 段 1: VFX の刷新の見えの組の口（配る版 = 0 に固定）と、見えだけを出す口（開発の版だけ）
     ("xgear.CCFxRi", "閉じた口", 1), ("xgear.CCWallThin", "閉じた口", 1),   # RI1 段 1c: 壁の白い筋の口
     ("xgear.CCFxPlain", "閉じた口", 1), ("xgear.CCFxPool", "閉じた口", 1), ("xgear.CCFxPoolKeep", "閉じた口", 1),   # VFX の外しの回: 仮の見え・効果の部品の上限と、印のために残す席
+    ("xgear.CCFxR1", "閉じた口", 1), ("xgear.CCPanelAll", "閉じた口", 1), ("xgear.CCFxR1Skip", "外した計器", 1),   # VFX の本作成・1 回目: 新しい見え・だれでも踏める加速パネル / 描かない層（計器）
     ("xgear.CCRiDemo", "開発の版だけ", 0), ("xgear.CCRiDemoPin", "開発の版だけ", 0), ("xgear.CCRiDemoT", "開発の版だけ", 0), ("xgear.CCRiDemoLoop", "開発の版だけ", 0), ("xgear.CCRiDemoNeg", "開発の版だけ", 0), ("xgear.CCRiDemoFoe", "開発の版だけ", 0), ("xgear.CCRiDemoFwd", "開発の版だけ", 0), ("xgear.CCRiDemoFx", "開発の版だけ", 0), ("xgear.CCRiDemoOld", "開発の版だけ", 0), ("xgear.CCRiDemoAt", "開発の版だけ", 0), ("xgear.CCRiHealK", "開発の版だけ", 0),
     ("xgear.CCKillTest", "開発の版だけ", 0), ("xgear.CCKillTestFrom", "開発の版だけ", 0), ("xgear.CCKillTestNear", "開発の版だけ", 0),
     ("-XGearFrameRec=", "外した計器", 1), ("XGearExitSample", "外した計器", 1), ("XGearCvarWitness=", "外した計器", 1), ("XGearCvarWitnessLate=", "外した計器", 1),

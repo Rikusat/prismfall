@@ -2183,6 +2183,21 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 		AXGearCCPawn* Tu = Fu.Num() >= 3 ? ((Fu[1] == TEXT("me")) ? Me : (Fu[1] == TEXT("foe")) ? Foe : (Fu[1] == TEXT("ally")) ? Ally : nullptr) : nullptr;
 		if (Tu) { Tu->Sk.Ult = FMath::Clamp(FCString::Atof(*Fu[2]), 0.f, 100.f); UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ ult: %s の奥の手のたまりを %.0f に"), *Tu->NameTag, Tu->Sk.Ult); }
 	}
+	else if (What.StartsWith(TEXT("drv:")))
+	{
+		// 🔴 VFX の本作成・1 回目の撮るリグ（開発の版だけ）: drv:<foe|ally|me>:<前へ 0〜1>:<舵 −1〜1>:<ブースト 0/1>[:<自機の向きからの角 度>] = 仮の機体を走らせ続ける（加速の尾・パネルを踏む所の枚。止める = drv:foe:0:0:0）
+		TArray<FString> Fu;
+		What.ParseIntoArray(Fu, TEXT(":"), true);
+		AXGearCCPawn* Tu = Fu.Num() >= 5 ? ((Fu[1] == TEXT("me")) ? Me : (Fu[1] == TEXT("foe")) ? Foe : (Fu[1] == TEXT("ally")) ? Ally : nullptr) : nullptr;
+		if (Tu && !Tu->bDead)
+		{
+			Tu->bRigDriven = true;
+			if (Fu.Num() >= 6) { Tu->SetActorRotation(FRotator(0.f, Me->GetActorRotation().Yaw + FCString::Atof(*Fu[5]), 0.f), ETeleportType::TeleportPhysics); }
+			const float Th9 = FCString::Atof(*Fu[2]);
+			Tu->SetDrive(FMath::Clamp(Th9, 0.f, 1.f), FMath::Clamp(FCString::Atof(*Fu[3]), -1.f, 1.f), Th9 <= 0.f, FCString::Atoi(*Fu[4]) != 0);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ drv: %s を走らせる（前 %.2f・ブースト %d）"), *Tu->NameTag, Th9, FCString::Atoi(*Fu[4]));
+		}
+	}
 	else if (What.StartsWith(TEXT("en:")))
 	{
 		// 🔴 外しの回 確認部屋 ② のリグ（開発の版だけ）: en:<me|foe|ally>:<0〜100> = その機体の EN を置く（飛行の EN 切れを待たずに「着地を指す 5 秒」を出す）

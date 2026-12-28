@@ -57,6 +57,8 @@ def main():
         R.append((False, name4, "計器の行が無い = 空振り（%s）" % c))
     X = [int(m.group(1)) for m in (re.search(r"\[CC-X5\].*器が足りない (\d+)", l) for l in CL) if m]
     R.append((not X or max(X) == 0, "合格した見えの部品の器が足りる（後から来た機体の霜が欠けない）", "器が足りない 最大 %d（行 %d）" % (max(X), len(X)) if X else "🔸 未測定（[CC-X5] の行が無い）"))
+    Y = [int(m.group(1)) for m in (re.search(r"\[CC-X6\].*器が足りない (\d+)", l) for l in CL) if m]   # VFX の本作成・1 回目
+    R.append((not Y or max(Y) == 0, "本作成 1 回目の見え（防御崩し・衝撃と制圧 2 倍・加速パネル）の部品の器が足りる", "器が足りない 最大 %d（行 %d）" % (max(Y), len(Y)) if Y else "🔸 未測定（[CC-X6] の行が無い）"))
     for ok, name, got in R:
         print("  %s %s ｜ %s" % ("❌" if not ok else "🔸" if got.startswith("🔸") else "✅", name, got))
     ng = sum(1 for r in R if not r[0])
