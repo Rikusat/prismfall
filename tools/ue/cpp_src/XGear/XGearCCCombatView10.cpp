@@ -482,6 +482,49 @@ void AXGearCCCombatView::X6CapDraw(const AXGearCCPawn* P, FGapPawn& G, bool bOwn
 }
 
 // パネルの下の床の傾き（置いた時に 1 回・5 本の線）= 坂に置いた時も、薄い板が床に沿う。段の縁や穴に掛かる時は水平のまま
+// ════ 機体に付く見えを後で置く ════
+//   🔴 N-10: 見通しの門（bVis）は TickGap で見た物のまま。その後の刻みで透明になった・倒れた機体は描かない（前より 1 コマ早く消える）。6 m を越えて跳んだ機体（置き直し・瞬間移動）も、このコマは描かない = 跳んだ先を光で教えない
+void AXGearCCCombatView::X6LateAdd(const AXGearCCPawn* P, bool bVis, bool bOwn, bool bCap, float Age, float Rem, float Bl, const FLinearColor& Tc)
+{
+	if (!P) { return; }
+	if (!X6LateH.IsValid()) { X6LateH = FWorldDelegates::OnWorldPostActorTick.AddUObject(this, &AXGearCCCombatView::X6Late); }
+	FX6Late& L = X6LateQ.AddDefaulted_GetRef();
+	L.P = P; L.At = P->GetActorLocation(); L.bVis = bVis; L.bOwn = bOwn; L.bCap = bCap; L.Age = Age; L.Rem = Rem; L.Bl = Bl; L.Tc = Tc;
+}
+
+void AXGearCCCombatView::X6Late(UWorld* W, ELevelTick Type, float Dt)
+{
+	if (!W || W != GetWorld() || (X6LateQ.Num() == 0 && Glows.Num() == 0)) { return; }
+	TRACE_CPUPROFILER_EVENT_SCOPE(XG_CV_X6Late);
+	const float Tw = float(W->GetTimeSeconds());
+	const int32 Lt = XGearCCCfg::LocalTeam(W);
+	FVector CamP = FVector::ZeroVector; FRotator CamR = FRotator::ZeroRotator;
+	if (const APlayerController* PC = W->GetFirstPlayerController()) { PC->GetPlayerViewPoint(CamP, CamR); }
+	for (const FX6Late& L : X6LateQ)
+	{
+		const AXGearCCPawn* P = L.P.Get();
+		FGapPawn* G = P ? GapP.Find(P) : nullptr;
+		if (!G) { continue; }
+		const bool bV = L.bVis && !P->bDead && !P->IsLookGone() && (L.bOwn || FVector::DistSquared(P->GetActorLocation(), L.At) < FMath::Square(600.f));
+		if (!L.bCap) { X6PawnTick(P, *G, bV, L.bOwn, Tw, CamP, CamR, Lt); }
+		else if (bV) { X6CapDraw(P, *G, L.bOwn, Tw, L.Age, L.Rem, L.Bl, L.Tc, CamP); }
+	}
+	X6LateQ.Reset();
+	// 当たった所の白い光（機体の写し）も、船体の今の場所へ（押し飛ばされる間、1 コマ前の場所に白い殻が残って見えた）。口 0 = 前のまま
+	if (GFxR1 != 0)
+	{
+		for (const FGlow& G : Glows)
+		{
+			UStaticMeshComponent* C = GlowPool.IsValidIndex(G.Comp) ? GlowPool[G.Comp].Get() : nullptr;
+			const AXGearCCPawn* P = G.P.Get();
+			if (!C || !P || !P->Body || !C->IsVisible()) { continue; }
+			const FTransform Bt = P->Body->GetComponentTransform();
+			if (C->GetComponentTransform().Equals(Bt, 1.e-3f)) { continue; }
+			C->SetWorldTransform(Bt);
+			if (UMaterialInstanceDynamic* Gm = GlowMids.IsValidIndex(G.Comp) ? GlowMids[G.Comp].Get() : nullptr) { const FVector Hw = Bt.TransformPosition(G.HitLocal); Gm->SetVectorParameterValue(TEXT("Hit"), FLinearColor(float(Hw.X), float(Hw.Y), float(Hw.Z), 0.f)); }
+		}
+	}
+}
 static void X6Plane(UWorld* W, const FVector& Ct, float YawDeg, float HalfL, float HalfW, float& OutZ, FVector& OutN)
 {
 	FCollisionObjectQueryParams Obj; Obj.AddObjectTypesToQuery(ECC_WorldStatic);

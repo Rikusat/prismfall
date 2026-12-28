@@ -529,7 +529,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 			//   🔴 網の監査 2 巡目 気づき 1: 霜の状態だけは、透明の間も旗のまま進める（描くのは bVis で止まる）。前は透明の間の旗を 0 と読み、透明が解けた本物だけ霜が 0 から伸び直した = 分身と見分けられた
 			const uint16 RimeSt = (XGearCCFx2::RiVfxSkip() & 131072) != 0 ? St : (P->bDead ? uint16(0) : P->StatusBits);   // 131072 = 前の作り（陰性対照・開発の版だけ）
 			const bool bRime = DrawX5Rime(P, G, (RimeSt & 128) != 0 && !(RimeSt & 1), bVis, bOwn, Tw, CamP);
-			X6PawnTick(P, G, bVis, bOwn, Tw, CamP, CamR, Lt);   // 🔴 VFX の本作成・1 回目: 構え・破甲・加速の尾（XGearCCCombatView10.cpp）
+			X6LateAdd(P, bVis, bOwn);   // 🔴 VFX の本作成・1 回目: 構え・破甲・加速の尾（XGearCCCombatView10.cpp の X6PawnTick）= 全員の刻みとカメラの後に置く
 			const bool bR1A = X6On(1), bR1C = X6On(4);           // 新しい見えで受け持った = 下の前の見えは描かない
 			if (bVis)
 			{
@@ -1327,7 +1327,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 				// 🔴 r2: 足元の細い二重の輪は衝撃の輪と同じ形で「何の効果か・あと何秒か読めない」（批評）= 機体の周りを速く回る結晶 2 つ（= × 2）と弧の尾・残り 25% で瞬く
 				const float Bl = (Rem < 0.25f) ? (0.35f + 0.65f * float(FMath::Frac(Tw * 5.f) > 0.5f)) : 1.f;
 				const float Rr = 175.f;
-				if (X6On(2)) { X6CapDraw(P, Gp, P == Me, Tw, Skill::ImpactCapSec - (GapCapUntil[t] - NowS), GapCapUntil[t] - NowS, Bl, Tc, CamP); ++NGap[18]; continue; }   // 🔴 VFX の本作成・1 回目
+				if (X6On(2)) { X6LateAdd(P, true, P == Me, true, Skill::ImpactCapSec - (GapCapUntil[t] - NowS), GapCapUntil[t] - NowS, Bl, Tc); ++NGap[18]; continue; }   // 🔴 VFX の本作成・1 回目
 				if (bPl)
 				{
 					// 🔴 外しの回 9: 足元の輪（細い輪 + その上を速く回る短い弧 2 本 + 昇る筋。最後の 1/4 は瞬く = 前の見えと同じ合図）

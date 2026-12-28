@@ -328,6 +328,12 @@ private:
 	void X6PawnTick(const AXGearCCPawn* P, FGapPawn& G, bool bVis, bool bOwn, float Tw, const FVector& CamP, const FRotator& CamR, int32 LocalTeam);
 	void X6Floor(FX6Pawn& X, const FVector& Vp, float HalfZ, float Dt);                            // 足元の床の高さと傾き（1 フレームに 1 回）
 	void X6CapDraw(const AXGearCCPawn* P, FGapPawn& G, bool bOwn, float Tw, float Age, float Rem, float Bl, const FLinearColor& Tc, const FVector& CamP);
+	// 機体に付く見えは、全員の刻みとカメラが済んだ後に置く（この部品の刻みは機体より先 = ここで置くと 1 コマ前の場所に出て、速い機体ほど後ろへずれた: 33 m/s で 55 cm = 推進口から噴きが離れ、割れ目が船体から浮いた）
+	struct FX6Late { TWeakObjectPtr<const class AXGearCCPawn> P; FVector At = FVector::ZeroVector; bool bVis = false, bOwn = false, bCap = false; float Age = 0.f, Rem = 0.f, Bl = 1.f; FLinearColor Tc = FLinearColor::White; };
+	TArray<FX6Late> X6LateQ;
+	FDelegateHandle X6LateH;
+	void X6LateAdd(const AXGearCCPawn* P, bool bVis, bool bOwn, bool bCap = false, float Age = 0.f, float Rem = 0.f, float Bl = 1.f, const FLinearColor& Tc = FLinearColor::White);
+	void X6Late(UWorld* W, enum ELevelTick Type, float Dt);
 	void TickX6();
 	int32 NTn3[3] = { 0, 0, 0 };   // 🔴 tune3: 描いた回り（0 = ドームの新しい見え / 1 = 加速パネル 案 A / 2 = 案 B）= 証人
 	void GapApplyCanopy(UMaterialInstanceDynamic* Md, const FVector& Center);
