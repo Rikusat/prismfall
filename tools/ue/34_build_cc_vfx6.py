@@ -156,7 +156,7 @@ def x6_meshes(names):
 
 # 背景の色（ほかの透ける物より前に写した画面）を o 画素（縦 1080 の画面で）ずらして読む。式の色には後で露出の倍率が掛かるので、先に割っておく
 SCNDEF = ("#define SVP6 (Parameters.SvPosition.xy)\n"
-          "#define SCN6(o) (DecodeSceneColorForMaterialNode(clamp(SvPositionToBufferUV(Parameters.SvPosition) + (o) * (ResolvedView.ViewSizeAndInvSize.y / 1080.0) * View.BufferSizeAndInvSize.zw, View.BufferBilinearUVMinMax.xy, View.BufferBilinearUVMinMax.zw)) / max(Exk6, 1e-4))\n")
+          "#define SCN6(o) (DecodeSceneColorForMaterialNode(clamp(SvPositionToBufferUV(Parameters.SvPosition) + (o) * (ResolvedView.ViewSizeAndInvSize.y / 1080.0) * View.BufferSizeAndInvSize.zw, View.BufferBilinearUVMinMax.xy, View.BufferBilinearUVMinMax.zw)) / max(Exk6 * GN6, 1e-4))\n")
 SVPDEF = "#define SVP6 (Parameters.SvPosition.xy)\n"
 
 
@@ -166,7 +166,7 @@ def x6_custom(m, d, name, code, inputs, out_type, x, y, desc, prelude):
     scn = px and "SCN6(" in code
     if scn and not d.get("scn"):
         raise RuntimeError(f"🔴 {name}: 背景の色を読むのに scn=True が無い")
-    head = SCNDEF if scn else (SVPDEF if px and "SVP6" in code else "")
+    head = "#define GN6 %.4f\n" % (1.0 if d.get("raw") else GAIN6) + SCNDEF if scn else (SVPDEF if px and "SVP6" in code else "")
     tex = list(d.get("tex", [])) if px else []
     names = list(inputs) + list(d.get("params", {})) + list(d.get("vparams", {})) + tex + (["Exk6", "Scn6"] if scn else [])
     body = G["XS"]["PRELUDE"] + " " + prelude + " " + code
@@ -196,6 +196,16 @@ def x6_custom(m, d, name, code, inputs, out_type, x, y, desc, prelude):
         sc = ex(m, unreal.MaterialExpressionSceneColor, x - 500, yy)
         link(sc, "", cu, "Scn6", name)
     return cu
+
+
+GAIN6 = float(X6S["GAIN6"])      # 自分の光の倍率（露出の倍率 ExpK とは別・数の出どころは x6_shaders.py）
+
+
+def gain6(m, src, name):
+    mu = ex(m, unreal.MaterialExpressionMultiply, 200, 860)
+    link(src, "", mu, "A", name)
+    mu.set_editor_property("const_b", GAIN6)
+    return mu
 
 
 def make_x6(key, d):
@@ -228,7 +238,7 @@ def make_x6(key, d):
         for pin, prop, what in ((None, P.MP_BASE_COLOR, "基の色"), ("oNw", P.MP_NORMAL, "法線"), ("oRo", P.MP_ROUGHNESS, "粗さ"), ("oMe", P.MP_METALLIC, "金属"), ("oAo", P.MP_AMBIENT_OCCLUSION, "陰り"), ("oSp", P.MP_SPECULAR, "映り込みの強さ"), ("oEm", P.MP_EMISSIVE_COLOR, "自分の光")):
             con(rgb if pin is None else cu, pin or "", prop, name, what)
     else:
-        con(rgb if d.get("raw") else G["times_expk"](m, rgb, name), "", P.MP_EMISSIVE_COLOR, name, "発光")
+        con(rgb if d.get("raw") else G["times_expk"](m, gain6(m, rgb, name), name), "", P.MP_EMISSIVE_COLOR, name, "発光")
         nf = d.get("nf") or (70.0, 150.0)
         al = mask(m, cu, False, -700, 220, name)
         if d.get("vel"):
@@ -276,7 +286,7 @@ def main():
     for key in (want["MATS"] or ([] if some else list(mats))):
         d = mats[key]
         path = f"{DIR}/M_X2_{key}_N"
-        ks = ksha(BASE_MAT, key, json.dumps(d, sort_keys=True, ensure_ascii=False, default=str))
+        ks = ksha(BASE_MAT, "GAIN6=%r" % GAIN6, key, json.dumps(d, sort_keys=True, ensure_ascii=False, default=str))
         if same(path, ks, "材"):
             continue
         make_x6(key, d)

@@ -81,7 +81,10 @@ class Look6(L5.Look5):
             return super()._shader(key)
         r = x2_look.Look._shader(s, key); q = r[0]; k = "float4 MatFn("; sg = "float4 PSMain(VO i, bool ff : SV_IsFrontFace) : SV_Target {"; so = "PO PSMain(VO i, bool ff : SV_IsFrontFace) { PO o;"; assert q.count(k) == 1 and (q.count(sg) == 1 or q.count(so) == 1)
         h = SDM + ("#define SCN6(o) (pow(max(%s.SampleLevel(Smp, clamp((g_sp5 + (o) * %.4f) / float2(%d.0, %d.0), 0.001, 0.999), 0).rgb, 0.0), 4.0) * (10.0 / g_ex6))\n" % (BGN, s.H * s.ss / 1080.0, s.W * s.ss, s.H * s.ss) if PV6[key].get("scn") else "")
-        q = q.replace(k, h + k).replace(sg, sg + " g_sp5 = i.sp.xy; g_fw6 = normalize(VP3.xyz); g_ex6 = MISC.w;").replace(so, so + " g_sp5 = i.sp.xy; g_fw6 = normalize(VP3.xyz); g_ex6 = MISC.w;"); return (L5.PRE + q,) + tuple(r[1:])
+        e6 = "MISC.w" if PV6[key].get("raw") or PV6[key].get("lit6") else "min(MISC.w, 0.595)"      # 自分の光だけの材 = 露出の倍率 ExpK が昼も夜も同じ明るさにそろえる（実機の倍率 GAIN6 はこの明るさに合わせた数）
+        if e6 != "MISC.w":
+            w6 = "r.rgb = r.rgb * MISC.w;"; assert q.count(w6) == 1; q = q.replace(w6, "r.rgb = r.rgb * %s;" % e6)
+        q = q.replace(k, h + k).replace(sg, sg + " g_sp5 = i.sp.xy; g_fw6 = normalize(VP3.xyz); g_ex6 = %s;" % e6).replace(so, so + " g_sp5 = i.sp.xy; g_fw6 = normalize(VP3.xyz); g_ex6 = MISC.w;"); return (L5.PRE + q,) + tuple(r[1:])
 
     def m6(s, nm):
         if nm not in s.meshes:
