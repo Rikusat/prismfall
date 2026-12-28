@@ -328,7 +328,8 @@ void AXGearCCCombatView::X6PawnTick(const AXGearCCPawn* P, FGapPawn& G, bool bVi
 		}
 		const float Pl = (0.9f * FMath::Exp(-FMath::Max(Age - 0.04f, 0.f) / 0.12f) + 0.30f * (1.f - Cl)) * P2;
 		X6Draw(LPool, K6(Id, 10), TEXT("X5Quad"), TEXT("X6Pool_N"), FTransform(Tilt, FVector(Hw.X, Hw.Y, X.Fz) + X.Fn * 1.1f, FVector(1.9f, 1.9f, 1.f)), Vio6, Pl, 0.f, 1.f, 1.f, 1.f, -2);
-		if (Sz < 2.2f) { X6Lamp(K6(Id, 11), Hw + Nw * 34.f, FLinearColor(0.42f, 0.16f, 1.f), 46.f * FMath::Exp(-FMath::Max(Age - 0.03f, 0.f) / 0.06f), 420.f);      // 当たった瞬間だけ（長く残すと船体の広い面が藤色の塗りに見える） }
+		// 当たった瞬間だけ（長く残すと船体の広い面が藤色の塗りに見える）
+		if (Sz < 2.2f) { X6Lamp(K6(Id, 11), Hw + Nw * 34.f, FLinearColor(0.42f, 0.16f, 1.f), 46.f * FMath::Exp(-FMath::Max(Age - 0.03f, 0.f) / 0.06f), 420.f); }
 	}
 
 	// ── C 加速の尾: 翼の後ろへ流れる光 2 本 + 薄い空気の揺れ（速いほど長い = 前の見えと同じ式。曲がる時は、通ってきた道に沿う）──
