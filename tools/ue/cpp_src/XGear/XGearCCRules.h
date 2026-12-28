@@ -133,7 +133,7 @@ private:
 	void LogTune(const TCHAR* Why);
 	void TryPlacePanel(AXGearCCPawn* P, bool bCan);   // 🔴 docs/78 §5z-15: サポートの Q = 加速パネル（区画の種類 7）
 	void TickPanels();                                // 踏んだ味方（と分身）に加速
-	void AddPanel(int32 Team, const FVector& Pos, float YawDeg, float LifeSec, AXGearCCPawn* Owner);   // 区画の種類 7 を 1 枚足す（区画の連れの並びも一緒に = 書くのは XGearCCSkills.cpp だけ）
+	void AddPanel(int32 Team, const FVector& Pos, float YawDeg, float LifeSec, AXGearCCPawn* Owner, bool bAll = false);   // bAll = 敵も踏める（品の 2 つの道だけ・Rb 2026-12-28 23:27）。区画の種類 7 を 1 枚足す（区画の連れの並びも一緒に = 書くのは XGearCCSkills.cpp だけ）
 	int32 TunePanelsMade = 0, TunePanelRejects = 0, TunePanelSteps = 0, TunePanelDrops = 0;   // 計器: 置いた・置けなかった・踏まれた回数・4 枚目で消えた
 	// 🔴 docs/78 §5z-15: 衛星攻撃（オペレーターの奥の手・ビット 8）= 撃っている最中の束（サーバーだけ = 対象の一覧は配らない）
 	struct FBarrage
@@ -357,4 +357,9 @@ private:
 	int32 RdmCfgWant() const;                                     // 値段の組（出撃の前と、ストアの最初の回りが同じ式）
 	int32 RdmPreShow(int32 Ri);                                   // 出撃の後に初めに置く枠を、持ち主だけの欄へ先に見せる（規則の控え RdmS は触らない）。返り = 書いた後に欄が 0 でない機体の数
 	int32 PreRi = 0; bool bPreSaid = false;                       // PreRi = 秒読みの間に配った口（0 = 配っていない）
+	// 🔴 VFX の本作成 1 回目の追記（Rb 2026-12-28 23:27・口 xgear.CCPanelAll）: 敵が置いた加速パネルを踏んだ回数の記録（サーバーだけ・規則は変えない）。敵も踏めるパネルを 1 枚も置いていない試合では動かない（行も出さない）
+	void TickPanelFoe();                                          // 敵の物を踏んで加速が始まった機体を 1 行ずつ出す（運動の計器 PanFoeEnters の増えを読む）
+	void LogPanelFoe(const TCHAR* Why);                           // まとめの 1 行
+	int32 PanAllMade = 0;                                         // 敵も踏めるパネルを置いた枚数
+	int32 PanFoeN[2] = { 0, 0 }, PanFoeRefillN[2] = { 0, 0 };     // 敵の物を踏んで [0 本物 / 1 影分身・ミラージュの分身] 加速が始まった / 加速の残りが半分を切ってから満へ戻った
 };

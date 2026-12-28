@@ -1384,6 +1384,7 @@ FORCENOINLINE float UXGearCCMovement::PanelFactor(float Dt)
 		// 🔴 tune3（docs/78 §5z-20）: 踏んだ瞬間が最大・減速の形で戻る。上に居ても満に戻さない。残りが半分を切ってから踏めば満へ戻る
 		if (bOn && PanT <= PanSecIn * 0.5f)
 		{
+			if (NPanFoe > 0) { PanNoteFoe(L0, Tc); }   // 記録だけ（Rb 2026-12-28 23:27）
 			if (PanT <= 0.f)
 			{
 				++PanEnters;
@@ -1409,6 +1410,7 @@ FORCENOINLINE float UXGearCCMovement::PanelFactor(float Dt)
 	{
 		if (PanT <= 0.f)
 		{
+			if (NPanFoe > 0) { PanNoteFoe(L0, Tc); }   // 記録だけ（Rb 2026-12-28 23:27）
 			++PanEnters;
 			if (ExtT <= 0.f)
 			{
@@ -1421,6 +1423,26 @@ FORCENOINLINE float UXGearCCMovement::PanelFactor(float Dt)
 	else { PanT = FMath::Max(0.f, PanT - Dt); }
 	if (PanT > 0.f) { ++PanSteps; return PanKIn; }
 	return 1.f;
+}
+
+// 🔴 Rb 2026-12-28 23:27: 今 踏んで加速が始まった（か、満へ戻る）パネルが相手チームの物なら数える = 記録だけ（速さ・向き・長さには触らない）。
+//    どれを踏んだかは PanelFactor と同じ順・同じ式（自分で置いた所が先・次に配られた区画の並び）。相手の物が運動に入っていない時は呼ばれない
+FORCENOINLINE void UXGearCCMovement::PanNoteFoe(const FVector& L0, double Tc)
+{
+	if (PanOwnT > 0.f)
+	{
+		const float Yr = FMath::DegreesToRadians(PanOwnYaw), Cy = FMath::Cos(Yr), Sy = FMath::Sin(Yr);
+		const float Dx = float(L0.X) - PanOwnX, Dy = float(L0.Y) - PanOwnY;
+		if (FMath::Abs(Dx * Cy + Dy * Sy) <= PanOwnHalfLenCm && FMath::Abs(-Dx * Sy + Dy * Cy) <= PanOwnHalfWCm) { return; }
+	}
+	for (int32 i = 0; i < NPan; ++i)
+	{
+		if (Tc < double(PanStartS[i]) + double(PanArmS) || FMath::Abs(float(L0.Z) - PanZCm[i]) > PanTopCm) { continue; }
+		const FVector2D Rel = FVector2D(L0.X, L0.Y) - PanCm[i];
+		if (FMath::Abs(float(FVector2D::DotProduct(Rel, PanDirW[i]))) > PanHalfLenCm[i] || FMath::Abs(float(FVector2D::DotProduct(Rel, FVector2D(-PanDirW[i].Y, PanDirW[i].X)))) > PanHalfWCm[i]) { continue; }
+		if (PanFoe[i]) { if (PanT <= 0.f) { ++PanFoeEnters; } else { ++PanFoeRefills; } }
+		return;
+	}
 }
 
 // 🔴 RI1 段 5b A-1（DESIGN_ri1.md §16.20 A-1・J）: 品の加速パネル（V）の先読み = 押した刻みに、両側が同じ位置と向きを「自分で置いた所」（PanOwnX / Y / Yaw・PanOwnT）として書く。

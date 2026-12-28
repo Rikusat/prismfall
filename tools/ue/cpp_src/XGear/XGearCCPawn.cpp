@@ -3449,8 +3449,8 @@ void AXGearCCPawn::TickNet(float Dt)
 			Move->NetV0WinMax = 0.f;
 			UE_LOG(LogTemp, Warning, TEXT("[CC-NETQ] 自機 %s ｜ この窓: いちばん長いフレーム %.1f ms・50 ms を越えたフレーム %d ｜ 累計: 1 フレームの上限（12 刻み）を越えて作らなかった入力 %lld・わざと止めた %d 回"),
 			       *GetName(), Move->CliFrameMaxMs, Move->CliFrameOver50, Move->NetStepCapped, Move->CliHitchDone);
-						UE_LOG(LogTemp, Warning, TEXT("[CC-TUNE] 自機 %s の加速パネル（累計・踏み直しの刻みも数える）: 踏んだ %d 回・加速していた刻み %lld・踏んだ瞬間に速さを上げた %d 回 ｜ 形 %d（1 = 踏んだ瞬間が最大）・長さ %.2f 秒"),
-						       *GetName(), Move->PanEnters, Move->PanSteps, Move->PanSnaps, Move->bPanShort ? 1 : 0, Move->PanSecIn);
+						UE_LOG(LogTemp, Warning, TEXT("[CC-TUNE] 自機 %s の加速パネル（累計・踏み直しの刻みも数える）: 踏んだ %d 回・加速していた刻み %lld・踏んだ瞬間に速さを上げた %d 回 ｜ 形 %d（1 = 踏んだ瞬間が最大）・長さ %.2f 秒 ｜ うち敵の物 %d 回（満へ戻った %d 回）・いま運動に入っている %d 枚（敵の物 %d）"),
+						       *GetName(), Move->PanEnters, Move->PanSteps, Move->PanSnaps, Move->bPanShort ? 1 : 0, Move->PanSecIn, Move->PanFoeEnters, Move->PanFoeRefills, Move->NPan, Move->NPanFoe);
 			Move->ResetNetQWindow();
 			Move->NetCorrWinMaxCm = 0.f;
 			Move->NetErrWinMaxCm = 0.f;
@@ -3636,14 +3636,14 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 	{
 		Move->NRoad = 0;
 		Move->NWave = 0;
-		// 🔴 docs/78 §5z-17（ビット 128）: 加速パネル（区画の種類 7・味方の物）を運動へ入れる = 刻みの中で両側が同じ判定をする。数は機体が入れる（運動は cvar を読まない）
+		// 🔴 docs/78 §5z-17（ビット 128）: 加速パネル（区画の種類 7・味方の物 + 敵も踏める物〔Rb 2026-12-28 23:27〕）を運動へ入れる = 刻みの中で両側が同じ判定をする。数は機体が入れる（運動は cvar を読まない）
 		{
 			const int32 TbP = XGearCCCfg::TuneOf(GetWorld());
 			Move->bPanTune = (TbP & 128) != 0 && (TbP & 32) != 0;
 			Move->bPanRole = (RoleIdx == 2) && (MaxHP > 0.f) && (XGearCCCfg::RiOf(GetWorld()) & 2) == 0;   // 🔴 RI1 段 2: 口 2 = サポートの Q は回復の弾（加速パネルの先読みを切る = 配られた値で両側が同じ）
 			// 🔴 RI1 段 5b A-1（J の F9・L5）: 品の加速パネル（V）の先読み = ビット 128 と 32・口 16 と 32・サポート・Q が加速パネルでない（口 2 が入 = 製品の形）。口 2 が切 = Q が同じ欄を使う = V は前の道（規則が置く）
 			Move->bPanVOn = Move->bPanTune && !Move->bPanRole && (RoleIdx == 2) && (MaxHP > 0.f) && (XGearCCCfg::RiOf(GetWorld()) & 48) == 48 && UXGearCCMovement::PanVBug == 0;   // 🔴 実装の監査 1 巡目 後で 4: 口 16（ストア）も見る = 口 16 を途中で切った時に、規則の確かめ（TickRedeem）の無い先読みを残さない
-			Move->NPan = 0;
+			Move->NPan = 0; Move->NPanFoe = 0;
 			if (Move->bPanTune)
 			{
 				Move->PanKIn = XGearCCCfg::AltP(TEXT("PanelK"), Tune::PanelK2);
@@ -3682,7 +3682,9 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 			{
 				for (const FXGearCCField& Fd : GSr->Fields)
 				{
-					if (Fd.Kind != 7 || int32(Fd.Team) != Team || Move->NPan >= 4) { continue; }
+					if (Fd.Kind != 7 || Move->NPan >= UXGearCCMovement::PanSlots) { continue; }
+					const bool bPanMine = int32(Fd.Team) == Team;
+					if (!bPanMine && Fd.FoePct <= 100) { continue; }   // 🔴 Rb 2026-12-28 23:27: 敵の物は、配られた敵の倍率が 100 を越える時だけ踏める（規則が置く時に決める = 口 xgear.CCPanelAll。手元はこの配られた値だけを読む）
 					const float Yr = FMath::DegreesToRadians(Fd.Yaw);
 					const int32 i = Move->NPan++;
 					Move->PanCm[i] = FVector2D(Fd.Pos.X, Fd.Pos.Y);
@@ -3691,7 +3693,9 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 					Move->PanHalfWCm[i] = Fd.R * 100.f;
 					Move->PanZCm[i] = float(Fd.Pos.Z);
 					Move->PanStartS[i] = Fd.StartTime;
-					if (i == 0) { Move->PanKIn = float(Fd.AllyPct) / 100.f; }   // 配られた倍率（サーバーの上書きが手元へ届く道）
+					Move->PanFoe[i] = !bPanMine;
+					if (!bPanMine) { ++Move->NPanFoe; }
+					if (i == 0) { Move->PanKIn = float(bPanMine ? Fd.AllyPct : Fd.FoePct) / 100.f; }   // 配られた倍率（サーバーの上書きが手元へ届く道）
 				}
 			}
 			// 🔴 監査 β §5t 判-3（CC の推し）: 自陣の拠点の区画の中の機体は進む壁に押されない（道・アンカーと同じ = 拠点は守られる）= 押せない所なので壁はそこで止まる。

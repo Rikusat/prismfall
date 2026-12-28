@@ -1380,7 +1380,7 @@ void UXGearCCRules::TickBarrages()
 }
 
 // 🔴 docs/78 §5z-15: 加速パネル（区画の種類 7）を 1 枚足す。区画の連れの並び（FieldOwners・FieldHP）も一緒に足す = 書く所はこのファイルだけ（網の線 N-1）
-void UXGearCCRules::AddPanel(int32 Team, const FVector& Pos, float YawDeg, float LifeSec, AXGearCCPawn* Owner)
+void UXGearCCRules::AddPanel(int32 Team, const FVector& Pos, float YawDeg, float LifeSec, AXGearCCPawn* Owner, bool bAll)
 {
 	if (!GS) { return; }
 	FXGearCCField Fd;
@@ -1393,7 +1393,8 @@ void UXGearCCRules::AddPanel(int32 Team, const FVector& Pos, float YawDeg, float
 	Fd.Kind = 7;
 	Fd.Team = int8(Team);
 	Fd.AllyPct = uint8(FMath::Clamp(FMath::RoundToInt(XGearCCCfg::AltP(TEXT("PanelK"), ((RTune & 128) != 0) ? Tune::PanelK2 : Tune::PanelK) * 100.f), 1, 250));
-	Fd.FoePct = 100;
+	Fd.FoePct = bAll ? Fd.AllyPct : uint8(100);   // 🔴 Rb 2026-12-28 23:27: 敵も踏める = 敵の倍率を味方と同じに（配る欄 = 手元も同じ値を読んで先読みする）。100 = 敵には何も起きない = 前の規則
+	if (bAll) { ++PanAllMade; }
 	GS->Fields.Add(Fd);
 	GS->ForceNetUpdate();
 	FieldOwners.Add(Owner);
@@ -1439,7 +1440,7 @@ void UXGearCCRules::RdmPlacePanel(AXGearCCPawn* P)
 	const FVector L = P->GetActorLocation();
 	const float Yaw = float(P->GetActorRotation().Yaw);
 	PanelCapDrop(P->Team);
-	AddPanel(P->Team, L, Yaw, Tune::PanelLifeSec, P);
+	AddPanel(P->Team, L, Yaw, Tune::PanelLifeSec, P, XGearCCCfg::PanelAll() != 0);   // 🔴 Rb 2026-12-28 23:27: 品の道 = 敵も味方も踏める
 	if (UXGearCCMovement* M = P->Move) { M->PanOwnX = float(L.X); M->PanOwnY = float(L.Y); M->PanOwnYaw = Yaw; M->PanOwnT = M->PanOwnHoldS; }
 	++TunePanelsMade; ++RdmPanN;
 	const FVector2D Mp = P->MapXY();
@@ -1456,7 +1457,7 @@ void UXGearCCRules::RdmPanelStepPlace(AXGearCCPawn* P)
 	const FVector Ln = P->GetActorLocation();
 	const FVector L(M->PanOwnX, M->PanOwnY, Ln.Z);
 	PanelCapDrop(P->Team);
-	AddPanel(P->Team, L, M->PanOwnYaw, Tune::PanelLifeSec, P);
+	AddPanel(P->Team, L, M->PanOwnYaw, Tune::PanelLifeSec, P, XGearCCCfg::PanelAll() != 0);   // 🔴 Rb 2026-12-28 23:27: 品の道 = 敵も味方も踏める
 	M->PanUndoStep = -1;   // 置けた = この押しの控えは要らない
 	++TunePanelsMade; ++RdmPanN; ++RdmPanVN;
 	const FVector2D Mp = UXGearCCBoard::WorldToMap(L);
@@ -1555,6 +1556,34 @@ void UXGearCCRules::TickPanels()
 			break;
 		}
 	}
+}
+
+// 🔴 VFX の本作成 1 回目の追記（Rb 2026-12-28 23:27）: 敵が置いた加速パネルを踏んだ所の記録 = 運動の計器（PanFoeEnters・サーバーの刻み）の増えを 1 回りに 1 度読む。
+//    規則・運動・見えは変えない（数えと記録だけ）。呼ぶ側が「敵も踏めるパネルを 1 枚でも置いた」を見てから呼ぶ = 口 xgear.CCPanelAll 0 の試合はここを通らない
+void UXGearCCRules::TickPanelFoe()
+{
+	UWorld* W = GetWorld();
+	if (!W) { return; }
+	for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
+	{
+		AXGearCCPawn* P = *It;
+		UXGearCCMovement* M = P->Move;
+		if (!M || (M->PanFoeEnters == M->PanFoeNoted[0] && M->PanFoeRefills == M->PanFoeNoted[1])) { continue; }
+		const int32 k = P->bIsDecoy ? 1 : 0, Ne = M->PanFoeEnters - M->PanFoeNoted[0], Nr = M->PanFoeRefills - M->PanFoeNoted[1];
+		M->PanFoeNoted[0] = M->PanFoeEnters; M->PanFoeNoted[1] = M->PanFoeRefills;
+		PanFoeN[k] += Ne; PanFoeRefillN[k] += Nr;
+		if (PanFoeN[0] + PanFoeN[1] + PanFoeRefillN[0] + PanFoeRefillN[1] > 400) { continue; }
+		const FVector2D Mp = P->MapXY();
+		UE_LOG(LogTemp, Warning, TEXT("[CC-PANFOE] t=%.2f 敵の加速パネルを踏んだ: %s〔%s・役 %d・チーム %d%s〕%s（盤面 %.1f, %.1f・前向きの速さ %.1f m/s・加速の残り %.2f 秒・透明 %d）｜ 通し 加速が始まった 本物 %d・分身 %d ／ 残りが半分を切ってから満へ 本物 %d・分身 %d"), MatchT(), *P->GetName(), *P->NameTag, P->RoleIdx, P->Team,
+		       k ? TEXT("・分身") : TEXT(""), Ne > 0 ? TEXT("加速が始まった") : TEXT("満へ戻った"), Mp.X, Mp.Y, M->FwdSpeedMps, M->PanT, P->IsCloaked() ? 1 : 0, PanFoeN[0], PanFoeN[1], PanFoeRefillN[0], PanFoeRefillN[1]);
+	}
+}
+
+void UXGearCCRules::LogPanelFoe(const TCHAR* Why)
+{
+	int64 EnAll = 0;
+	for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It) { if (It->Move && !It->bIsDecoy) { EnAll += It->Move->PanEnters; } }
+	UE_LOG(LogTemp, Warning, TEXT("[CC-PANFOE] まとめ（%s）: 敵も踏めるパネルを置いた %d 枚 ｜ 加速が始まった 本物 %lld 回（自分・味方・敵の物の全部）・うち敵の物 %d 回（満へ戻った %d 回）｜ 影分身・ミラージュの分身が敵の物を踏んだ %d 回（満へ戻った %d 回）"), Why, PanAllMade, EnAll, PanFoeN[0], PanFoeRefillN[0], PanFoeN[1], PanFoeRefillN[1]);
 }
 
 // 🔴 docs/78 §5z-15・§5z-16: 機体とスキルの調整の計器（試合の終わりに 1 行）

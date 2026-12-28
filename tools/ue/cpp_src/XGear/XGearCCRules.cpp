@@ -284,6 +284,7 @@ void UXGearCCRules::EndMatch(const TCHAR* Why)
 	LogFF(TEXT("試合の終わり"));
 	Log5t(TEXT("試合の終わり"));   // 🔴 docs/78 §5t の計器
 	LogTune(TEXT("試合の終わり"));   // 🔴 docs/78 §5z-15 の計器
+	if (PanAllMade > 0) { LogPanelFoe(TEXT("試合の終わり")); }   // 🔴 Rb 2026-12-28 23:27: 敵の加速パネルを踏んだ回数
 	if ((RRi & 7) != 0) { LogRi(TEXT("試合の終わり")); }   // 🔴 RI1 段 2 の計器
 	if ((RRi & 8) != 0 || ShGrantN > 0) { LogShield(TEXT("試合の終わり")); }   // 🔴 RI1 段 3 の計器と記録 M4
 	if ((RRi & 16) != 0) { LogRdm(TEXT("試合の終わり")); }   // 🔴 RI1 段 4 の記録 M1・M2・M3・M8・M12
@@ -2894,6 +2895,7 @@ void UXGearCCRules::Tick(float Dt)
 #endif
 	TickTabRows();         // 🔴 docs/78 §5k-3: 試合中の得点表
 	TickSpotted();         // 🔴 段 6 ③: 地図の見えている敵
+	if (PanAllMade > 0) { TickPanelFoe(); }   // 🔴 Rb 2026-12-28 23:27: 敵の加速パネルを踏んだ所の記録（口 0 = 呼ばない）
 	AXGearCCPawn* HmT = nullptr;
 	if (GXGearCCHitTest > 0.f && !bHitTestDone) { for (const FHome& H : Homes) { if (AXGearCCPawn* P = H.P.Get()) { if (P->IsPlayerControlled() && !P->bDead) { HmT = P; } } } }
 	if (GXGearCCHitTest > 0.f && !bHitTestDone && InPlay() && MatchT() >= GXGearCCHitTest && HmT)   // 人が居てから（形 A = クライアントが入ってから）

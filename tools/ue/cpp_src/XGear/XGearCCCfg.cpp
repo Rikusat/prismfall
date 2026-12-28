@@ -921,6 +921,16 @@ static FAutoConsoleVariableRef CVarXGearCCTuneB(TEXT("xgear.CCTuneB"), GXGearCCT
 static int32 GXGearCCRi = 63;   // 🔴 RI1 段 5b D（Rb 2026-12-27）: 既定 = 63 = 全部 入（前 = 0）。xgear.CCRi 0 = 前の形 = 同じ種の試合が基準 z5 と文字まで同じ
 static FAutoConsoleVariableRef CVarXGearCCRi(TEXT("xgear.CCRi"), GXGearCCRi,
 	TEXT("CC RI1 段 2（サーバー・ビットの和・試合の前に入れる）: 1 = アサルトの E = オーバードライブ（4 秒 連射 × 1.5・過熱 1.5 秒・再使用 14 秒）/ 2 = サポートの Q = 回復の弾（押してロック・離して撃つ・壁越し・250・再使用 12 秒）/ 4 = ディフェンダーの F = スローフィールド（場の床の上に居る間・突き出し 150 を 1 回 / 毎秒 40 / 速さ × 0.60 / 出て 2 秒・場 8 秒 = docs/100 §12.3）/ 8 = エナジーシールド / 16 = 財布・購入・ポーチ（ストア）/ 32 = ロール専用アイテム 5 つと枠ごとの並び。既定 63 = 全部 入（RI1 段 5b D・Rb 2026-12-27）。0 = 前の形 = 前の技（アーマーブレイク・加速パネル・アンカーフィールド）・シールドとストアなし。出撃の前の秒読みの間から手元へ配る（段 5c A）"));
+// 🔴 VFX の本作成 1 回目の追記（Rb 2026-12-28 23:27）: 品の加速パネル（V で置く）は、置いた後は敵も味方も踏んで加速できる = 同じ強さ・同じ長さ・同じ向き。
+//    1 = 全員（既定）/ 0 = 前の規則（置いたチームだけ）。読むのはサーバーの規則が置く時だけ = 区画の FoePct（全員に配る在る欄）へ書く。手元・運動・bot は配られた FoePct を読む（この口を読まない = 形 A で食い違わない）。
+//    前の形（xgear.CCRi 0 = サポートの Q のパネル）は、この口に関係なく前の規則のまま。見えの口 xgear.CCFxR1 とは別
+#if XGEAR_WITH_PROBE
+static int32 GXGearCCPanelAll = 1;
+static FAutoConsoleVariableRef CVarXGearCCPanelAll(TEXT("xgear.CCPanelAll"), GXGearCCPanelAll,
+	TEXT("CC 規則（サーバー・置く時に読む・Rb 2026-12-28 23:27）: 品の加速パネルは、置いた後は敵も味方も踏んで加速できる。1 = 全員（既定）/ 0 = 前の規則 = 置いたチームだけ。xgear.CCRi 0 の前の形（サポートの Q のパネル）には効かない"), ECVF_Cheat);
+#else
+static const int32 GXGearCCPanelAll = 1;
+#endif
 static FString GXGearCC5tP;
 static FAutoConsoleVariableRef CVarXGearCC5tP(TEXT("xgear.CC5tP"), GXGearCC5tP,
 	TEXT("CC docs/78 §5t の数の上書き（サーバー）: \"名前=値;名前=値\"（区切り = ; か , か空白）。名前 = XGearCCTuning.h の XGearCC::Alt の定数の名前（例 CloneShotK=0.5,BarrierDamageK=0.3）。空 = 表の値"), ECVF_Cheat);
@@ -932,6 +942,7 @@ int32 Skill5t() { return GXGearCC5t; }
 int32 Tune() { return GXGearCCTune; }
 int32 TuneB() { return GXGearCCTuneB; }
 int32 Ri() { return GXGearCCRi & 63; }   /* 🔴 RI1 段 5a: 32 = ロール専用アイテム（16 が入の時だけ意味を持つ）*/   // 🔴 RI1 段 4: 16 = 財布・購入・ポーチ   // 🔴 RI1 段 3: 8 = エナジーシールド（技の口は下 3 ビット = 読む側が & 7 で分ける）
+int32 PanelAll() { return GXGearCCPanelAll; }   // 🔴 Rb 2026-12-28 23:27
 // 🔴 tune4（docs/78 §5z-24）: 撃破のアナウンスのチーム共有。数はサーバーの規則が持つ = 秒の口は音のファイルからここへ移した（サーバーも読む）
 static int32 GXGearCCVoKillTeam = 1;
 static FAutoConsoleVariableRef CVarXGearCCVoKillTeam(TEXT("xgear.CCVoKillTeam"), GXGearCCVoKillTeam, TEXT("CC docs/78 §5z-24: 1 = 撃破のアナウンスをチームで共有（数はチームで 1 つ・味方の全員に型を鳴らす）= 既定 / 0 = 前（撃破した本人だけ・本人の数）。サーバーが読む（手元は、サーバーが味方だけに配る器に載せる印に従う = 形 A ではサーバーに入れる）。試合の前に入れる（試合中に替えると、替えた後の、チームごとの最初の撃破 1 つが鳴らない・二重に鳴る事がある）"));
