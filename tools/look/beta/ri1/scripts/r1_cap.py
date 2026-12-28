@@ -13,7 +13,7 @@ BACK = D + "ally:-14:9"
 
 
 def sc(k, dur, foe, ally, rows, dt, ts):
-    V.SC[k] = (dur, [(0.0, "me"), (0.1, D + "foe:" + foe), (0.1, (D + "ally:" + ally) if ally else BACK)] + [(t, c if c.startswith("xgear.") else D + c) for t, c in rows], [(k, dt, ts)])
+    V.SC[k] = (dur, [(0.0, "me"), (0.02, D + "rdm:me:clear:0"), (0.1, D + "foe:" + foe), (0.1, (D + "ally:" + ally) if ally else BACK)] + [(t, c if c.startswith("xgear.") else D + c) for t, c in rows], [(k, dt, ts)])
 
 
 BUF = "0.10/0.40/1.20/3.00/5.30/5.70"
