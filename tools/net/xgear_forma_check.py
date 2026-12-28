@@ -49,9 +49,10 @@ def main():
         nfull, nmark = max(int(m.group(4)) for m in M), max(int(m.group(5) if m.group(5) is not None else m.group(4)) for m in M)
         K = [k for k in (re.search(r"印は同時に最大 (\d+) 個・残した席 (\d+)", l) for l in CL) if k]   # 新しい行（ビルド c22 から）
         pmax, keep = (max(int(k.group(1)) for k in K), min(int(k.group(2)) for k in K)) if K else (-1, -1)
-        ndrop = max([int(k.group(1)) for k in (re.search(r"「状態が替わった瞬間」の飾り (\d+)", l) for l in CL) if k] or [0])
-        R.append((ndraw > 0 and nmark == 0 and ndrop == 0 and pmax <= keep, name4, "%s置いた延べ %d・部品の最大 %d / %s・出せなかった %d（うち印 %d）・印は同時に最大 %s ・列で捨てた瞬間の飾り %d（行 %d）" % (
-            "" if npool > 160 else "🔸 未測定（部品が飾りの線 160 を越えていない）= ", ndraw, npool, M[-1].group(3), nfull, nmark, "%d / 席 %d" % (pmax, keep) if K else "（行が無い = 前のビルド）", ndrop, len(M))))
+        DR = [int(k.group(1)) for k in (re.search(r"「状態が替わった瞬間」の飾り (\d+)", l) for l in CL) if k]
+        ndrop = max(DR) if DR else 0   # 行の無い前のビルドは「（行が無い）」と書く（数えていない 0 を 0 と書かない = 監査 6 巡目）
+        R.append((ndraw > 0 and nmark == 0 and ndrop == 0 and pmax <= keep, name4, "%s置いた延べ %d・部品の最大 %d / %s・出せなかった %d（うち印 %d）・印は同時に最大 %s ・列で捨てた瞬間の飾り %s（行 %d）" % (
+            "" if npool > 160 else "🔸 未測定（部品が飾りの線 160 を越えていない）= ", ndraw, npool, M[-1].group(3), nfull, nmark, "%d / 席 %d" % (pmax, keep) if K else "（行が無い = 前のビルド）", str(ndrop) if DR else "（行が無い）", len(M))))
     else:
         R.append((False, name4, "計器の行が無い = 空振り（%s）" % c))
     X = [int(m.group(1)) for m in (re.search(r"\[CC-X5\].*器が足りない (\d+)", l) for l in CL) if m]
