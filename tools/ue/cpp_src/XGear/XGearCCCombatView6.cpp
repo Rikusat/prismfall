@@ -252,8 +252,11 @@ void AXGearCCCombatView::TickGap(float Dt)
 		return G.bSeen;
 	};
 	auto Every = [&](float& Next, float Gap) -> bool { if (Tw < Next) { return false; } Next = Tw + Gap * (0.85f + 0.3f * GapRng.FRand()); return true; };
-	auto AddFx = [&](const FGapFx& F) { if (GapFxs.Num() < 96) { GapFxs.Add(F); } };
-	auto NewKey = [&]() { return GK(this, 0x800 | ((GapSeq++ * 8) & 0x7F8)); };   // 効果ごとに 8 つ（中で +1〜+7 を使う）
+	// 🔴 外しの回（網の監査 5 巡目 気づき 1 = N-10）: bStateFx が true の間に足す物 = 「状態が替わった瞬間」の飾り。本物と分身の 3 機へ同時に出るはずの物 = 混んだ時に一部の機体だけに出ないように、
+	//   ① 部品は状態の印の席を使う（鍵の X2StateBit → X2Take）② この列も、ほかの飾りの 96 より 32 多く入る
+	bool bStateFx = false;
+	auto AddFx = [&](const FGapFx& F) { if (GapFxs.Num() < (bStateFx ? 128 : 96)) { GapFxs.Add(F); } else if (bStateFx) { ++GapStateDrop; } };
+	auto NewKey = [&]() { return GK(this, 0x800 | ((GapSeq++ * 8) & 0x7F8)) | (bStateFx ? X2StateBit : 0ull); };   // 効果ごとに 8 つ（中で +1〜+7 を使う）
 	auto FaceZ = [](const FVector& Dir) { return FRotationMatrix::MakeFromZ(Dir.IsNearlyZero() ? FVector::UpVector : Dir.GetSafeNormal()).Rotator(); };
 	// 帯（DrawX2Beam は 30 cm より短いと描かない = スコープの筋が描かれなかった）= 短い帯もそのまま置く
 	// r2 の下見: 白み（Sat）を毎回渡す = 前は渡さず、帯の芯が白く飛んだ（ドローンの爪が白い結晶の壁に溶けた）+ 池の部品の前の使い手の Sat が残った
@@ -511,8 +514,10 @@ void AXGearCCCombatView::TickGap(float Dt)
 				if (bVis)
 				{
 					XGearCCFx2::GapFx(W, TEXT("StunRelease"), Pos + FVector(0.f, 0.f, 30.f), GUp, !bAlly);
+					bStateFx = true;
 					Shards(Pos + FVector(0.f, 0.f, Ext.Z + 30.f), 6, 420.f, 0.30f, 0.65f, CStun);
 					if (!bOwn) { Burst(Pos + FVector(0.f, 0.f, 40.f), FVector::ZeroVector, Rh / 100.f * 0.6f, Rh / 100.f * 1.9f, 0.34f, A1(CStun, 1.f)); }   // r3: 自機は「画面の全幅を囲む細い黄色の輪」になった（批評）
+					bStateFx = false;
 					++NGap[24];
 				}
 			}
@@ -548,7 +553,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 							X2Draw(GK(P, 80 + k), (k & 1) ? TEXT("Crystal_3") : TEXT("Crystal_2"), TEXT("CrystalD_N"), FTransform(Pr, Pos + Yq.RotateVector(Lo * (1.f + 0.8f * Fl7)) - FVector(0.f, 0.f, 260.f * Fl7 * Fl7), FVector(0.34f, 0.70f, 0.20f) * ((0.45f + 0.55f * Pk) * Sz * (1.f - 0.6f * Fl7))), bTn ? CBreakW : CBreakP);   // r3: 熱い縁（ベージュの紙片に見えた）
 						}
 					}
-					if (Pop & 8) { Shards(Pos + FVector(0.f, 0.f, Ext.Z + 20.f), 5, 300.f, 0.26f, 0.60f, bTn ? CBreakW : CBreakP); }
+					if (Pop & 8) { bStateFx = true; Shards(Pos + FVector(0.f, 0.f, Ext.Z + 20.f), 5, 300.f, 0.26f, 0.60f, bTn ? CBreakW : CBreakP); bStateFx = false; }
 					if (bTn) { if (!bPl && Every(G.FxNext[0], 0.50f)) { Shards(Pos + FVector(GapRng.FRandRange(-90.f, 90.f), GapRng.FRandRange(-90.f, 90.f), Ext.Z * 0.5f), 1, 110.f, 0.11f, 0.70f, CBreakW); } }
 					else if (Every(G.FxNext[0], 0.45f)) { XGearCCFx2::GapFx(W, TEXT("BreakChip"), Pos + FVector(GapRng.FRandRange(-90.f, 90.f), GapRng.FRandRange(-90.f, 90.f), 50.f), GDown, true); }
 					if (!bTn && Every(G.FxNext[1], 0.30f)) { XGearCCFx2::GapFx(W, TEXT("BreakEmber"), Pos + FVector(0.f, 0.f, 40.f), GUp, true); }
@@ -652,7 +657,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 						const FVector Cp = Pos + FVector(FMath::Cos(An) * (Rh * 0.75f), FMath::Sin(An) * (Rh * 0.75f), Ext.Z + 25.f) + FVector(GapRng.FRandRange(-5.f, 5.f), GapRng.FRandRange(-5.f, 5.f), GapRng.FRandRange(-5.f, 5.f));   // r2 の下見: 頭上は HUD の印の列
 						X2Draw(GK(P, 100 + k), TEXT("Crystal_1"), TEXT("CrystalD_N"), FTransform(FRotator(GapRng.FRandRange(-30.f, 30.f), Tw * 200.f + float(k) * 120.f, 90.f), Cp, FVector(0.40f, 0.60f, 0.60f) * Sz), A1(CStun, 1.f));
 					}
-					if ((Pop & 1) && !bOwn) { Burst(Pos + FVector(0.f, 0.f, 40.f), FVector::ZeroVector, Rh / 100.f * 1.6f, Rh / 100.f * 0.7f, 0.25f, A1(CStun, 1.f)); }   // 付いた瞬間 = 外から締まる輪（r3: 自機は画面を囲む輪になった = 出さない）
+					if ((Pop & 1) && !bOwn) { bStateFx = true; Burst(Pos + FVector(0.f, 0.f, 40.f), FVector::ZeroVector, Rh / 100.f * 1.6f, Rh / 100.f * 0.7f, 0.25f, A1(CStun, 1.f)); bStateFx = false; }   // 付いた瞬間 = 外から締まる輪（r3: 自機は画面を囲む輪になった = 出さない）
 					if (Every(G.FxNext[3], 0.15f)) { const FVector Dv = FVector(GapRng.FRandRange(-1.f, 1.f), GapRng.FRandRange(-1.f, 1.f), GapRng.FRandRange(0.2f, 1.f)).GetSafeNormal(); XGearCCFx2::GapFx(W, TEXT("StunSpark"), Pos + Dv * 110.f, Dv.Rotation(), true); }
 					++NGap[11];
 				}
@@ -681,7 +686,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 					if (!bPl) X2Draw(GK(P, 6), TEXT("Ring"), TEXT("Glyph_N"), FTransform(FRotator(0.f, Tw * 50.f, 0.f), Feet + FVector(0.f, 0.f, 3.f), FVector(Rs / 100.f)), A1(CSeal, 1.f), 12.f, 0.4f, 1.f * In, 0.f);
 					if (!bPl) X2Draw(GK(P, 7), TEXT("RingThin"), TEXT("Glyph_N"), FTransform(FRotator(0.f, -Tw * 80.f, 0.f), Feet + FVector(0.f, 0.f, 5.f), FVector((Rh + 25.f) / 100.f * (1.f + 0.9f * (1.f - In)))), A1(CSeal, 1.f), 8.f, -0.6f, 0.9f * In, 0.f);
 					if (GXGearCCFxStatusShell != 0) X2DrawSM(GK(P, 8), Bm, TEXT("HullFx_N"), Bt, CSealD, 0.f, 3.f, 0.15f * In * OwnK, 0.f);   // r5: まだ赤と混ざって桃色の塊（批評 r4）   // r4: 藤色が赤を桃紫に濁らせた（批評 r3）= 弱く
-					if ((Pop & 4) && !bOwn) { Burst(Pos + FVector(0.f, 0.f, 30.f), FVector::ZeroVector, Rh / 100.f * 2.6f, Rh / 100.f * 0.6f, 0.30f, A1(CSeal, 1.f)); Shards(Pos + FVector(0.f, 0.f, Ext.Z + 10.f), 6, 280.f, 0.30f, 0.60f, CSealD); }   // r4: 付く瞬間（閃きが無い）   // r3: 白っぽい膜で敵の赤を褪せさせた = 濃い紫・弱く
+					if ((Pop & 4) && !bOwn) { bStateFx = true; Burst(Pos + FVector(0.f, 0.f, 30.f), FVector::ZeroVector, Rh / 100.f * 2.6f, Rh / 100.f * 0.6f, 0.30f, A1(CSeal, 1.f)); Shards(Pos + FVector(0.f, 0.f, Ext.Z + 10.f), 6, 280.f, 0.30f, 0.60f, CSealD); bStateFx = false; }   // r4: 付く瞬間（閃きが無い）   // r3: 白っぽい膜で敵の赤を褪せさせた = 濃い紫・弱く
 					// 鎖 4 本 = 床の輪の 4 か所の杭（紫の楔）から船体の脇へ張る（床に縛られた = 封じた形・遠くでも輪郭が読める）
 					for (int32 k = 0; k < 4 && !bOwn && !bPl; ++k)
 					{
@@ -2185,7 +2190,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 		GapLogT = Tw;
 		FString L;
 		for (int32 g = 1; g <= 36; ++g) { if (NGap[g] > 0) { L += FString::Printf(TEXT(" G%d %d"), g, NGap[g]); } }
-		UE_LOG(LogTemp, Warning, TEXT("[CC-GAP] 技の抜けを埋める回（xgear.CCFxGap 1）: 描いた / 出した回数 =%s ｜ 時間で消える物 いま %d・敵の見通し 在った %d・塞がれていた %d・壁越しの輪郭を透明で飛ばした %d・自機の印 画面の位置から %d / 前の置き方 %d"), L.IsEmpty() ? TEXT(" まだ 0") : *L, GapFxs.Num(), GapFoeSeenN, GapFoeHiddenN, GapXrayCloakSkip, GapOwnAtHit, GapOwnAtMiss);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-GAP] 技の抜けを埋める回（xgear.CCFxGap 1）: 描いた / 出した回数 =%s ｜ 時間で消える物 いま %d・敵の見通し 在った %d・塞がれていた %d・壁越しの輪郭を透明で飛ばした %d・自機の印 画面の位置から %d / 前の置き方 %d・列が一杯で捨てた「状態が替わった瞬間」の飾り %d"), L.IsEmpty() ? TEXT(" まだ 0") : *L, GapFxs.Num(), GapFoeSeenN, GapFoeHiddenN, GapXrayCloakSkip, GapOwnAtHit, GapOwnAtMiss, GapStateDrop);
 		UE_LOG(LogTemp, Warning, TEXT("[CC-GAP] %s"), *XGearCCFx2::PlainLine());
 	}
 }

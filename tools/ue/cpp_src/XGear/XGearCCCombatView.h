@@ -117,6 +117,7 @@ private:
 	TSet<FName> X2Missing;
 	uint32 X2Frame = 1;
 	int32 X2ReadyState = 0, NX2Draw = 0, NX2Full = 0;
+	static constexpr uint64 X2StateBit = 1ull << 48;   // 外しの回（網の監査 5 巡目）: 鍵のこのビット = 「状態が替わった瞬間」の飾り（麻痺・破甲・封印の付き / 麻痺明け）= 時間で消えるが、状態の印と同じ席を使う
 	int32 NX2FullMark = 0, NX2MarkMax = 0; TMap<FString, int32> X2FullMat;   // 外しの回: 計器 = 上限で出せなかった物のうち機体の印など / 材の名ごとの数（開発の版だけ数える）
 	UStaticMeshComponent* X2Take(uint64 Key, const TCHAR* MatN, int32& OutIdx);   // 部品を 1 つ取る（上限と、印のために残す席）
 	FString X2FullLine() const;
@@ -317,7 +318,7 @@ private:
 	// 時間で消える物（切れた帯・落ちる節・残像・爆風の輪・押された筋・消えたドローン ほか）
 	struct FGapFx { int32 Kind = 0; uint64 Key = 0; float T0 = 0.f, Dur = 0.3f; FVector A = FVector::ZeroVector, B = FVector::ZeroVector, C = FVector::ZeroVector; FLinearColor Col = FLinearColor::White; float F0 = 0.f, F1 = 0.f; int32 I0 = 0, Team = 0;
 	                TWeakObjectPtr<UStaticMesh> Mesh; FTransform X = FTransform::Identity; TWeakObjectPtr<const AXGearCCPawn> P; };
-	TArray<FGapFx> GapFxs;
+	TArray<FGapFx> GapFxs; int32 GapStateDrop = 0;   // 計器: 列が一杯で捨てた「状態が替わった瞬間」の飾り
 	uint64 GapSeq = 1;
 	struct FGapDrone { FVector Born = FVector::ZeroVector, Last = FVector::ZeroVector, Dir = FVector::ZeroVector; float BornT = 0.f, MoteNext = 0.f, BiteNext = 0.f, AttT = -9.f; int32 Team = 0; bool bAtt = false, bLock = false, bBornFx = false; TArray<FVector> Trail; TArray<float> TrailT; };
 	TMap<TWeakObjectPtr<const class AXGearCCDrone>, FGapDrone> GapDrones;

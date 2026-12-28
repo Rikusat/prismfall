@@ -11,7 +11,9 @@
   3. サーバーのログに [CC-BOT]（bot が動いた）と [CC-HIT]（弾が当たった）が 1 行以上ずつ（試合の規則が動いた証人。前のよいラン forma_p5t = 52 行・98 行）
   4. クライアントの [CC-FX2]「メッシュの効果 …器 n / 上限（満杯で出せなかった k・うち印 m）」の全部の行の最大で、m = 0（VFX の外しの回・網の監査 N-10 = 上限に届いた時に
      状態の印が欠けると、影分身を出した時に本物だけに印が残りうる）。「うち印」の無い古い行は k を m と読む。数えは世界ごとに 0 へ戻る = 最後の行でなく最大。
-     行が無い・置いた延べ 0 = 空振り = ❌。器が 160（前の上限）に届いていないラン = 試されていない = 🔸 未測定と書く（❌ にはしない）
+     行が無い・置いた延べ 0 = 空振り = ❌。🔴 器が 160 を**越えて**いないラン = 印が飾りの線（160）を越えて置かれていない = 試されていない = 🔸 未測定と書く（❌ にはしない。飾りだけでも 160 ちょうどには届く = 監査 5 巡目）。
+     「印は同時に最大 p 個・残した席 k」の在る行は p ≤ k も見る（混み方に頼らずに余りが読める）。「列が一杯で捨てた「状態が替わった瞬間」の飾り」も 0
+  5. クライアントの [CC-X5]「器が足りない n」の最大が 0（合格した見えの部品の器 = 足りないと、後から来た機体の霜だけが欠ける）。行が無い = 🔸 未測定
 陰性対照 = gate_forma_repro_front5（直す前のビルド）= 1・3 が ❌ / 4 = 上限 160 の時のラン gate_forma_s5c_a2（k = 1310）が ❌ になること。
 """
 import io
@@ -39,15 +41,21 @@ def main():
          (nt == 0, "専用サーバーは CC のタイトルへ入らない", "%d 行" % nt),
          (nb >= 1 and nh >= 1, "試合の規則が動いた（[CC-BOT] = bot が動いた・[CC-HIT] = 弾が当たった）", "%d 行・%d 行" % (nb, nh))]
     c = os.path.join(d, "client.log")
-    M = [m for m in (re.search(r"置いた延べ (\d+)・器 (\d+) / (\d+)（満杯で出せなかった (\d+)(?:・うち印 (\d+))?([^）]*)", l) for l in (io.open(c, encoding="utf-8", errors="replace") if os.path.exists(c) else [])) if m]
+    CL = io.open(c, encoding="utf-8", errors="replace").read().splitlines() if os.path.exists(c) else []
+    M = [m for m in (re.search(r"置いた延べ (\d+)・器 (\d+) / (\d+)（満杯で出せなかった (\d+)(?:・うち印 (\d+))?([^）]*)", l) for l in CL) if m]
     name4 = "クライアントの状態の印が、効果の部品の上限で欠けない（N-10）"
     if M:
         ndraw, npool = max(int(m.group(1)) for m in M), max(int(m.group(2)) for m in M)
         nfull, nmark = max(int(m.group(4)) for m in M), max(int(m.group(5) if m.group(5) is not None else m.group(4)) for m in M)
-        R.append((ndraw > 0 and nmark == 0, name4, "%s置いた延べ %d・部品の最大 %d / %s・出せなかった %d（うち印 %d）%s（行 %d）" % (
-            "" if npool >= 160 else "🔸 未測定（混み方が前の上限 160 に届いていない）= ", ndraw, npool, M[-1].group(3), nfull, nmark, M[-1].group(6), len(M))))
+        K = [k for k in (re.search(r"印は同時に最大 (\d+) 個・残した席 (\d+)", l) for l in CL) if k]   # 新しい行（ビルド c22 から）
+        pmax, keep = (max(int(k.group(1)) for k in K), min(int(k.group(2)) for k in K)) if K else (-1, -1)
+        ndrop = max([int(k.group(1)) for k in (re.search(r"「状態が替わった瞬間」の飾り (\d+)", l) for l in CL) if k] or [0])
+        R.append((ndraw > 0 and nmark == 0 and ndrop == 0 and pmax <= keep, name4, "%s置いた延べ %d・部品の最大 %d / %s・出せなかった %d（うち印 %d）・印は同時に最大 %s ・列で捨てた瞬間の飾り %d（行 %d）" % (
+            "" if npool > 160 else "🔸 未測定（部品が飾りの線 160 を越えていない）= ", ndraw, npool, M[-1].group(3), nfull, nmark, "%d / 席 %d" % (pmax, keep) if K else "（行が無い = 前のビルド）", ndrop, len(M))))
     else:
         R.append((False, name4, "計器の行が無い = 空振り（%s）" % c))
+    X = [int(m.group(1)) for m in (re.search(r"\[CC-X5\].*器が足りない (\d+)", l) for l in CL) if m]
+    R.append((not X or max(X) == 0, "合格した見えの部品の器が足りる（後から来た機体の霜が欠けない）", "器が足りない 最大 %d（行 %d）" % (max(X), len(X)) if X else "🔸 未測定（[CC-X5] の行が無い）"))
     for ok, name, got in R:
         print("  %s %s ｜ %s" % ("❌" if not ok else "🔸" if got.startswith("🔸") else "✅", name, got))
     ng = sum(1 for r in R if not r[0])

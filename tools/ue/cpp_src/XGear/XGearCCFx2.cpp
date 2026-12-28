@@ -115,7 +115,7 @@ namespace
 #endif
 #if XGEAR_WITH_PROBE
 	int32 GFxPool = 512;
-	FAutoConsoleVariableRef CVarFxPool(TEXT("xgear.CCFxPool"), GFxPool, TEXT("CC VFX の外しの回（網の監査 3 巡目）: メッシュの効果（状態の印・技の帯・区画の縁）を同時に描ける数の上限。512 = 既定 / 160 = 前（混んだ試合で満杯になり、後から来た印だけが欠けた。飾りは xgear.CCFxPoolKeep の分だけ手前 = 前と同じ 160 で止まる）"), ECVF_Default);
+	FAutoConsoleVariableRef CVarFxPool(TEXT("xgear.CCFxPool"), GFxPool, TEXT("CC VFX の外しの回（網の監査 3 巡目）: メッシュの効果（状態の印・技の帯・区画の縁）を同時に描ける数の上限。512 = 既定 / 160 = 前（混んだ試合で満杯になり、後から来た印だけが欠けた。飾りは xgear.CCFxPoolKeep の分だけ手前 = 前と同じ 160 で止まる。🔴 前に戻す時は xgear.CCFxPoolKeep 0 も一緒に = 160 だけだと飾りが 1 つも出ない）"), ECVF_Default);
 #else
 	const int32 GFxPool = 512;   // [配る版で閉じた口] xgear.CCFxPool
 #endif

@@ -174,7 +174,7 @@ bool AXGearCCCombatView::X2Ready()
 //   前は早い者勝ち = 天蓋に重散弾が当たる（1 粒でひび 8 + 輪 1 = 9 個）と満杯になり、後から来た状態の印（影分身の印も）だけが欠けた = 本物が読めえた
 UStaticMeshComponent* AXGearCCCombatView::X2Take(uint64 Key, const TCHAR* MatN, int32& OutIdx)
 {
-	auto Timed = [](uint64 K) { return (K >> 56) == 0x47 && (K & 0x800) != 0; };
+	auto Timed = [](uint64 K) { return (K >> 56) == 0x47 && (K & 0x800) != 0 && (K & X2StateBit) == 0; };   // X2StateBit = 状態が替わった瞬間の飾り = 印の側（本物と分身の 3 機に同時に出るはずの物）
 	const bool bTimed = Timed(Key);   // XGearCCCombatView6.cpp の GK の鍵（0x47）で、時間で消える物（GapCanopyHit・GapBlast・NewKey の 0x800。機体の印の鍵は 0x800 より小さい）
 	const int32 Max = XGearCCFx2::PoolMax();
 	UStaticMeshComponent* C = (X2Insts.Num() < Max - (bTimed ? XGearCCFx2::PoolKeep() : 0)) ? TakeComp(X2Pool, OutIdx, Max) : nullptr;
@@ -240,7 +240,7 @@ UMaterialInstanceDynamic* AXGearCCCombatView::X2Draw(uint64 Key, const TCHAR* Me
 // 計器: 上限で出せなかった物のうち、機体の印など（時間で消える飾りでない物）の数と、材の名の上位 6 つ
 FString AXGearCCCombatView::X2FullLine() const
 {
-	FString L = FString::Printf(TEXT("・うち印 %d・印は同時に最大 %d 個"), NX2FullMark, NX2MarkMax);
+	FString L = FString::Printf(TEXT("・うち印 %d・印は同時に最大 %d 個・残した席 %d"), NX2FullMark, NX2MarkMax, XGearCCFx2::PoolKeep());
 	TMap<FString, int32> C = X2FullMat;
 	C.ValueSort([](int32 A, int32 B) { return A > B; });
 	int32 n = 0;
