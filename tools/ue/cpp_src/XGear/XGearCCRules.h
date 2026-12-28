@@ -337,7 +337,7 @@ private:
 	float RdmKitApply(class AXGearCCPawn* P, float AddSec, float MaxExtSec);          // 全部を満へ・終わりを延ばす（1 つにつき合計 MaxExtSec まで）。戻した耐久の量
 	int32 RdmKitN = 0, RdmKitWalls = 0, RdmKitDomes = 0; float RdmKitHp = 0.f, RdmKitSecAdded = 0.f;   // 計器: 働いた回数・直した壁と天蓋の延べ数・戻した耐久・延ばした秒
 	int32 RdmDepPlaced[2] = { 0, 0 }, RdmDepBroken[2] = { 0, 0 }, RdmDepReplaced[2] = { 0, 0 }, RdmDepHits = 0, RdmSenSeenN = 0;   // 計器（0 = ビーコン / 1 = センサー）: 置いた・弾で壊れた・置き直しで消えた・弾が当たった回数・センサーだけで映した延べ回数
-	bool PanelEnding(const FXGearCCField& Fd) const;             // 4 枚目で終わりの時刻が決まった板（敵も踏める板だけ）= 枚数に数えない
+	bool PanelEnding(const struct FXGearCCField& Fd) const;             // 4 枚目で終わりの時刻が決まった板（敵も踏める板だけ）= 枚数に数えない
 	void PanelCapDrop(int32 Team);                                // チームで 3 枚まで = いちばん古い 1 枚が消える（Q の道と品の道の両方が呼ぶ）
 	int32 RdmPanN = 0, RdmBrkN = 0;                               // 計器: 品で置いた加速パネル・品の防御崩し
 	int32 RdmDepMax = 0;                                          // 記録 M9: 同時に在った置く物（区画 7・9・10）の最大数
