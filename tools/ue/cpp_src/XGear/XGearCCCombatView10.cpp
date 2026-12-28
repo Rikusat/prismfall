@@ -395,13 +395,16 @@ void AXGearCCCombatView::X6CapDraw(const AXGearCCPawn* P, FGapPawn& G, bool bOwn
 	const FVector B(Vp.X, Vp.Y, X.Fz);
 	const float Rh = FMath::Max(float(Ext.X), float(Ext.Y)), Sz = bOwn ? 1.f : Far6(CamP, B), Own = bOwn ? 1.f : 0.f;
 	const float P2 = FMath::Clamp(Rem / 0.18f, 0.f, 1.f);                     // 終わりの 0.18 秒で消える
-	const FQuat Yq = FQuat::FindBetweenNormals(FVector::UpVector, X.Fn) * FRotator(0.f, float(GetTypeHash(P->NameTag) % 360u), 0.f).Quaternion();   // 床の傾きに沿う ・ 名札ごとに回り始めをずらす（全員がそろって回らない。分身は同じ名札 = 本物と同じ）
-	const FLinearColor Ex(float(Ext.X), float(Ext.Y), float(Ext.Z), Rh * (bOwn ? 1.06f : 1.30f)), Mv(0.f, 0.f, 0.f, FMath::Pow(Sz, 0.8f));
+	const FQuat Yq = FQuat::FindBetweenNormals(FVector::UpVector, X.Fn) * FRotator(0.f, float(P->GetActorRotation().Yaw), 0.f).Quaternion();   // 床の傾きに沿う ・ 弧は船体に沿う楕円
+	const float Ph6 = float(GetTypeHash(P->NameTag) % 628u) * 0.01f;   // 名札ごとに回り始めをずらす（全員がそろって回らない。分身は同じ名札 = 本物と同じ）
+	const float Bl6 = FMath::Lerp(0.62f, 1.f, FMath::Clamp((Bl - 0.35f) / 0.65f, 0.f, 1.f));   // 最後の 1/4 の瞬き = 時刻は前のまま・弱い時も 0.62 まで（0.35 だと「印が消えた」と読まれる = 批評 1 巡目）
+	const float Ar6 = FMath::SmoothStep(0.34f, 0.9f, Age);   // ゲートインパクトの壁が通り過ぎてから出す（同時に出すと目が弧へ移る = 批評 1 巡目）
+	const FLinearColor Ex(float(Ext.X), float(Ext.Y), float(Ext.Z), Rh * (bOwn ? 1.08f : 1.22f)), Mv(Ph6, FMath::Clamp(1.10f * float(Ext.Y) / (1.08f * Rh), bOwn ? 0.86f : 0.84f, 1.f), bOwn ? 26.f : 15.f, FMath::Pow(Sz, 0.8f));
 	static const FName NEx(TEXT("Ex")), NMv(TEXT("Mv")), NHf(TEXT("Hf"));
 	const uint32 Id = P->GetUniqueID();
-	if (UMaterialInstanceDynamic* M = X6Draw(LCapFl, K6(Id, 32), TEXT("X5Quad"), TEXT("X6CapFloor_N"), FTransform(Yq, B + X.Fn * 1.3f, FVector(3.2f, 3.2f, 1.f)), Tc, Age, Bl, P2, Own, 1.f, -2)) { M->SetVectorParameterValue(NEx, Ex); M->SetScalarParameterValue(NHf, 320.f); }
-	if (UMaterialInstanceDynamic* M = X6Draw(LCap, K6(Id, 33), TEXT("X6Cap"), TEXT("X6Cap_N"), FTransform(Yq, B), Tc, Age, Bl, P2, Own, 2.2f, 0)) { M->SetVectorParameterValue(NEx, Ex); M->SetVectorParameterValue(NMv, Mv); }
-	if (!bOwn) { if (UMaterialInstanceDynamic* M = X6Film(LRim, P, 34, TEXT("X6ArcRim_N"), Tc, Age, 0.f, 0.55f * Bl * P2, Own, -1)) { M->SetVectorParameterValue(NEx, Ex); M->SetVectorParameterValue(NMv, Mv); } }
+	if (UMaterialInstanceDynamic* M = X6Draw(LCapFl, K6(Id, 32), TEXT("X5Quad"), TEXT("X6CapFloor_N"), FTransform(Yq, B + X.Fn * 1.3f, FVector(3.4f, 3.4f, 1.f)), Tc, Age, Bl6, P2, Own, 1.f, -2)) { M->SetVectorParameterValue(NEx, Ex); M->SetVectorParameterValue(NMv, Mv); M->SetScalarParameterValue(NHf, 340.f); }
+	if (UMaterialInstanceDynamic* M = X6Draw(LCap, K6(Id, 33), TEXT("X6Cap"), TEXT("X6Cap_N"), FTransform(Yq, B), Tc, Age, Bl6, P2, Own, 2.2f, 0)) { M->SetVectorParameterValue(NEx, Ex); M->SetVectorParameterValue(NMv, Mv); }
+	if (!bOwn && Ar6 > 0.01f) { if (UMaterialInstanceDynamic* M = X6Film(LRim, P, 34, TEXT("X6ArcRim_N"), Tc, Age, 0.f, 0.55f * Bl6 * P2 * Ar6, Own, -1)) { M->SetVectorParameterValue(NEx, Ex); M->SetVectorParameterValue(NMv, Mv); } }
 }
 
 // パネルの下の床の傾き（置いた時に 1 回・5 本の線）= 坂に置いた時も、薄い板が床に沿う。段の縁や穴に掛かる時は水平のまま

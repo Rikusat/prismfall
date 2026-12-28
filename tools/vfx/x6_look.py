@@ -136,6 +136,10 @@ def eo(x):
     x = min(max(x, 0.), 1.); return 1 - (1 - x) ** 3
 
 
+def smooth(a, b, x):
+    x = min(max((x - a) / (b - a), 0.), 1.); return x * x * (3. - 2. * x)
+
+
 def rot(yaw):
     a = math.radians(yaw); return np.array([math.cos(a), math.sin(a), 0.]), np.array([-math.sin(a), math.cos(a), 0.])
 
@@ -176,9 +180,14 @@ def gate(L, o, t, team, life=.45, Rs=1400., own=0):
     L.d6("X6Dust", "X6Dust", o, P=P, col=team, Ex=ex)
 
 
-def cap(L, pos, t, own, team, bl=1.):
-    pos = np.array(pos, float); D = np.linalg.norm(pos - L.cam); sz = 1. if own else min(max(D / 800., 1.), 2.4); R0 = 134. * (1.06 if own else 1.30); f = np.array((pos[0], pos[1], L.floor_z)); P = dict(P0=t, P1=bl, P2=1., P3=float(own))
-    L.d6("X5Quad", "X6CapFloor", f + [0, 0, 1.3], scale=(3.2, 3.2, 1.), P=dict(P, Hf=320.), col=team, Ex=(134., 85., 36., R0)); L.d6("X6Cap", "X6Cap", f, P=P, col=team, Ex=(134., 85., 36., R0), Mv=(0., 0., 0., sz ** .8))
+def cap(L, pos, t, own, team, bl=1., yaw=0., ph=1.1):
+    """制圧 2 倍: 床の光（渦を巻いて足元へ吸い込まれる筋 + 弧の映り込み）→ 弧 2 本と全周の細い糸・両脇で昇る筋。Mv = 回り始めの角・横の比・弧の高さ・太さ"""
+    pos = np.array(pos, float); D = np.linalg.norm(pos - L.cam); sz = 1. if own else min(max(D / 800., 1.), 2.4); R0 = 134. * (1.08 if own else 1.22); f = np.array((pos[0], pos[1], L.floor_z)); P = dict(P0=t, P1=bl, P2=1., P3=float(own))
+    mv = (ph, CAPEY[0] if own else CAPEY[1], CAPZ[0] if own else CAPZ[1], sz ** .8); ex = (134., 85., 36., R0)
+    L.d6("X5Quad", "X6CapFloor", f + [0, 0, 1.3], yaw=yaw, scale=(3.4, 3.4, 1.), P=dict(P, Hf=340.), col=team, Ex=ex, Mv=mv); L.d6("X6Cap", "X6Cap", f, yaw=yaw, P=P, col=team, Ex=ex, Mv=mv)
+
+
+CAPEY = (.86, .84); CAPZ = (26., 15.)      # 弧の楕円の横の比・床からの高さ cm（自分・ほかの機体。C++ の X6CapDraw と同じ数）
 
 
 def pad(L, ct, t, yaw=0., end=0., hit=None):
@@ -224,9 +233,9 @@ def run(w, out, ts=None, cols=2, crop=None, scale=.5, team=RED, save=True):
         elif q == "c1":
             cap(L, me, t, 1, team)
         elif q == "c3":
-            cap(L, aly, t, 0, team)
+            cap(L, aly, t, 0, team, yaw=180.); L.film("X6ArcRim", aly, 180., 1, P=dict(P0=t, P1=0., P2=.55 * smooth(.34, .9, t), P3=0.), col=team, Ex=(134., 85., 36., 163.), Mv=(0., 0., 0., 1.))
         elif q == "c2":
-            cap(L, foe, t, 0, foet)
+            cap(L, foe, t, 0, foet, yaw=180.); L.film("X6ArcRim", foe, 180., 0, P=dict(P0=t, P1=0., P2=.55 * smooth(.34, .9, t), P3=0.), col=foet, Ex=(134., 85., 36., 163.), Mv=(0., 0., 0., 1.))
         elif q == "p1":
             pad(L, me + [500., 0., 0.], t, end=max(t - 2.6, 0) / .4)
         elif q == "p2":
