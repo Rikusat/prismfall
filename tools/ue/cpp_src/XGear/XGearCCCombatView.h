@@ -287,6 +287,40 @@ private:
 	UPROPERTY() TObjectPtr<class UTexture2D> X5FlatTex;                  // 平らな床（測り終わるまで・平らな所）
 	class UTexture2D* X5FloorMap(const FX3Field& F, float Age);
 	float X5PushOf(const class AXGearCCWall* Wl, const FVector& NodeFloor) const;   // 破片の飛ぶ向き（壁の +X が 1）= 弾の当たった面の反対
+	// 🔴 VFX の本作成・1 回目（X6・Rb 2026-12-28・docs/96 §6.22〜§6.25・XGearCCCombatView10.cpp・口 xgear.CCFxR1）: 防御崩し（構え → 破甲）/ ゲートインパクトの衝撃と制圧 2 倍 / 加速パネルと加速の尾。器は前の見え（X2・X5）と別 = 前の見えに影響しない
+	struct FX6Pawn   // 機体ごとの控え（手元だけ）。旗は透明の間も進める
+	{
+		bool bSt = false, bBk = false, bBo = false, bFz = false, bCtr = false;                    // 構え・破甲・加速の旗 / 足元の床を測った / 割れ目の真ん中を見えた当たりから決めた
+		float StAt = -9.f, StEnd = -9.f, BkAt = -9.f, BkEnd = -9.f, BoAt = -9.f, BoEnd = -9.f;    // 始まりと終わりを見た時刻
+		FVector HitL = FVector::ZeroVector, HitN = FVector::ForwardVector; float Seed = 0.f;      // 割れ目の真ん中と面の向き（船体の絵の部品の軸・cm）
+		FVector LastW = FVector::ZeroVector; float LastYaw = 0.f, LastT = -9.f;                   // 見えた弾が最後に当たった所（機体の中心からの差）・その時の向き・時刻
+		float Fz = 0.f, BoYaw = 0.f, BoLen = 0.f, BoBend = 0.f; FVector Fn = FVector::UpVector;   // 足元の床の高さと傾き・尾の向きと長さと曲がり
+	};
+	struct FX6Gate { uint32 Fk = 0, Id = 0; int32 Team = 0; float R = 1400.f, T0 = 0.f; bool bOwn = false; FVector Ct = FVector::ZeroVector, Fn = FVector::UpVector; };
+	struct FX6Pad { uint32 Id = 0, Frame = 0; int32 Team = 0; float Yaw = 0.f, HalfL = 300.f, HalfW = 300.f, SeenTw = 0.f, Lag = 0.f, T = 0.f, Arm = 0.f, End = 0.f, EndAt = 0.f, GoneTw = -1.f, HitT = -9.f, WhoTw = -9.f;
+	                FVector Ct = FVector::ZeroVector; FQuat Q = FQuat::Identity; FVector2D HitP = FVector2D::ZeroVector; TWeakObjectPtr<const class AXGearCCPawn> Who; };
+	TArray<FX6Gate> X6Gates;
+	TMap<uint32, FX6Pad> X6Pads;
+	TMap<uint64, FX2Inst> X6Insts;
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> X6Pool;
+	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> X6PoolMids;
+	UPROPERTY() TArray<TObjectPtr<UMaterialInterface>> X6PoolMat;
+	uint32 X6Frame = 1, X6Seq = 1;
+	int32 X6ReadyBits = -1, NX6Draw = 0, NX6Full = 0, NX6Lay[18] = { 0 }, NX6Ev[3] = { 0, 0, 0 }, NX6Ctr[3] = { 0, 0, 0 }, NX6Lamp[2] = { 0, 0 };   // 計器: 読めた組・描いた数・器が足りない・層ごと・衝撃とパネルと踏んだ・割れ目の真ん中の決め方・灯
+	float X6LogT = -99.f, X6WarmT = -99.f, X6LampT = -99.f, X6LampK = 1.f;
+	TArray<FX5Lamp> X6Lamps;
+	int32 X6Ready();
+	bool X6On(int32 Bit);   // 1 防御崩し / 2 衝撃と制圧 2 倍 / 4 パネルと尾
+	UMaterialInstanceDynamic* X6Draw(int32 Lay, uint64 Key, const TCHAR* Mesh, const TCHAR* Mat, const FTransform& T, const FLinearColor& Col, float P0, float P1, float P2, float P3, float Bs, int32 SortPri);
+	UMaterialInstanceDynamic* X6Film(int32 Lay, const AXGearCCPawn* P, uint32 KeyLay, const TCHAR* Mat, const FLinearColor& Col, float P0, float P1, float P2, float P3, int32 SortPri);
+	void X6End();
+	void X6Lamp(uint64 Key, const FVector& Pos, const FLinearColor& Col, float Cd, float RadiusCm);
+	void X6HitNote(const AXGearCCPawn* P, const FVector& HitW);                                    // 見えた弾が当たった所（門を通った時だけ呼ぶ）
+	void X6Center(const AXGearCCPawn* P, FX6Pawn& X, float Tw, const FVector& Ext);
+	void X6First(const AXGearCCPawn* P, FX6Pawn& X, const FX6Pawn* Src, float Tw);                 // 初めて見た機体（影分身 = 本物の控えを丸ごと写す）
+	void X6PawnTick(const AXGearCCPawn* P, FGapPawn& G, bool bVis, bool bOwn, float Tw, const FVector& CamP, const FRotator& CamR, int32 LocalTeam);
+	void X6CapDraw(const AXGearCCPawn* P, FGapPawn& G, bool bOwn, float Tw, float Age, float Rem, float Bl, const FLinearColor& Tc, const FVector& CamP);
+	void TickX6();
 	int32 NTn3[3] = { 0, 0, 0 };   // 🔴 tune3: 描いた回り（0 = ドームの新しい見え / 1 = 加速パネル 案 A / 2 = 案 B）= 証人
 	void GapApplyCanopy(UMaterialInstanceDynamic* Md, const FVector& Center);
 	struct FGapPawn
@@ -313,6 +347,7 @@ private:
 		bool bImmLog = false;                                // 外しの回: 免疫の殻を描いた証人の行を 1 回だけ
 		FVector BtP = FVector::ZeroVector; float BtT = -9.f;   // 外しの回 17: 直前のコマの船体の絵の位置と時刻
 		bool bOd = false; float OdAt = -9.f, OdEnd = -9.f;   // 🔴 RI1 段 2b: オーバードライブ（旗 256）の始まりと終わりを見た時刻
+		FX6Pawn X6;                                          // 🔴 VFX の本作成・1 回目
 	};
 	TMap<TWeakObjectPtr<const AXGearCCPawn>, FGapPawn> GapP;
 	// 時間で消える物（切れた帯・落ちる節・残像・爆風の輪・押された筋・消えたドローン ほか）

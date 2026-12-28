@@ -194,12 +194,14 @@ void AXGearCCCombatView::GapFirst(const AXGearCCPawn* P, FGapPawn& G, float Tw)
 	{
 		const FGapPawn& S = *Sp;
 		G.ImmuneUntil = S.ImmuneUntil; G.ImmuneN = S.ImmuneN; G.BreakAt = S.BreakAt; G.SealAt = S.SealAt; G.SlowAt = S.SlowAt; G.TnAuraAt = S.TnAuraAt;
+		X6First(P, G.X6, &S.X6, Tw);   // 🔴 VFX の本作成・1 回目: 構え・破甲・加速の始まりと、割れ目の真ん中
 		// 🔴 網の監査 2 巡目: 旗の落ちと分身の生まれが同じコマに届き、分身を先に見た時は、元の控えがまだ「麻痺の中」= 空の免疫を写して、本物だけに殻が 5 秒 出た。麻痺の間は分身を出せない（XGearCCSkills）= 元が麻痺のままで分身が麻痺でないなら、麻痺はもう明けている
 		if ((S.Status & 1) != 0 && (P->StatusBits & 1) == 0 && S.InitT < Tw - 1.f && Tw - S.StunAt > 0.2f) { G.ImmuneUntil = Tw + XGearCC::Skill::StunImmuneSec; G.ImmuneN = 3; }   // 4 巡目の気づき 1: いま麻痺したばかりの本物（分身の方が先に生まれた）・途中から入って初めて見た本物では、分身に殻を付けない
 #if !UE_BUILD_SHIPPING
 		if (Tw < G.ImmuneUntil) { UE_LOG(LogTemp, Warning, TEXT("[CC-GAP] 初めて見た機体へ麻痺明けの免疫を写した: %s（名札 %s・チーム %d）残り %.2f 秒 ｜ 写した元 %s"), *P->GetName(), *P->NameTag, int32(P->Team), G.ImmuneUntil - Tw, *X->GetName()); }
 #endif
 	}
+	else { X6First(P, G.X6, nullptr, Tw); }
 }
 void AXGearCCCombatView::TickGap(float Dt)
 {
@@ -526,6 +528,8 @@ void AXGearCCCombatView::TickGap(float Dt)
 			//   🔴 網の監査 2 巡目 気づき 1: 霜の状態だけは、透明の間も旗のまま進める（描くのは bVis で止まる）。前は透明の間の旗を 0 と読み、透明が解けた本物だけ霜が 0 から伸び直した = 分身と見分けられた
 			const uint16 RimeSt = (XGearCCFx2::RiVfxSkip() & 131072) != 0 ? St : (P->bDead ? uint16(0) : P->StatusBits);   // 131072 = 前の作り（陰性対照・開発の版だけ）
 			const bool bRime = DrawX5Rime(P, G, (RimeSt & 128) != 0 && !(RimeSt & 1), bVis, bOwn, Tw, CamP);
+			X6PawnTick(P, G, bVis, bOwn, Tw, CamP, CamR, Lt);   // 🔴 VFX の本作成・1 回目: 構え・破甲・加速の尾（XGearCCCombatView10.cpp）
+			const bool bR1A = X6On(1), bR1C = X6On(4);           // 新しい見えで受け持った = 下の前の見えは描かない
 			if (bVis)
 			{
 				const FTransform Bt = P->Body->GetComponentTransform();
@@ -537,6 +541,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 				{
 					const float Ag = Tw - G.BreakAt;
 					// 🔴 外しの回 18: 機体の表面の割れ目の光だけを出す（白い線 + 焦げた暗い縁・当たった所から広がる・ゆっくり明滅）。飛ぶ結晶も、機体をかたどるもや（tune9 で切った物）も出さない
+					if (bR1A) {} else   // 🔴 VFX の本作成・1 回目: 割れ目は X6PawnTick が描く
 					if (bPl) { X2DrawSM(GK(P, 1), Bm, TEXT("HullLine_N"), Bt, CBreakW, float(Bt.GetScale3D().X), 0.f, bOwn ? 0.85f : 1.f, GEo(Ag / 0.25f)); XGearCCFx2::PlainNote(18); }
 					else if (GXGearCCFxStatusShell != 0) X2DrawSM(GK(P, 1), Bm, TEXT("HullFx_N"), Bt, bTn ? CBreakW : CBreak, 0.f, bTn ? 9.f : 0.f, (bTn ? 0.85f : 0.70f) * OwnK, GEo(Ag / 0.25f));   // r4: 相手の赤を残す
 					if (bTn) { ++NTn[11]; }
@@ -553,7 +558,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 							X2Draw(GK(P, 80 + k), (k & 1) ? TEXT("Crystal_3") : TEXT("Crystal_2"), TEXT("CrystalD_N"), FTransform(Pr, Pos + Yq.RotateVector(Lo * (1.f + 0.8f * Fl7)) - FVector(0.f, 0.f, 260.f * Fl7 * Fl7), FVector(0.34f, 0.70f, 0.20f) * ((0.45f + 0.55f * Pk) * Sz * (1.f - 0.6f * Fl7))), bTn ? CBreakW : CBreakP);   // r3: 熱い縁（ベージュの紙片に見えた）
 						}
 					}
-					if (Pop & 8) { bStateFx = true; Shards(Pos + FVector(0.f, 0.f, Ext.Z + 20.f), 5, 300.f, 0.26f, 0.60f, bTn ? CBreakW : CBreakP); bStateFx = false; }
+					if ((Pop & 8) && !bR1A) { bStateFx = true; Shards(Pos + FVector(0.f, 0.f, Ext.Z + 20.f), 5, 300.f, 0.26f, 0.60f, bTn ? CBreakW : CBreakP); bStateFx = false; }
 					if (bTn) { if (!bPl && Every(G.FxNext[0], 0.50f)) { Shards(Pos + FVector(GapRng.FRandRange(-90.f, 90.f), GapRng.FRandRange(-90.f, 90.f), Ext.Z * 0.5f), 1, 110.f, 0.11f, 0.70f, CBreakW); } }
 					else if (Every(G.FxNext[0], 0.45f)) { XGearCCFx2::GapFx(W, TEXT("BreakChip"), Pos + FVector(GapRng.FRandRange(-90.f, 90.f), GapRng.FRandRange(-90.f, 90.f), 50.f), GDown, true); }
 					if (!bTn && Every(G.FxNext[1], 0.30f)) { XGearCCFx2::GapFx(W, TEXT("BreakEmber"), Pos + FVector(0.f, 0.f, 40.f), GUp, true); }
@@ -901,8 +906,9 @@ void AXGearCCCombatView::TickGap(float Dt)
 					}
 				}
 				// ---- アサルトの E = 使用中の本人が紫のオーラを纏う（旗 16）: 出 = 足元の弾ける輪 → 船体の縁の紫の炎 + 周りを上る炎の襟 → 残り 1 秒で縮む ----
-				if (Up & 16) { G.TnAuraAt = Tw; Burst(Feet, FVector::UpVector, Rm7 * 0.5f, Rm7 * 1.8f, 0.30f, CAuraP); if (!bOwn) { Shards(Pos + FVector(0.f, 0.f, Ext.Z + 20.f), 4, 260.f, 0.18f, 0.50f, CAuraP); } }
-				if (St & 16)
+				if (Up & 16) { G.TnAuraAt = Tw; if (!bR1A) { Burst(Feet, FVector::UpVector, Rm7 * 0.5f, Rm7 * 1.8f, 0.30f, CAuraP); } if (!bOwn && !bR1A) { Shards(Pos + FVector(0.f, 0.f, Ext.Z + 20.f), 4, 260.f, 0.18f, 0.50f, CAuraP); } }
+				if ((St & 16) && bR1A) { ++NTn[1]; }   // 🔴 VFX の本作成・1 回目: 構えは X6PawnTick が描く
+				if ((St & 16) && !bR1A)
 				{
 					const float Ea = Tw - G.TnAuraAt;
 					const float InA = GEo(Ea / 0.30f), EndA = FMath::Clamp((Skill::BreakBuffSec - Ea) / 1.0f, 0.f, 1.f);
@@ -934,12 +940,12 @@ void AXGearCCCombatView::TickGap(float Dt)
 					++NTn[1];
 				}
 				// ---- 加速パネルの加速中（旗 32）: 入り = 足元の弾ける輪 / 翼の端から後ろへ流れる速さの筋（速いほど長い）+ 床の光の跡 ----
-				if (Up & 32) { Burst(Feet, FVector::UpVector, Rm7 * 0.5f, Rm7 * 2.2f, 0.28f, Tc7); if (XGearCCSound::TuneSfx()) { XGearCCSound::Play(XGearCCSound::EId::PanelBoost, 1.f, bOwn ? nullptr : &Pos, XGearCCSound::FOld::None()); } }
+				if (Up & 32) { if (!bR1C) { Burst(Feet, FVector::UpVector, Rm7 * 0.5f, Rm7 * 2.2f, 0.28f, Tc7); } if (XGearCCSound::TuneSfx()) { XGearCCSound::Play(XGearCCSound::EId::PanelBoost, 1.f, bOwn ? nullptr : &Pos, XGearCCSound::FOld::None()); } }
 				if (St & 32)
 				{
 					const FVector Vd = G.Vel.GetSafeNormal2D();
 					const float Sp7 = float(G.Vel.Size2D()) / 100.f;
-					if (!Vd.IsNearlyZero() && Sp7 > 6.f)
+					if (!Vd.IsNearlyZero() && Sp7 > 6.f && !bR1C)   // 🔴 VFX の本作成・1 回目: 尾は X6PawnTick が描く
 					{
 						const FVector Rt7 = FVector::CrossProduct(FVector::UpVector, Vd);
 						const float Len7 = FMath::Clamp(Sp7 * 0.30f, 2.5f, 9.f) * 100.f;
@@ -1320,6 +1326,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 				// 🔴 r2: 足元の細い二重の輪は衝撃の輪と同じ形で「何の効果か・あと何秒か読めない」（批評）= 機体の周りを速く回る結晶 2 つ（= × 2）と弧の尾・残り 25% で瞬く
 				const float Bl = (Rem < 0.25f) ? (0.35f + 0.65f * float(FMath::Frac(Tw * 5.f) > 0.5f)) : 1.f;
 				const float Rr = 175.f;
+				if (X6On(2)) { X6CapDraw(P, Gp, P == Me, Tw, Skill::ImpactCapSec - (GapCapUntil[t] - NowS), GapCapUntil[t] - NowS, Bl, Tc, CamP); ++NGap[18]; continue; }   // 🔴 VFX の本作成・1 回目
 				if (bPl)
 				{
 					// 🔴 外しの回 9: 足元の輪（細い輪 + その上を速く回る短い弧 2 本 + 昇る筋。最後の 1/4 は瞬く = 前の見えと同じ合図）

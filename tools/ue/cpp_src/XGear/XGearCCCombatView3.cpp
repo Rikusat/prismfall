@@ -77,7 +77,7 @@ void AXGearCCCombatView::TickFx3(float Dt)
 		case 5:
 			// 同じ種類 5 = ゲートインパクト（半径 14 m）とジャミングパルス（16 m）= 半径で見分ける（前の見えと同じ決まり）
 			if (FMath::IsNearlyEqual(Fd.R, Skill::PulseRM, 0.5f)) { XGearCCFx2::Skill(W, TEXT("Sk_Pulse"), FloorUnder(W, P0) + FVector(0.f, 0.f, 8.f), UpRot, bAlly, 5, Fd.R); }
-			else { XGearCCFx2::Skill(W, TEXT("Sk_Impact"), FloorUnder(W, P0) + FVector(0.f, 0.f, 8.f), UpRot, bAlly, 4, Fd.R); XGearCCFeel::NearBlast(W, P0, 30.f, 0.6f); }
+			else { if (!X6On(2)) { XGearCCFx2::Skill(W, TEXT("Sk_Impact"), FloorUnder(W, P0) + FVector(0.f, 0.f, 8.f), UpRot, bAlly, 4, Fd.R); } XGearCCFeel::NearBlast(W, P0, 30.f, 0.6f); }   // 🔴 VFX の本作成・1 回目: 新しい衝撃（XGearCCCombatView10.cpp）の時は、前の粒と細い輪を出さない
 			break;
 		case 6: XGearCCFx2::Skill(W, TEXT("Sk_Road"), FloorUnder(W, P0) + FVector(0.f, 0.f, 30.f), FRotator(0.f, Fd.Yaw, 0.f), bAlly, 6); break;
 		default: break;
@@ -215,7 +215,7 @@ void AXGearCCCombatView::TickFx3(float Dt)
 				// 状態が付いた瞬間（当てられた側の機体に）: 1 麻痺 / 4 封印 / 8 破甲。色 = 付けた側のチーム（= 当てられた機体の相手）
 				if (StUp != 0 && Seen())
 				{
-					if (StUp & 8) { XGearCCFx2::Skill(W, TEXT("Sk_Break"), Pos + FVector(0.f, 0.f, 40.f), FRotator::ZeroRotator, !bAlly, 13); }
+					if ((StUp & 8) && !X6On(1)) { XGearCCFx2::Skill(W, TEXT("Sk_Break"), Pos + FVector(0.f, 0.f, 40.f), FRotator::ZeroRotator, !bAlly, 13); }
 					if (StUp & 1) { XGearCCFx2::Skill(W, TEXT("Sk_Stun"), Pos + FVector(0.f, 0.f, 50.f), FRotator::ZeroRotator, !bAlly, 14); }
 					if (StUp & 4) { XGearCCFx2::Skill(W, TEXT("Sk_Seal"), Pos + FVector(0.f, 0.f, 50.f), FRotator::ZeroRotator, !bAlly, 15); }
 				}

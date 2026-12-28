@@ -128,6 +128,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 	TRACE_CPUPROFILER_EVENT_SCOPE(XG_CombatView_Tick);
 	X2End();   // 素材の回: 前のフレームに置かれなかったメッシュの効果を消す
 	X5End();   // 🔴 RI1 VFX の磨き込みの器
+	X6End();   // 🔴 VFX の本作成・1 回目の器
 	FrPawns.Reset(); FrWalls.Reset(); FrDrones.Reset();
 	if (UWorld* Wf = GetWorld())
 	{
@@ -229,6 +230,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 	TickX2Field(DeltaSeconds);   // 素材の回・第 3 段: 場の出来事のメッシュの層
 	TickGap(DeltaSeconds);       // 技の VFX の抜けを埋める回（Ric 2026-12-06・XGearCCCombatView6.cpp）
 	TickX5();                    // 🔴 RI1 VFX の磨き込み: 壁の破片と計器（XGearCCCombatView9.cpp）
+	TickX6();                    // 🔴 VFX の本作成・1 回目: 衝撃・パネル・計器（XGearCCCombatView10.cpp）
 	TickX3(DeltaSeconds);        // 🔴 RI1 段 1: X3 の見え（スローフィールド・回復の弾 = 口からだけ・XGearCCCombatView8.cpp）
 	if (!Mid && !bMidTried)
 	{
@@ -391,6 +393,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 						static const float Wf[3] = { 0.12f, 0.34f, 1.0f };
 						const int32 Wt = XGearCCFx2::Weight(T.Weapon);
 						XGearCCFeel::Flinch(P, T.Dir, Wf[Wt] * (Surf == XGearCCFx2::Shield ? 0.4f : 1.f));
+						if (Surf == XGearCCFx2::Hull) { X6HitNote(P, FVector(Hit.ImpactPoint)); }   // 🔴 VFX の本作成・1 回目: 破甲の割れ目は、見えた弾が当たった所から広がる（門の内側だけ）
 						if (Surf == XGearCCFx2::Hull && !T.bSndOwn) { AddHullGlow(P, Hit.ImpactPoint, T.Team, Wt); }   // 人が操る手元の機体の弾 = 機体の光は当たりの知らせの瞬間に出す（音・印・数字と同じフレーム = C-360）
 					}
 				}

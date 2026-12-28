@@ -185,6 +185,8 @@ void AXGearCCCombatView::DrawTuneFields(const AXGearCCGameState* GS, int32 Local
 			}
 			++NTn[8];
 		}
+		else if (Fd.Kind == 5 && !FMath::IsNearlyEqual(Fd.R, Skill::PulseRM, 0.5f) && X6On(2)) { continue; }   // 🔴 VFX の本作成・1 回目: 衝撃は TickX6 が描く（XGearCCCombatView10.cpp）。ジャミングパルスは前のまま
+		else if (Fd.Kind == 7 && X6On(4)) { if (bMine) { const int32 Pk7 = XGearCCFx2::PanelLook(W); if (Pk7 > 0) { ++NTn3[Pk7]; } } ++NTn[9]; continue; }   // 同: パネルも TickX6
 		else if (Fd.Kind == 5)
 		{
 			// 🔴 外しの回 20（xgear.CCFxPlain 1 の時だけ通る）: 広がりの式は前の板と同じ（0.25 → 1 倍・減速）。
