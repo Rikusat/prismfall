@@ -394,7 +394,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 						const int32 Wt = XGearCCFx2::Weight(T.Weapon);
 						XGearCCFeel::Flinch(P, T.Dir, Wf[Wt] * (Surf == XGearCCFx2::Shield ? 0.4f : 1.f));
 						if (Surf == XGearCCFx2::Hull) { bX6Bk = X6HitNote(P, FVector(Hit.ImpactPoint), T.Shooter.Get()); }   // 🔴 VFX の本作成・1 回目: 破甲の割れ目は、見えた弾が当たった所から広がる（門の内側だけ）
-						if (Surf == XGearCCFx2::Hull && !T.bSndOwn) { AddHullGlow(P, Hit.ImpactPoint, T.Team, Wt); }   // 人が操る手元の機体の弾 = 機体の光は当たりの知らせの瞬間に出す（音・印・数字と同じフレーム = C-360）
+						if (Surf == XGearCCFx2::Hull && !T.bSndOwn) { AddHullGlow(P, Hit.ImpactPoint, T.Team, Wt, bX6Bk ? T.Shooter.Get() : nullptr); }   // 人が操る手元の機体の弾 = 機体の光は当たりの知らせの瞬間に出す（音・印・数字と同じフレーム = C-360）
 					}
 				}
 				const bool bMineHit = P && P->IsLocallyControlled() && P->IsPlayerControlled();   // 自機への当たり = カメラの近く → 軽い版まで（重さは揺れとのけぞりが運ぶ）

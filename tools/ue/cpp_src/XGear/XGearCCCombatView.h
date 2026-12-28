@@ -27,7 +27,7 @@ public:
 	void AddShot(AXGearCCPawn* Shooter, const FVector& Origin, const FVector& BaseDir, int32 Weapon);
 	void AddWreck(const AXGearCCPawn* Victim, int32 LocalTeam);
 	void AddKill2(const AXGearCCPawn* Victim, int32 LocalTeam);   // P1 VFX 第 1 段: 撃破の見せ場（溜め 60 ms → 砕ける → 余韻）
-	void AddHullGlow(const AXGearCCPawn* Victim, const FVector& HitW, int32 ShooterTeam, int32 Weight);   // 当たった所の光（機体の写しに掛ける・機体に付いて動く）   // docs/93 P1 ①: 倒れた姿の白い写し + 床に残る残骸（見えだけ・当たり無し・影無し）
+	void AddHullGlow(const AXGearCCPawn* Victim, const FVector& HitW, int32 ShooterTeam, int32 Weight, const AXGearCCPawn* Shooter = nullptr);   // 当たった所の光（機体の写しに掛ける・機体に付いて動く）   // docs/93 P1 ①: 倒れた姿の白い写し + 床に残る残骸（見えだけ・当たり無し・影無し）
 	int64 LocalShots = 0, LocalHits = 0;         // 手元の自機の見せ弾: 撃った数・敵の機体に当たって見えた数（T3）
 
 private:

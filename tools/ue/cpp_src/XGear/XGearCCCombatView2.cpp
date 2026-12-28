@@ -41,7 +41,7 @@ void AXGearCCCombatView::AddKill2(const AXGearCCPawn* Victim, int32 LocalTeam)
 }
 
 // 当たった所の光: 機体と同じ形の写し（半透明）に、当たった点から広がって冷める光の材を掛ける。機体に付いて動く。重い一撃で止まっている間は光も止まる
-void AXGearCCCombatView::AddHullGlow(const AXGearCCPawn* Victim, const FVector& HitW, int32 ShooterTeam, int32 Weight)
+void AXGearCCCombatView::AddHullGlow(const AXGearCCPawn* Victim, const FVector& HitW, int32 ShooterTeam, int32 Weight, const AXGearCCPawn* Shooter)
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(XG_CV_AddHullGlow);
 	UWorld* W = GetWorld();
@@ -70,7 +70,9 @@ void AXGearCCCombatView::AddHullGlow(const AXGearCCPawn* Victim, const FVector& 
 	FGlow Gl;
 	Gl.Comp = Gi; Gl.P = Victim; Gl.HitLocal = Bt.InverseTransformPosition(HitW); Gl.Dur = Dur[Wt] * (XGearCCFx2::On2(W, 1) ? 0.62f : 1.f); Gl.Rad = Rad[Wt];   // 素材の回の敵役 5: 白い光が遅く長い（0.24 秒）→ 0.15 秒（決まり 80〜150 ms）
 	// 色 = 白熱 → 暖かい白（チームの色にしない: 前の版で「撃った側の色で光らせる」と敵味方を取り違えた = docs/92 §6.6）
-	Gm->SetVectorParameterValue(TEXT("Col"), FLinearColor(1.f, 0.90f, 0.82f));   // 暖かい白（前の 1.0 / 0.80 / 0.55 は青い機体の上でクリーム色に見えた）
+	// 🔴 VFX の本作成・1 回目: 構え（防御崩し）の弾 = 紫（白のままだと、割れ目が開く最初の数コマが灰色の塊に隠れた）。旗 16 は全員に配られる物。重い一撃（撃破・大技）は白のまま
+	const bool bBrk = Weight < 2 && Shooter && !Shooter->bDead && (Shooter->StatusBits & 16) != 0 && X6On(1);
+	Gm->SetVectorParameterValue(TEXT("Col"), bBrk ? FLinearColor(0.62f, 0.22f, 1.f) : FLinearColor(1.f, 0.90f, 0.82f));   // 暖かい白（前の 1.0 / 0.80 / 0.55 は青い機体の上でクリーム色に見えた）
 	Gm->SetScalarParameterValue(TEXT("Rad"), Gl.Rad * (XGearCCFx2::On2(W, 1) ? 1.15f : 1.f));
 	{ static const float RimK[3] = { 0.30f, 0.50f, 0.85f }; const bool bOwnV = Victim->IsLocallyControlled() && Victim->IsPlayerControlled(); Gm->SetScalarParameterValue(TEXT("Rim"), RimK[Wt] * (bOwnV ? 0.75f : 1.35f) * (XGearCCFx2::On2(W, 1) ? 0.34f : 1.f)); }   // 素材の回 r1: 機体の全体が一様に白くなって見えた = 縁を弱く・当たった点を広く   // r3: 敵は遠くて縁の光が読めない・自機は近くて全身が銀白に見えた   // 機体の縁の白熱（r2: 撃たれた機体が何も起きていないように見える）
 	Gm->SetScalarParameterValue(TEXT("T"), 0.f);
