@@ -185,22 +185,22 @@ def pad(L, ct, t, yaw=0., end=0., hit=None):
     L.d6("X6PadFx", "X6PadFx", ct, yaw=yaw, P=P, col=team)
 
 
-def tail(L, pos, yaw, t, ln=500., end=0., bend=0.):
-    team = WARM; pos = np.array(pos, float); L.d6("X6Tail", "X6Tail", (pos[0], pos[1], L.floor_z), yaw=yaw, P=dict(P0=t, P1=end, P2=1., P3=1.), col=team, Ex=(134., 85., 50., ln), Mv=(bend, 1., 0., 1.))
+def tail(L, pos, yaw, t, ln=500., end=0., bend=0., own=1):
+    team = WARM; pos = np.array(pos, float); sz = 1. if own else min(max(np.linalg.norm(pos - L.cam) / 800., 1.), 2.4); L.d6("X6Tail", "X6Tail", (pos[0], pos[1], L.floor_z), yaw=yaw, P=dict(P0=t, P1=end, P2=1., P3=float(own)), col=team, Ex=(134., 85., 50., ln), Mv=(bend, float(own), 0., sz ** .8))
 
 
 FOE = dict(N06=(650., 180.), N11=(1100., 150.), N25=(2500., 300.), N95=(900., 500.), N08=(4600., 900.), N00=(4600., 900.), NP6=(4600., 900.), NP9=(2600., 400.)); ALY = dict(N08=(800., -300.), N95=(800., -400.))
 
 
 def run(w, out, ts=None, cols=2, crop=None, scale=.5, team=RED, save=True):
-    n = w.endswith("n"); q = w.rstrip("n"); bg = dict(s1="N00", s2="N06", s3="N08", s4="N25", k1="N06", k2="N11", k3="N25", k4="N00", g1="N95", g3="N25", g0="N00", c1="N00", c3="N08", c2="N06", p1="NP6", p3="NP9", p4="N00", p2="NP6", t1="NP6").get(q, "N00"); L = Look6(bg, n)
+    n = w.endswith("n"); q = w.rstrip("n"); bg = dict(s1="N00", s2="N06", s3="N08", s4="N25", k1="N06", k2="N11", k3="N25", k4="N00", g1="N95", g3="N25", g0="N00", c1="N00", c3="N08", c2="N06", p1="NP6", p3="NP9", p4="N00", p2="NP6", t1="NP6", t2="N06", t3="N08").get(q, "N00"); L = Look6(bg, n)
     me = L.me; foe = me + np.array(FOE[bg] + (0.,)); aly = me + np.array(ALY[bg] + (0.,)) if bg in ALY else None; foet = BLUE if team == RED else RED
     for t in ts or {"s": [.07, .18, .40, 1.5, 5.4, 5.9], "k": [.03, .07, .14, .32, 1.0, 3.0], "g": [.04, .08, .13, .20, .30, .42], "c": [.10, .30, 1.0, 1.1, 1.2, 2.0], "p": [.05, .12, .22, .34, .55, 2.0], "t": [.05, .12, .30, .80]}[q[0]]:
         L.frame("%s %.2f 秒" % (w, t)); L.hull(me, 0.)
         if bg in FOE:
-            L.hull(foe, 180.)
+            L.hull(foe, 90. if q == "t2" else 180.)
         if aly is not None:
-            L.hull(aly, 180., 1)
+            L.hull(aly, 100. if q == "t3" else 180., 1)
         if q == "s1":
             stance(L, me, 0., t, 1)
         elif q in ("s2", "s4"):
@@ -233,6 +233,10 @@ def run(w, out, ts=None, cols=2, crop=None, scale=.5, team=RED, save=True):
             pad(L, me + [float(os.environ.get("X6_FAR", "2600")), -100., 0.], t)
         elif q == "t1":
             tail(L, me + [18., 0., 0.], 0., t, ln=630. * (1. - np.exp(-t * 12.)), end=max(t - 1.2, 0) / .26)
+        elif q == "t2":
+            tail(L, foe, 90., t, ln=630. * (1. - np.exp(-t * 12.)), end=max(t - 1.2, 0) / .26, own=0)
+        elif q == "t3":
+            tail(L, aly, 100., t, ln=630. * (1. - np.exp(-t * 12.)), end=max(t - 1.2, 0) / .26, own=0)
         elif q == "j0":
             pass
     return L.out(out, cols=cols, crop=crop, scale=scale, save=save)

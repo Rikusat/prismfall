@@ -136,7 +136,7 @@ void AXGearCCCombatView::X6End()
 }
 
 // 影なしの点の灯（同時に 4 つまで）= 技の光が、まわりの床・船体・壁を本当に照らす。強さは今の太陽に合わせる（昼 1 / 夜 約 0.2 = X5Lamp と同じ決まり）
-void AXGearCCCombatView::X6Lamp(uint64 Key, const FVector& Pos, const FLinearColor& Col, float Cd, float RadiusCm)
+void AXGearCCCombatView::X6Lamp(uint64 Key, const FVector& Pos, const FLinearColor& Col, float Cd, float RadiusCm, float Spec)
 {
 	UWorld* W = GetWorld();
 	if (((GX6Skip >> LLamp) & 1) != 0 || !W || Cd <= 0.05f || Key == 0) { return; }
@@ -162,7 +162,6 @@ void AXGearCCCombatView::X6Lamp(uint64 Key, const FVector& Pos, const FLinearCol
 		Ln->SetIntensityUnits(ELightUnits::Candelas);
 		Ln->bUseInverseSquaredFalloff = true;
 		Ln->SetSourceRadius(24.f);
-		Ln->SetSpecularScale(0.7f);
 		Ln->SetVisibility(false);
 		Ln->RegisterComponent();
 		FX5Lamp Nl; Nl.L = Ln;
@@ -171,7 +170,7 @@ void AXGearCCCombatView::X6Lamp(uint64 Key, const FVector& Pos, const FLinearCol
 	UPointLightComponent* L = S->L.Get();
 	if (!L) { return; }
 	L->SetWorldLocation(Pos);
-	if (S->Key != Key) { L->SetLightColor(Col); }
+	if (S->Key != Key) { L->SetLightColor(Col); L->SetSpecularScale(Spec); }   // Spec 0 = つやのあるガラスに灯の玉（縦長の白い錠剤）を映さない
 	if (S->Key != Key || !FMath::IsNearlyEqual(S->Rad, RadiusCm, 1.f)) { L->SetAttenuationRadius(RadiusCm); S->Rad = RadiusCm; }
 	L->SetIntensity(Cd * X6LampK);
 	L->SetVisibility(true);
@@ -564,7 +563,7 @@ void AXGearCCCombatView::TickX6()
 			if (UMaterialInstanceDynamic* M = X6Draw(LPadFl, K6(Pd.Id, 1, 0x5B), TEXT("X5Quad"), TEXT("X6PadFloor_N"), FTransform(Pd.Q, Pd.Ct + Up * 0.6f, FVector(4.6f * Sc.X, 4.6f * Sc.Y, 1.f)), Warm6, T, Pd.End, 1.f + 0.9f * HitK, 1.f, 1.f, -2)) { M->SetScalarParameterValue(NHf, 460.f); M->SetScalarParameterValue(NPh, Ph); }
 			if (UMaterialInstanceDynamic* M = X6Draw(LPad, K6(Pd.Id, 2, 0x5B), TEXT("X6Pad"), TEXT("X6Pad_N"), FTransform(Pd.Q, Pd.Ct, Sc), Warm6, T, Pd.End, 1.f, 1.f, 1.1f, 0)) { M->SetScalarParameterValue(NPh, Ph); M->SetScalarParameterValue(NArm, Pd.Arm); M->SetVectorParameterValue(NHit, HitV(0)); M->SetVectorParameterValue(NHit2, HitV(1)); M->SetVectorParameterValue(NHit3, HitV(2)); }
 			if (UMaterialInstanceDynamic* M = X6Draw(LPadFx, K6(Pd.Id, 3, 0x5B), TEXT("X6PadFx"), TEXT("X6PadFx_N"), FTransform(Pd.Q, Pd.Ct, Sc), Warm6, T, Pd.End, 1.f, 1.f, 8.5f, 0)) { M->SetScalarParameterValue(NPh, Ph); }
-			if (LmK > 0.012f && LmW > 1.e-4) { X6Lamp(K6(Pd.Id, 4, 0x5B), Pd.Ct + Pd.Q.RotateVector(FVector(LmP.X / LmW, LmP.Y / LmW, 22.f)), FLinearColor(1.f, 0.82f, 0.60f), 46.f * LmK, 420.f); }
+			if (LmK > 0.012f && LmW > 1.e-4) { X6Lamp(K6(Pd.Id, 4, 0x5B), Pd.Ct + Pd.Q.RotateVector(FVector(LmP.X / LmW, LmP.Y / LmW, 22.f)), FLinearColor(1.f, 0.82f, 0.60f), 46.f * LmK, 420.f, 0.f); }
 		}
 	}
 	else { X6Gates.Reset(); }

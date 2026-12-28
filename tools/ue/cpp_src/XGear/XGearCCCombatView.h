@@ -316,7 +316,7 @@ private:
 	UMaterialInstanceDynamic* X6Draw(int32 Lay, uint64 Key, const TCHAR* Mesh, const TCHAR* Mat, const FTransform& T, const FLinearColor& Col, float P0, float P1, float P2, float P3, float Bs, int32 SortPri);
 	UMaterialInstanceDynamic* X6Film(int32 Lay, const AXGearCCPawn* P, uint32 KeyLay, const TCHAR* Mat, const FLinearColor& Col, float P0, float P1, float P2, float P3, int32 SortPri);
 	void X6End();
-	void X6Lamp(uint64 Key, const FVector& Pos, const FLinearColor& Col, float Cd, float RadiusCm);
+	void X6Lamp(uint64 Key, const FVector& Pos, const FLinearColor& Col, float Cd, float RadiusCm, float Spec = 0.7f);
 	void X6HitNote(const AXGearCCPawn* P, const FVector& HitW);                                    // 見えた弾が当たった所（門を通った時だけ呼ぶ）
 	void X6Center(const AXGearCCPawn* P, FX6Pawn& X, float Tw, const FVector& Ext);
 	void X6First(const AXGearCCPawn* P, FX6Pawn& X, const FX6Pawn* Src, float Tw);                 // 初めて見た機体（影分身 = 本物の控えを丸ごと写す）
