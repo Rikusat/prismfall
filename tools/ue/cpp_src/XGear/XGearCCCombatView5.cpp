@@ -181,8 +181,8 @@ UMaterialInstanceDynamic* AXGearCCCombatView::X2Draw(uint64 Key, const TCHAR* Me
 	if (!I)
 	{
 		int32 Ci = -1;
-		UStaticMeshComponent* Cn = TakeComp(X2Pool, Ci, 160);   // 技の抜けを埋める回: 72 → 160（状態・ビーム・区画の層が増えた）
-		if (!Cn || Ci < 0) { ++NX2Full; return nullptr; }
+		UStaticMeshComponent* Cn = (X2Insts.Num() < XGearCCFx2::PoolMax()) ? TakeComp(X2Pool, Ci, XGearCCFx2::PoolMax()) : nullptr;   // 技の抜けを埋める回: 72 → 160 ／ 🔴 外しの回: 160 → 256（xgear.CCFxPool）= 混んだ試合で満杯になり、後から来た印だけが欠けていた（網の監査 3 巡目 N-10）
+		if (!Cn || Ci < 0) { ++NX2Full; XGearCCFx2::PoolFull(MatN); return nullptr; }
 		while (X2PoolMids.Num() <= Ci) { X2PoolMids.Add(nullptr); X2PoolMat.Add(nullptr); }
 		Cn->SetVisibility(true);
 		I = &X2Insts.Add(Key);
@@ -389,7 +389,7 @@ void AXGearCCCombatView::DrawX2Fields(const AXGearCCGameState* GS, int32 LocalTe
 	if (Now - LastLog >= 10.f || Now < LastLog)
 	{
 		LastLog = Now;
-		UE_LOG(LogTemp, Warning, TEXT("[CC-FX2] 素材の回・第 2 段: メッシュの効果 いま %d 個・置いた延べ %d・器 %d / 160（満杯で出せなかった %d）"), X2Insts.Num(), NX2Draw, X2Pool.Num(), NX2Full);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-FX2] 素材の回・第 2 段: メッシュの効果 いま %d 個・置いた延べ %d・器 %d / %d（満杯で出せなかった %d%s）"), X2Insts.Num(), NX2Draw, X2Pool.Num(), XGearCCFx2::PoolMax(), NX2Full, *XGearCCFx2::PoolFullLine());
 	}
 }
 

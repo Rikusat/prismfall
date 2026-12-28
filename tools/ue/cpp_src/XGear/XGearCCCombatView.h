@@ -288,6 +288,7 @@ private:
 	struct FGapPawn
 	{
 		bool bInit = false; uint16 Status = 0;
+		float InitT = -9.f;                                  // 外しの回（網の監査 3 巡目）: 初めて見た時刻（分身へ写す元 = いちばん前から居る機体）
 		float BreakAt = -9.f, StunAt = -9.f, SealAt = -9.f, ImmuneUntil = -9.f, SlowAt = -9.f;
 		TWeakObjectPtr<const AXGearCCPawn> BeamA, BeamF; FVector BeamAEnd = FVector::ZeroVector, BeamFEnd = FVector::ZeroVector; float BeamFAt = -9.f, BeamAAt = -9.f;
 		FVector LastPos = FVector::ZeroVector, Vel = FVector::ZeroVector, DashFrom = FVector::ZeroVector; float LastT = -1.f;

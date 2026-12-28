@@ -63,6 +63,9 @@ namespace XGearCCFx2
 	bool Plain(const UWorld* W);
 	void PlainNote(int32 No);         // 計器: 仮の見えを描いた回り（No = 段 5c の表 1 の番号 1〜25・0 = 元 1 のとがった結晶の網を描いた回り = 仮の見えでは 0 のはず）
 	FString PlainLine();              // 計器の行（[CC-GAP] が 10 秒ごとに出す）
+	int32 PoolMax();                  // 🔴 外しの回（網の監査 3 巡目）: メッシュの効果の器の上限（xgear.CCFxPool・既定 256・前 = 160）。満杯の間は、後から来た印（状態の印・影分身の印）だけが欠ける
+	void PoolFull(const TCHAR* MatN); // 計器: 満杯で出せなかった材の名を数える（開発の版だけ）
+	FString PoolFullLine();           // その上位 6 つ（0 なら空）
 	TArrayView<const TCHAR* const> PlainNames();   // 代わりの粒の系（<名前>_Pl）を持つ効果の名前 = 描く側と、作る道具（XGearCCVfxBuild.cpp）が同じ 1 つの表を読む
 	int32 RiVfx();                    // 🔴 RI1 VFX の磨き込み: xgear.CCRiVfx（ビット 1 床と杭 / 2 オーラ / 4 回復の弾 / 8 壁・既定 15 = Rb 2026-12-25）= XGearCCCombatView9.cpp
 	int32 RiVfxSkip();                // 磨き込みの切り分けの口 xgear.CCRiVfxSkip（開発の版だけ・ビット 16 = 冷気と粉）

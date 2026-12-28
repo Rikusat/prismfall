@@ -72,8 +72,8 @@ UMaterialInstanceDynamic* AXGearCCCombatView::X2DrawSM(uint64 Key, UStaticMesh* 
 	if (!I)
 	{
 		int32 Ci = -1;
-		UStaticMeshComponent* Cn = TakeComp(X2Pool, Ci, 160);
-		if (!Cn || Ci < 0) { ++NX2Full; return nullptr; }
+		UStaticMeshComponent* Cn = (X2Insts.Num() < XGearCCFx2::PoolMax()) ? TakeComp(X2Pool, Ci, XGearCCFx2::PoolMax()) : nullptr;
+		if (!Cn || Ci < 0) { ++NX2Full; XGearCCFx2::PoolFull(MatN); return nullptr; }
 		while (X2PoolMids.Num() <= Ci) { X2PoolMids.Add(nullptr); X2PoolMat.Add(nullptr); }
 		Cn->SetVisibility(true);
 		I = &X2Insts.Add(Key);
@@ -183,18 +183,22 @@ void AXGearCCCombatView::GapBlast(const FVector& Pos, const FVector& Normal, int
 void AXGearCCCombatView::GapFirst(const AXGearCCPawn* P, FGapPawn& G, float Tw)
 {
 	if (!P || (XGearCCFx2::RiVfxSkip() & 262144) != 0) { return; }
+	const AXGearCCPawn* X = nullptr; const FGapPawn* Sp = nullptr;
 	for (const TPair<TWeakObjectPtr<const AXGearCCPawn>, FGapPawn>& It : GapP)
 	{
-		const AXGearCCPawn* X = It.Key.Get();
-		if (!X || X == P || !It.Value.bInit || X->Team != P->Team || X->RoleIdx != P->RoleIdx || X->NameTag != P->NameTag) { continue; }
-		const FGapPawn& S = It.Value;
+		const AXGearCCPawn* C = It.Key.Get();
+		if (!C || C == P || !It.Value.bInit || C->Team != P->Team || C->RoleIdx != P->RoleIdx || C->NameTag != P->NameTag) { continue; }
+		if (!Sp || It.Value.InitT < Sp->InitT) { X = C; Sp = &It.Value; }   // 🔴 網の監査 3 巡目（気づき 1）: 元 = いちばん前から居る機体（= 本物）。前は「合った最初の 1 機」= 麻痺した古い分身を元に、新しい分身だけへ殻を付ける時が在りえた
+	}
+	if (Sp)
+	{
+		const FGapPawn& S = *Sp;
 		G.ImmuneUntil = S.ImmuneUntil; G.ImmuneN = S.ImmuneN; G.BreakAt = S.BreakAt; G.SealAt = S.SealAt; G.SlowAt = S.SlowAt; G.TnAuraAt = S.TnAuraAt;
 		// 🔴 網の監査 2 巡目: 旗の落ちと分身の生まれが同じコマに届き、分身を先に見た時は、元の控えがまだ「麻痺の中」= 空の免疫を写して、本物だけに殻が 5 秒 出た。麻痺の間は分身を出せない（XGearCCSkills）= 元が麻痺のままで分身が麻痺でないなら、麻痺はもう明けている
 		if ((S.Status & 1) != 0 && (P->StatusBits & 1) == 0) { G.ImmuneUntil = Tw + XGearCC::Skill::StunImmuneSec; G.ImmuneN = 3; }
 #if !UE_BUILD_SHIPPING
 		if (Tw < G.ImmuneUntil) { UE_LOG(LogTemp, Warning, TEXT("[CC-GAP] 初めて見た機体へ麻痺明けの免疫を写した: %s（名札 %s・チーム %d）残り %.2f 秒 ｜ 写した元 %s"), *P->GetName(), *P->NameTag, int32(P->Team), G.ImmuneUntil - Tw, *X->GetName()); }
 #endif
-		break;
 	}
 }
 void AXGearCCCombatView::TickGap(float Dt)
@@ -468,7 +472,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 			if (!P) { continue; }
 			FGapPawn& G = *GapP.Find(P);
 			const FVector Pos = P->GetActorLocation();
-			if (!G.bInit) { G.bInit = true; G.Status = P->StatusBits; G.BeamA = P->BeamAlly; G.BeamF = P->BeamFoe; G.LastPos = Pos; G.LastT = Tw; GapFirst(P, G, Tw); X5RimeFirst(P, G, Tw); continue; }
+			if (!G.bInit) { G.bInit = true; G.InitT = Tw; G.Status = P->StatusBits; G.BeamA = P->BeamAlly; G.BeamF = P->BeamFoe; G.LastPos = Pos; G.LastT = Tw; GapFirst(P, G, Tw); X5RimeFirst(P, G, Tw); continue; }
 			// 速さ（位置の差・0.05 秒の窓 = 30 /s で届く他機の姿でも跳ねで誤らない）
 			if (Tw - G.LastT >= 0.05f)
 			{
@@ -1313,7 +1317,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 				const float Rr = 175.f;
 				if (bPl)
 				{
-					// 🔴 外しの回 9: 足元の二重の輪（内は止まり、外が残りの秒で内へ寄る = 重なったら終わり・最後の 1/4 は瞬く）
+					// 🔴 外しの回 9: 足元の輪（細い輪 + その上を速く回る短い弧 2 本 + 昇る筋。最後の 1/4 は瞬く = 前の見えと同じ合図）
 					const bool bMe9 = (P == Me);
 					const FVector Ex9 = P->Hull ? FVector(P->Hull->GetScaledBoxExtent()) : FVector(150.f, 150.f, 40.f);
 					const float R9 = FMath::Max(Ex9.X, Ex9.Y), Hm9 = float(P->GetActorLocation().Z - Gp.FloorZ) / 100.f;
@@ -1321,9 +1325,9 @@ void AXGearCCCombatView::TickGap(float Dt)
 					const float Sz9 = bMe9 ? 1.f : FMath::Clamp(float(FVector::Dist(CamP, B9)) / 800.f, 1.f, 2.4f);
 					const float Ro9 = bMe9 ? 1.10f : 1.18f, Go9 = bMe9 ? 0.34f : 0.52f;
 					Belt(GK(P, 34), B9, FRotator::ZeroRotator, R9 * Ro9 * (1.4f - 0.4f * In), bMe9 ? 4.f : 6.f * Sz9, A1(Tc, 0.85f * Bl * In));
-					//   直し 1 回目（批評役 r1「拠点・2 倍 を言う物が無い」+ 色を抜くと 1・6 と見分けが付かない）: 外の輪 = 向かい合う 2 本の弧（= × 2）が先を太くして速く回る・残りの秒で弧が短くなる
+					//   直し 1 回目（批評役 r1「拠点・2 倍 を言う物が無い」+ 色を抜くと 1・6 と見分けが付かない）: 外の輪 = 向かい合う 2 本の弧（= × 2）が先を太くして速く回る
 					//   直し 2 回目（批評役 r2「味方の強化までは分かるが『速い』が無い・効く範囲の輪にも見える」）: 弧を短く（長い弧 2 本は、止まった画で丸い輪に見えた）・太く・速く。輪から上へ抜ける細い筋 4 本 = 強くなっている
-					BeltA(GK(P, 35), B9, FRotator(0.f, FMath::Fmod(Tw * 320.f, 360.f), 0.f), R9 * (Ro9 + 0.06f + Go9 * 0.45f) * (1.4f - 0.4f * In), (bMe9 ? 11.f : 15.f * Sz9), A1(Tc, 0.95f * Bl * In), 1.9f, 2.f, 1.08f, 0.14f + 0.30f * Rem);
+					BeltA(GK(P, 35), B9, FRotator(0.f, FMath::Fmod(Tw * 320.f, 360.f), 0.f), R9 * (Ro9 + 0.06f + Go9 * 0.45f) * (1.4f - 0.4f * In), (bMe9 ? 11.f : 15.f * Sz9), A1(Tc, 0.95f * Bl * In), 1.9f, 2.f, 1.08f, 0.30f);   // 🔴 網の監査 3 巡目（気づき 3）: 弧の長さで残りの秒を出すのをやめた = 敵にも見える印なので、前の見えと同じ「最後の 1/4 の瞬き」だけ
 					const FVector Tc9 = (CamP - B9).GetSafeNormal2D();
 					for (int32 k = 0; k < 4; ++k)
 					{

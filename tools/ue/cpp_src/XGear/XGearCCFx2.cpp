@@ -113,6 +113,12 @@ namespace
 #else
 	const int32 GFxPlain = 1;   // [配る版で閉じた口] xgear.CCFxPlain
 #endif
+#if XGEAR_WITH_PROBE
+	int32 GFxPool = 256;
+	FAutoConsoleVariableRef CVarFxPool(TEXT("xgear.CCFxPool"), GFxPool, TEXT("CC VFX の外しの回（網の監査 3 巡目）: メッシュの効果（状態の印・技の帯・区画の縁）を同時に描ける数の上限。256 = 既定 / 160 = 前（混んだ試合で満杯になり、後から来た印だけが欠けた）"), ECVF_Default);
+#else
+	const int32 GFxPool = 256;   // [配る版で閉じた口] xgear.CCFxPool
+#endif
 	int32 GFxGap = 1;   // 技の VFX の抜けを埋める回（Ric 2026-12-06）
 	FAutoConsoleVariableRef CVarFxGap(TEXT("xgear.CCFxGap"), GFxGap, TEXT("CC 技の VFX の抜けを埋める回（Ric 2026-12-06・tools/look/beta/vfx_m1/gap_design.md の 36 件）: 1 = 新しい見え（既定）/ 0 = 一覧の時の見え（前）。効果の版 xgear.CCFxSet 2 以上・崩した版（xgear.CCFxNeg 1）でない時だけ"), ECVF_Default);
 	int32 GFxTuneLook = 1;   // 🔴 docs/78 §5z-15・§5z-17（段 2）: 機体とスキルの調整の見え
@@ -532,6 +538,30 @@ FString PlainLine()
 	FString L;
 	for (int32 n = 1; n < 26; ++n) { if (NPlain[n] > 0) { L += FString::Printf(TEXT(" %d:%d"), n, NPlain[n]); } }
 	return FString::Printf(TEXT("外しの回の仮の見え（xgear.CCFxPlain %d）: 表 1 の番号ごとに描いた回り =%s ｜ とがった結晶の網（元 1）を描いた %d 回 ｜ 粒の代わりの系（元 2・3・6）を読んだ %d 回・無くて前の系へ落ちた %d 回"), GFxPlain, L.IsEmpty() ? TEXT(" まだ 0") : *L, NPlain[0], NPlUse, NPlMiss);
+}
+int32 PoolMax() { return FMath::Clamp(GFxPool, 32, 512); }   // 🔴 外しの回: xgear.CCFxPool
+#if !UE_BUILD_SHIPPING
+static TMap<FString, int32> NPoolFull;
+#endif
+void PoolFull(const TCHAR* MatN)
+{
+#if !UE_BUILD_SHIPPING
+	++NPoolFull.FindOrAdd(FString(MatN));
+#endif
+}
+FString PoolFullLine()
+{
+	FString L;
+#if !UE_BUILD_SHIPPING
+	if (NPoolFull.Num() > 0)
+	{
+		TMap<FString, int32> C = NPoolFull;
+		C.ValueSort([](int32 A, int32 B) { return A > B; });
+		int32 n = 0;
+		for (const TPair<FString, int32>& It : C) { if (n++ >= 6) { break; } L += FString::Printf(TEXT("%s%s %d"), (n == 1) ? TEXT(" ｜ 材 ") : TEXT("・"), *It.Key, It.Value); }
+	}
+#endif
+	return L;
 }
 TArrayView<const TCHAR* const> PlainNames()
 {
