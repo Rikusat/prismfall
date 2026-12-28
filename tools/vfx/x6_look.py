@@ -71,7 +71,8 @@ class Look6(L5.Look5):
     render_ = _render6()
 
     def __init__(s, bgname="N00", night=False, **k):
-        r = CAP + ("bgn/" if night else "bgd/") + bgname; t = open(r + ".txt", encoding="utf-8").readline().split("｜"); w = [float(x) for x in t[0].split()]; c = [float(x) for x in t[1].split()]
+        r = CAP + ({"e": "bgs/", "u": "bgu/"}.get(night) or ("bgn/" if night else "bgd/")) + bgname; night = night is True;      # e = 夕焼け 180 秒・u = 日暮れ 240 秒（光の数は昼のまま）
+        t = open(r + ".txt", encoding="utf-8").readline().split("｜"); w = [float(x) for x in t[0].split()]; c = [float(x) for x in t[1].split()]
         s.me = np.array(w[2:5]); s.myaw = w[5]; s.night = night; s.nm6 = bgname; k = dict(dict(W=1920, H=1080, ss=1), **k)
         super().__init__(cam=tuple(c[:3]), pitch=c[3], yaw=c[4], fov=c[5], bg=r + "_0000.jpg", expo=1.05 if night else .595, name="x6_" + bgname, **k); s.floor_z = 7.0; s.X["MATS"].update(PV6); s.lp = dict(L5.LIGHTS["night" if night else "day"]); s.sc = 1.0 / s.expo
 
@@ -193,7 +194,7 @@ FOE = dict(N06=(650., 180.), N11=(1100., 150.), N25=(2500., 300.), N95=(900., 50
 
 
 def run(w, out, ts=None, cols=2, crop=None, scale=.5, team=RED, save=True):
-    n = w.endswith("n"); q = w.rstrip("n"); bg = dict(s1="N00", s2="N06", s3="N08", s4="N25", k1="N06", k2="N11", k3="N25", k4="N00", g1="N95", g3="N25", g0="N00", c1="N00", c3="N08", c2="N06", p1="NP6", p3="NP9", p4="N00", p2="NP6", t1="NP6", t2="N06", t3="N08").get(q, "N00"); L = Look6(bg, n)
+    n = {"n": True, "e": "e", "u": "u"}.get(w[-1], False); q = w.rstrip("neu"); bg = dict(s1="N00", s2="N06", s3="N08", s4="N25", k1="N06", k2="N11", k3="N25", k4="N00", g1="N95", g3="N25", g0="N00", c1="N00", c3="N08", c2="N06", p1="NP6", p3="NP9", p4="N00", p2="NP6", t1="NP6", t2="N06", t3="N08").get(q, "N00"); L = Look6(bg, n)
     me = L.me; foe = me + np.array(FOE[bg] + (0.,)); aly = me + np.array(ALY[bg] + (0.,)) if bg in ALY else None; foet = BLUE if team == RED else RED
     for t in ts or {"s": [.07, .18, .40, 1.5, 5.4, 5.9], "k": [.03, .07, .14, .32, 1.0, 3.0], "g": [.04, .08, .13, .20, .30, .42], "c": [.10, .30, 1.0, 1.1, 1.2, 2.0], "p": [.05, .12, .22, .34, .55, 2.0], "t": [.05, .12, .30, .80]}[q[0]]:
         L.frame("%s %.2f 秒" % (w, t)); L.hull(me, 0.)
