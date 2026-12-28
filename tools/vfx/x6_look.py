@@ -242,11 +242,11 @@ def run(w, out, ts=None, cols=2, crop=None, scale=.5, team=RED, save=True):
         elif q == "c2":
             cap(L, foe, t, 0, foet, yaw=180.); L.film("X6ArcRim", foe, 180., 0, P=dict(P0=t, P1=0., P2=.55 * smooth(.34, .9, t), P3=0.), col=foet, Ex=(134., 85., 36., 163.), Mv=(0., 0., 0., 1.))
         elif q == "p1":
-            pad(L, me + [500., 0., 0.], t, end=max(t - 2.6, 0) / .4)
+            pad(L, me + [500., 0., 0.], t, yaw=float(os.environ.get("X6_PYAW", "0")), end=max(t - 2.6, 0) / .4)
         elif q == "p2":
             xh = min(-230. + 4400. * t, 240.); pad(L, me + [-xh, 0., 0.], 3. + t, hit=(xh, 0., t, 1.)); tail(L, me, 0., t, ln=900.)
         elif q == "p3":
-            pad(L, me + [900., 0., 0.], t)
+            pad(L, me + [900., 0., 0.], t, yaw=float(os.environ.get("X6_PYAW", "0")))
         elif q == "p4":
             pad(L, me + [float(os.environ.get("X6_FAR", "2600")), -100., 0.], t)
         elif q == "t1":
