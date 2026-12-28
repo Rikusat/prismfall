@@ -238,7 +238,7 @@ static bool X6Boost(const AXGearCCPawn* P, bool bOwn)
 void AXGearCCCombatView::X6First(const AXGearCCPawn* P, FX6Pawn& X, const FX6Pawn* Src, float Tw)
 {
 	if (!P || ((GX6Skip >> LFirst) & 1) != 0) { return; }
-	if (Src) { X = *Src; X.LastT = -9.f; ++NX6Ctr[2]; return; }
+	if (Src) { X = *Src; X.LastT = -9.f; X.bFz = false; X.FzFr = 0; ++NX6Ctr[2]; return; }   // 足元の床は自分の所で測り直す
 	const uint16 S6 = P->bDead ? uint16(0) : P->StatusBits;
 	if (S6 & 16) { X.bSt = true; X.StAt = Tw - 1.f; }
 	if (S6 & 32) { X.bBo = true; X.BoAt = Tw - 1.f; }
