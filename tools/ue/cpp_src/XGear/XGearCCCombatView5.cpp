@@ -259,6 +259,16 @@ void AXGearCCCombatView::X2End()
 		}
 	}
 	++X2Frame;
+	// 🔴 外しの回: 計器の行をここへ移した（前 = 区画が在る間だけ通る DrawX2Fields の終わり = 区画の無い 10 秒の満杯が、行に出なかった）
+	const UWorld* W = GetWorld();
+	if (!W) { return; }
+	const float Now = W->GetTimeSeconds();
+	static float LastLog = -99.f;
+	if (Now - LastLog >= 10.f || Now < LastLog)
+	{
+		LastLog = Now;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-FX2] 素材の回・第 2 段: メッシュの効果 いま %d 個・置いた延べ %d・器 %d / %d（満杯で出せなかった %d%s）"), X2Insts.Num(), NX2Draw, X2Pool.Num(), XGearCCFx2::PoolMax(), NX2Full, *X2FullLine());
+	}
 }
 
 // 帯: A → B。幅 cm・Mode 0 = 流れる 2 本の縒り（回復）/ 1 = 稲妻・Power 0〜1・ArcCm = 真ん中のふくらみ（上へ）
@@ -417,13 +427,6 @@ void AXGearCCCombatView::DrawX2Fields(const AXGearCCGameState* GS, int32 LocalTe
 		}
 		default: break;
 		}
-	}
-	const float Now = W->GetTimeSeconds();
-	static float LastLog = -99.f;
-	if (Now - LastLog >= 10.f || Now < LastLog)
-	{
-		LastLog = Now;
-		UE_LOG(LogTemp, Warning, TEXT("[CC-FX2] 素材の回・第 2 段: メッシュの効果 いま %d 個・置いた延べ %d・器 %d / %d（満杯で出せなかった %d%s）"), X2Insts.Num(), NX2Draw, X2Pool.Num(), XGearCCFx2::PoolMax(), NX2Full, *X2FullLine());
 	}
 }
 
