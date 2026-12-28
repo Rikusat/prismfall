@@ -389,7 +389,7 @@ void AXGearCCCombatView::DrawX2Fields(const AXGearCCGameState* GS, int32 LocalTe
 	if (Now - LastLog >= 10.f || Now < LastLog)
 	{
 		LastLog = Now;
-		UE_LOG(LogTemp, Warning, TEXT("[CC-FX2] 素材の回・第 2 段: メッシュの効果 いま %d 個・置いた延べ %d・器 %d / 72（満杯で出せなかった %d）"), X2Insts.Num(), NX2Draw, X2Pool.Num(), NX2Full);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-FX2] 素材の回・第 2 段: メッシュの効果 いま %d 個・置いた延べ %d・器 %d / 160（満杯で出せなかった %d）"), X2Insts.Num(), NX2Draw, X2Pool.Num(), NX2Full);
 	}
 }
 

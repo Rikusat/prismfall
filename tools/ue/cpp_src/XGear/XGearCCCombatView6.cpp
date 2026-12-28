@@ -189,6 +189,8 @@ void AXGearCCCombatView::GapFirst(const AXGearCCPawn* P, FGapPawn& G, float Tw)
 		if (!X || X == P || !It.Value.bInit || X->Team != P->Team || X->RoleIdx != P->RoleIdx || X->NameTag != P->NameTag) { continue; }
 		const FGapPawn& S = It.Value;
 		G.ImmuneUntil = S.ImmuneUntil; G.ImmuneN = S.ImmuneN; G.BreakAt = S.BreakAt; G.SealAt = S.SealAt; G.SlowAt = S.SlowAt; G.TnAuraAt = S.TnAuraAt;
+		// 🔴 網の監査 2 巡目: 旗の落ちと分身の生まれが同じコマに届き、分身を先に見た時は、元の控えがまだ「麻痺の中」= 空の免疫を写して、本物だけに殻が 5 秒 出た。麻痺の間は分身を出せない（XGearCCSkills）= 元が麻痺のままで分身が麻痺でないなら、麻痺はもう明けている
+		if ((S.Status & 1) != 0 && (P->StatusBits & 1) == 0) { G.ImmuneUntil = Tw + XGearCC::Skill::StunImmuneSec; G.ImmuneN = 3; }
 #if !UE_BUILD_SHIPPING
 		if (Tw < G.ImmuneUntil) { UE_LOG(LogTemp, Warning, TEXT("[CC-GAP] 初めて見た機体へ麻痺明けの免疫を写した: %s（名札 %s・チーム %d）残り %.2f 秒 ｜ 写した元 %s"), *P->GetName(), *P->NameTag, int32(P->Team), G.ImmuneUntil - Tw, *X->GetName()); }
 #endif
@@ -310,7 +312,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 	//   Near = 仮の見えで、カメラの近くの縮みの下限（0 = 決まりのまま。自機のすぐ上で割れる物は、縮みすぎて見えなかった）・Off = 真ん中から何 cm 外で始まるか（0 = 1 点から = 出だしに「とげの束」に見える）
 	auto Shards = [&](const FVector& At, int32 N, float SpeedCm, float Size, float Dur, const FLinearColor& C, float Near = 0.f, float Off = 0.f, float Drag = 0.f)
 	{
-		FGapFx Fx; Fx.Kind = GxShards; Fx.C.X = Near; Fx.C.Y = Off; Fx.C.Z = Drag; Fx.Key = NewKey(); Fx.T0 = Tw; Fx.Dur = Dur; Fx.A = At; Fx.I0 = FMath::Clamp(N, 1, 8); Fx.F0 = SpeedCm; Fx.F1 = Size; Fx.Col = C; Fx.Team = GapRng.RandHelper(1000); AddFx(Fx);
+		FGapFx Fx; Fx.Kind = GxShards; Fx.C.X = Near; Fx.C.Y = Off; Fx.C.Z = Drag; if (Drag > 0.f) { Fx.B = CamR.Vector(); } Fx.Key = NewKey(); Fx.T0 = Tw; Fx.Dur = Dur; Fx.A = At; Fx.I0 = FMath::Clamp(N, 1, 8); Fx.F0 = SpeedCm; Fx.F1 = Size; Fx.Col = C; Fx.Team = GapRng.RandHelper(1000); AddFx(Fx);
 	};
 	// 立つ光の柱（At から上へ H m・減速して伸び、加速して消える）
 	auto ColumnFlash = [&](const FVector& At, float WM, float HM, float Dur, const FLinearColor& C)
@@ -571,8 +573,8 @@ void AXGearCCCombatView::TickGap(float Dt)
 							const float Fz = FMath::Frac(Tw * 0.65f + float(k) * 0.37f);   // 1.5 秒で 1 本（同じ速さで沈む = 重い）
 							const FVector Dq = bOwn ? (FVector(OwnCR.X, OwnCR.Y, 0.f).GetSafeNormal() * (k ? 1.f : -1.f)) : Tc6.RotateAngleAxis(float(k - 1) * 58.f, FVector::UpVector);
 							const FVector Bs = Pos + Dq * (Rh * (bOwn ? 1.06f : 0.96f));
-							const float Zt = float(Pos.Z) + Ext.Z * 0.1f, Zh = FMath::Lerp(Zt, float(Bf.Z) + 6.f, Fz), Ln6 = (bOwn ? 34.f : 48.f * FMath::Sqrt(Sz));
-							Comet(GK(P, 122 + k), FVector(Bs.X, Bs.Y, FMath::Min(Zh + Ln6, Zt + 4.f)), FVector(Bs.X, Bs.Y, Zh), FLinearColor(0.30f, 0.80f, 1.20f, FMath::Clamp(Fz / 0.18f, 0.f, 1.f) * FMath::Clamp((1.f - Fz) / 0.12f, 0.f, 1.f) * In), bOwn ? 5.f : 11.f * Sz, 2.2f);
+							const float Zt = float(Pos.Z) + Ext.Z * 0.1f, Zh = FMath::Lerp(Zt, float(Bf.Z) + 6.f, Fz), Ln6 = (bOwn ? 52.f : 78.f * FMath::Sqrt(Sz));   // 直し 2 回目: 細く長い線に（批評役 r2「縦長のしずく形」）
+							Comet(GK(P, 122 + k), FVector(Bs.X, Bs.Y, FMath::Min(Zh + Ln6, Zt + 4.f)), FVector(Bs.X, Bs.Y, Zh), FLinearColor(0.30f, 0.80f, 1.20f, FMath::Clamp(Fz / 0.18f, 0.f, 1.f) * FMath::Clamp((1.f - Fz) / 0.12f, 0.f, 1.f) * In), bOwn ? 2.2f : 3.6f * Sz, 2.0f, 0.85f);
 						}
 						XGearCCFx2::PlainNote(6);
 					}
@@ -610,6 +612,14 @@ void AXGearCCCombatView::TickGap(float Dt)
 						// 🔴 外しの回 7: 機体に走る稲妻 = 見えている面を這う琥珀の稲妻（1/14 秒ごとに場所が替わる）+ 相手だけ、船体から外へ跳ねる細い稲妻 2 本（輪郭の外 = 遠くでも読める。自機には出さない = 照準と機体を隠さない）
 						const FLinearColor Am(1.f, 0.46f, 0.03f, 1.f);
 						X2DrawSM(GK(P, 4), Bm, TEXT("HullLine_N"), Bt, Am, float(Bt.GetScale3D().X), 1.f, bOwn ? 0.85f : 1.f, 0.f);
+						for (int32 b = 0; b < 2 && bOwn; ++b)
+						{
+							// 直し 2 回目（批評役 r2「色を抜くと 7 と 18 は同じ = 機体の面を走る明るいひび」）: 自機も、翼の先から床へ跳ねる短い稲妻 2 本
+							auto Hq = [&](float s) { return FMath::Frac(FMath::Sin(Tq * 12.9898f + float(b) * 78.233f + s) * 43758.5f); };
+							const FVector Rq = Yq.RotateVector(FVector(0.f, b ? 1.f : -1.f, 0.f)), Fq = Yq.RotateVector(FVector(1.f, 0.f, 0.f));
+							const FVector A0 = Pos + Rq * (Ext.Y * (0.80f + 0.15f * Hq(1.f))) + Fq * (Ext.X * (0.5f * Hq(2.f) - 0.15f)) + FVector(0.f, 0.f, Ext.Z * 0.25f);
+							BoltT(GK(P, 88 + b * 4), A0, A0 + Rq * (26.f + 30.f * Hq(3.f)) + Fq * (30.f * (Hq(4.f) - 0.5f)) - FVector(0.f, 0.f, Ext.Z * (0.9f + 0.4f * Hq(5.f))), Am, 2.6f, 3, 8.f, Tq + float(b) * 3.1f);
+						}
 						for (int32 b = 0; b < 2 && !bOwn; ++b)
 						{
 							auto Hq = [&](float s) { return FMath::Frac(FMath::Sin(Tq * 12.9898f + float(b) * 78.233f + s) * 43758.5f); };
@@ -902,19 +912,20 @@ void AXGearCCCombatView::TickGap(float Dt)
 						const FVector Bf = (G.bFloor && HeightM < 3.f) ? Feet : Pos - FVector(0.f, 0.f, Ext.Z + 14.f);
 						//   直し 1 回目（批評役 r1「次の一発・守りを崩す を言う物が無い・床の輪は効く範囲にも見える」）: 輪を機体に寄せ、撃つ向きに切れ目の来る 4 本の弧 = 狙いの輪に。砲口へ、斜め 4 方向から光の筋が集まり続ける = 溜めている
 						const FVector Md = bOwn ? CamR.Vector() : P->GetActorForwardVector();
-						BeltA(GK(P, 230), Bf + FVector(0.f, 0.f, 5.f), FRotator(0.f, float(Md.Rotation().Yaw) + 12.6f, 0.f), Rh * (bOwn ? 1.14f : 1.06f) * (0.55f + 0.45f * EndA) * (1.5f - 0.5f * InA), bOwn ? 7.f : 9.f * Sz, FLinearColor(0.42f, 0.16f, 1.f, (bOwn ? 0.85f : 1.f) * InA), 1.7f, 4.f, 0.f, 0.72f);
+						BeltA(GK(P, 230), Bf + FVector(0.f, 0.f, 5.f), FRotator(0.f, float(Md.Rotation().Yaw) + (bOwn ? 16.8f : 12.6f), 0.f), Rh * (bOwn ? 1.14f : 1.06f) * (0.55f + 0.45f * EndA) * (1.5f - 0.5f * InA), bOwn ? 7.f : 9.f * Sz, FLinearColor(0.42f, 0.16f, 1.f, (bOwn ? 0.85f : 1.f) * InA), 1.7f, bOwn ? 3.f : 4.f, 0.f, 0.72f);   // 直し 2 回目: 自機は 3 本（後ろの 2 本が画面の下の隅に短い棒で写った = 批評役 r2）
 						const FVector Mz = P->MuzzleWorld(Md);
 						X2Draw(GK(P, 231), TEXT("Ring"), TEXT("ThreadFlat_N"), FTransform(FaceZ(Md), Mz, FVector((bOwn ? 0.17f : 0.24f * Sz) * (0.92f + 0.08f * FMath::Sin(Tw * 9.f)) * (0.4f + 0.6f * EndA) * (1.8f - 0.8f * InA))), FLinearColor(0.42f, 0.16f, 1.f, (bOwn ? 0.7f : 1.f) * InA), 0.f, 0.f, 2.6f, 0.f);
 						{
 							const FRotationMatrix Mm1(Md.Rotation());
 							const FVector Mr1 = Mm1.GetUnitAxis(EAxis::Y), Mu1 = Mm1.GetUnitAxis(EAxis::Z);
-							const float R1a = bOwn ? 66.f : 98.f * Sz, R1b = bOwn ? 22.f : 30.f * Sz, L1 = bOwn ? 34.f : 56.f * Sz;
+							// 直し 2 回目（批評役 r2「短い棒 4 本・狙われている印にも見える」）: 細く長く・巻き込みながら砲口へ吸い込まれる
+							const float R1a = bOwn ? 92.f : 150.f * Sz, R1b = bOwn ? 20.f : 28.f * Sz;
 							for (int32 k = 0; k < 4; ++k)
 							{
-								const float Ph = FMath::Frac(Tw * 1.8f), An1 = FMath::DegreesToRadians(45.f + 90.f * float(k));
-								const FVector Dv1 = Mr1 * FMath::Cos(An1) + Mu1 * FMath::Sin(An1);
-								const float Rh1 = FMath::Lerp(R1a, R1b, GEi(Ph));
-								Comet(GK(P, 232 + k), Mz + Dv1 * (Rh1 + L1 * (1.f - 0.35f * Ph)), Mz + Dv1 * Rh1, FLinearColor(0.42f, 0.16f, 1.f, FMath::Clamp(Ph / 0.15f, 0.f, 1.f) * FMath::Clamp((1.f - Ph) / 0.12f, 0.f, 1.f) * InA), bOwn ? 5.5f : 10.f * Sz, 3.0f, 0.5f);
+								const float Ph = FMath::Frac(Tw * 1.8f), An1 = FMath::DegreesToRadians(20.f + 90.f * float(k));
+								auto P1 = [&](float U) { const float Au = An1 + 0.95f * U; return Mz + (Mr1 * FMath::Cos(Au) + Mu1 * FMath::Sin(Au)) * FMath::Lerp(R1a, R1b, U); };
+								const float U1 = 0.30f + 0.70f * GEi(Ph);
+								Comet(GK(P, 232 + k), P1(FMath::Max(U1 - 0.42f, 0.f)), P1(U1), FLinearColor(0.42f, 0.16f, 1.f, FMath::Clamp(Ph / 0.15f, 0.f, 1.f) * FMath::Clamp((1.f - Ph) / 0.12f, 0.f, 1.f) * InA), bOwn ? 2.8f : 4.4f * Sz, 2.6f, 0.85f);
 							}
 						}
 						XGearCCFx2::PlainNote(1);
@@ -974,7 +985,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 		{
 			// 🔴 外しの回 14: 頭上の小さい輪（カメラへ向く・味方にだけ出る所は前と同じ）
 			const FVector Hp4 = Pos + FVector(0.f, 0.f, Ext.Z + 70.f + 6.f * FMath::Sin(Tw * 3.f));
-			X2Draw(GK(P, 241), TEXT("Ring"), TEXT("ThreadFlat_N"), FTransform(FaceZ(CamP - Hp4), Hp4, FVector(0.27f * Sz * (1.f + 0.06f * FMath::Sin(Tw * 4.f)))), FLinearColor(0.80f, 0.92f, 1.f, 1.f), 0.f, 0.f, 3.4f, 0.f);
+			X2Draw(GK(P, 241), TEXT("Ring"), TEXT("ThreadFlat_N"), FTransform(FaceZ(CamP - Hp4), Hp4, FVector(0.30f * Sz * (1.f + 0.06f * FMath::Sin(Tw * 4.f)))), FLinearColor(0.42f, 0.72f, 1.f, 1.f), 0.f, 0.f, 3.4f, 0.f);   // 直し 2 回目: 昼の空に溶けた（批評役 r2）= 少し大きく・縁を濃く
 			XGearCCFx2::PlainNote(14);
 		}
 		else X2Draw(GK(P, 241), TEXT("Crystal_0"), TEXT("CrystalS_N"), FTransform(FRotator(90.f, Tw * 120.f, 0.f), Pos + FVector(0.f, 0.f, Ext.Z + 70.f + 6.f * FMath::Sin(Tw * 3.f)), FVector(1.25f, 1.5f, 1.5f)), FLinearColor(0.80f, 0.92f, 1.f, 1.f));
@@ -1325,9 +1336,19 @@ void AXGearCCCombatView::TickGap(float Dt)
 					const FVector B9 = (Gp.bFloor && Hm9 < 3.f) ? Ft : P->GetActorLocation() - FVector(0.f, 0.f, Ex9.Z + 14.f);
 					const float Sz9 = bMe9 ? 1.f : FMath::Clamp(float(FVector::Dist(CamP, B9)) / 800.f, 1.f, 2.4f);
 					const float Ro9 = bMe9 ? 1.10f : 1.18f, Go9 = bMe9 ? 0.34f : 0.52f;
-					Belt(GK(P, 34), B9, FRotator::ZeroRotator, R9 * Ro9 * (1.4f - 0.4f * In), bMe9 ? 6.f : 8.f * Sz9, A1(Tc, 0.95f * Bl * In));
+					Belt(GK(P, 34), B9, FRotator::ZeroRotator, R9 * Ro9 * (1.4f - 0.4f * In), bMe9 ? 4.f : 6.f * Sz9, A1(Tc, 0.85f * Bl * In));
 					//   直し 1 回目（批評役 r1「拠点・2 倍 を言う物が無い」+ 色を抜くと 1・6 と見分けが付かない）: 外の輪 = 向かい合う 2 本の弧（= × 2）が先を太くして速く回る・残りの秒で弧が短くなる
-					BeltA(GK(P, 35), B9, FRotator(0.f, FMath::Fmod(Tw * 210.f, 360.f), 0.f), R9 * (Ro9 + 0.10f + Go9 * 0.62f) * (1.4f - 0.4f * In), (bMe9 ? 8.f : 11.f * Sz9), A1(Tc, 0.95f * Bl * In), 1.9f, 2.f, 1.05f, 0.25f + 0.60f * Rem);
+					//   直し 2 回目（批評役 r2「味方の強化までは分かるが『速い』が無い・効く範囲の輪にも見える」）: 弧を短く（長い弧 2 本は、止まった画で丸い輪に見えた）・太く・速く。輪から上へ抜ける細い筋 4 本 = 強くなっている
+					BeltA(GK(P, 35), B9, FRotator(0.f, FMath::Fmod(Tw * 320.f, 360.f), 0.f), R9 * (Ro9 + 0.06f + Go9 * 0.45f) * (1.4f - 0.4f * In), (bMe9 ? 11.f : 15.f * Sz9), A1(Tc, 0.95f * Bl * In), 1.9f, 2.f, 1.08f, 0.14f + 0.30f * Rem);
+					const FVector Tc9 = (CamP - B9).GetSafeNormal2D();
+					for (int32 k = 0; k < 4; ++k)
+					{
+						const float Ph9 = FMath::Frac(Tw * 1.7f + float(k) * 0.38f);
+						const float Dg9 = bMe9 ? ((k & 1) ? 1.f : -1.f) * (62.f + 34.f * float(k >> 1)) + 180.f : (float(k) - 1.5f) * 44.f;   // 自機 = 機体の左右の脇（照準と機体を隠さない）・ほかの機体 = カメラの側の 4 か所
+						const FVector Pp9 = B9 + Tc9.RotateAngleAxis(Dg9, FVector::UpVector) * (R9 * (Ro9 + 0.03f));
+						const float Hh9 = (bMe9 ? 95.f : 150.f * FMath::Sqrt(Sz9)) * Ph9, Ln9 = (bMe9 ? 46.f : 78.f * FMath::Sqrt(Sz9)) * (0.45f + 0.55f * FMath::Min(Ph9 / 0.3f, 1.f));
+						Comet(GK(P, 330 + k), Pp9 + FVector(0.f, 0.f, FMath::Max(Hh9 - Ln9, 0.f)), Pp9 + FVector(0.f, 0.f, Hh9 + 4.f), A1(Tc, 0.95f * Bl * In * FMath::Clamp((1.f - Ph9) / 0.35f, 0.f, 1.f)), bMe9 ? 2.6f : 4.2f * Sz9, 2.2f, 0.85f);
+					}
 					XGearCCFx2::PlainNote(9);
 				}
 				for (int32 k = 0; k < 2 && !bPl; ++k)
@@ -1739,7 +1760,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 				// 🔴 r4: 「白い細い弧から不透明へ戻るだけ」（批評 r3）= 船体の上で殻が割れる（画面の位置から = 地平の高さに浮かない）+ 船体の紫の閃き
 				const FVector Bc = OwnOn(0.5f, 0.30f, Mp + FVector(0.f, 0.f, 50.f));
 				XGearCCFx2::GapFx(W, TEXT("CloakBreak"), Bc, GUp, true);
-				if (bPl) { const FVector Ec = Me->Hull ? FVector(Me->Hull->GetScaledBoxExtent()) : FVector(150.f, 150.f, 40.f); Shards(Mp + FVector(0.f, 0.f, Ec.Z * 0.5f), 8, 520.f, 0.28f, 0.80f, CSealD, 0.75f, FMath::Max(Ec.X, Ec.Y) * 0.70f, 6.f); }   // 直し 1 回目: 機首の 1 点から出る扇は「とげの束」に見えた = 船体の縁から外へ
+				if (bPl) { const FVector Ec = Me->Hull ? FVector(Me->Hull->GetScaledBoxExtent()) : FVector(150.f, 150.f, 40.f); Shards(Mp + FVector(0.f, 0.f, Ec.Z * 0.5f), 8, 560.f, 0.28f, 0.80f, CSealD, 0.75f, FMath::Max(Ec.X, Ec.Y) * 0.85f, 5.f); }   // 直し 1 回目: 機首の 1 点から出る扇は「とげの束」に見えた = 船体の縁から外へ ｜ 2 回目: カメラの面の扇
 				else Shards(Bc, 8, 300.f, 0.24f, 0.80f, CSealD);   // r5: 機体並みに大きく味方に重なった（批評 r4）
 				Burst(Bc, FVector::ZeroVector, 0.6f, 2.6f, 0.34f, A1(CSeal, 1.f));
 				if (Me->Body && Me->Body->GetStaticMesh()) { FGapFx Gh; Gh.Kind = GxGhost; Gh.Key = NewKey(); Gh.T0 = Tw; Gh.Dur = 0.30f; Gh.Mesh = Me->Body->GetStaticMesh(); Gh.X = Me->Body->GetComponentTransform(); Gh.Col = CSeal; Gh.F0 = 0.6f; AddFx(Gh); }
@@ -1813,9 +1834,9 @@ void AXGearCCCombatView::TickGap(float Dt)
 		{
 			const FRotator Rk(Rd7.Pitch + ((k % 2) ? 2.5f : -1.5f), Rd7.Yaw + (float(k) - 3.f) * 6.5f, 0.f);
 			//   直し 1 回目（批評役 r1「短い板・とげに見える」）: 細く長く・先が明るく尾が細る = 飛び出す散弾の筋
-			const float Lk = (90.f + 170.f * Kg) * (1.f - 0.10f * FMath::Abs(float(k) - 3.f)) * (Sh.bOwn ? 0.75f : 1.f) * (0.35f + 0.65f * Ko);
+			const float Lk = (110.f + 220.f * Kg) * (1.f - 0.10f * FMath::Abs(float(k) - 3.f)) * (Sh.bOwn ? 0.75f : 1.f) * (0.35f + 0.65f * Ko);
 			const FVector A7 = Sh.Pos + Rk.Vector() * (15.f + 60.f * Kg);
-			Comet(GK(&TnShots, uint32(i) * 8u + uint32(k)), A7, A7 + Rk.Vector() * Lk, FLinearColor(Cs7.R, Cs7.G, Cs7.B, (Sh.bOwn ? 0.80f : 1.f) * Ko), Sh.bOwn ? 5.0f : 9.f, 3.4f, 0.9f);
+			Comet(GK(&TnShots, uint32(i) * 8u + uint32(k)), A7, A7 + Rk.Vector() * Lk, FLinearColor(Cs7.R, Cs7.G, Cs7.B, (Sh.bOwn ? 0.80f : 1.f) * Ko), Sh.bOwn ? 2.4f : 4.4f, 2.4f, 0.95f);   // 直し 2 回目: 太さを半分に・縁と芯の差を無くす（昼に「薄赤の短い板」に見えた = 批評役 r2）
 		}
 		XGearCCFx2::PlainNote(21);
 	}
@@ -2123,15 +2144,19 @@ void AXGearCCCombatView::TickGap(float Dt)
 						// C.Z = 止まりかける強さ（1/秒・0 = 前と同じ道筋）: 自機のまわりの筋は、速さが一定だと 0.2 秒で画面の外へ出た（撮影 s3 の B17）
 						//   その時は、機体の高さで横へ広がる・長さを保つ（速さに合わせて縮めると丸い粒につぶれた = 撮影 s4）
 						const float Dg = float(F.C.Z); const bool bDg = Dg > 0.f;
-						const FVector Vs = bDg ? FVector(V0.X, V0.Y, V0.Z * 0.30f) : V0;
-						const float Ed = bDg ? FMath::Exp(-Dg * T) : 1.f, Td = bDg ? (1.f - Ed) / Dg : T, Gz = bDg ? 220.f : 980.f;
+						//   直し 2 回目（批評役 r2「10 の弧の切れ端に見える」）: 機体の高さで横へ散る筋は、後ろから見ると 10 の途切れた弧と同じ横の短い線だった → 出した時のカメラの面で、船体の輪郭から外へ開く扇（左右の横 → 上。真上 = 照準の所は空ける）
+						const FVector Fd0 = F.B.GetSafeNormal(), Rr0 = FVector::CrossProduct(FVector::UpVector, Fd0).GetSafeNormal(), Ur0 = FVector::CrossProduct(Fd0, Rr0);
+						const int32 Nh0 = FMath::Max(F.I0 / 2, 1);
+						const float Ad0 = FMath::DegreesToRadians(FMath::Lerp(-4.f, 66.f, float(k % Nh0) / FMath::Max(float(Nh0 - 1), 1.f)) + 5.f * (H0 - 0.5f)), Sg0 = (k < Nh0) ? -1.f : 1.f;
+						const FVector Vs = bDg ? (Rr0 * (FMath::Cos(Ad0) * Sg0) + Ur0 * FMath::Sin(Ad0)) * (F.F0 * (0.8f + 0.4f * H1)) : V0;
+						const float Ed = bDg ? FMath::Exp(-Dg * T) : 1.f, Td = bDg ? (1.f - Ed) / Dg : T, Gz = bDg ? 90.f : 980.f;
 						const FVector Vt = Vs * Ed - FVector(0.f, 0.f, Gz * T);
 						const FVector Vn = Vt.GetSafeNormal();
 						// カメラの近く: 14 m より近い所では、見かけの大きさを 14 m の時と同じに・2.5 m より近い所では薄く（自機のそばの筋が太い棒に見えた = 撮影 p2 の E16）
-						const FVector Pj = (bDg ? F.A + Vs * Td - FVector(0.f, 0.f, 0.5f * Gz * T * T) : Pk) + FVector(FMath::Cos(An), FMath::Sin(An), bDg ? 0.f : 0.25f) * float(F.C.Y);
+						const FVector Pj = (bDg ? F.A + Vs * Td - FVector(0.f, 0.f, 0.5f * Gz * T * T) : Pk) + (bDg ? Rr0 * (FMath::Cos(Ad0) * Sg0) + Ur0 * (FMath::Sin(Ad0) * 0.55f) : FVector(FMath::Cos(An), FMath::Sin(An), 0.25f)) * float(F.C.Y);
 						const float Dk = float(FVector::Dist(Pj, CamP)), Nk = FMath::Clamp(Dk / 1400.f, FMath::Max(0.15f, float(F.C.X)), 1.f);
-						const float Ls = FMath::Clamp((bDg ? F.F0 * (1.f - 0.6f * K) * 1.5f : float(Vt.Size())) * 0.075f, 9.f, bDg ? 60.f : 48.f) * FMath::Clamp(Sc / 0.28f, 0.45f, 1.5f) * Nk;
-						Comet(F.Key + uint64(k), Pj - Vn * (Ls * 0.62f), Pj + Vn * (Ls * 0.38f), A1(F.Col, (1.f - GEi(FMath::Clamp((K - 0.6f) / 0.4f, 0.f, 1.f))) * FMath::Clamp((Dk - 120.f) / 130.f, 0.f, 1.f)), FMath::Max(FMath::Clamp(26.f * Sc, 4.f, 11.f) * Nk, 1.2f), 2.6f, 0.60f);   // 直し 1 回目: 先が明るく尾が細る光の筋（両端が同じ太さの線は「短い板・とげ」に見えた = 批評役 r1）
+						const float Ls = FMath::Clamp((bDg ? F.F0 * (1.f - 0.6f * K) * 1.5f : float(Vt.Size())) * 0.100f, 12.f, bDg ? 74.f : 66.f) * FMath::Clamp(Sc / 0.28f, 0.45f, 1.5f) * Nk;
+						Comet(F.Key + uint64(k), Pj - Vn * (Ls * 0.62f), Pj + Vn * (Ls * 0.38f), A1(F.Col, (1.f - GEi(FMath::Clamp((K - 0.6f) / 0.4f, 0.f, 1.f))) * FMath::Clamp((Dk - 120.f) / 130.f, 0.f, 1.f)), FMath::Max(FMath::Clamp(13.f * Sc, 2.2f, 4.6f) * Nk, 0.9f), 2.4f, 0.85f);   // 直し 2 回目（批評役 r2「昼は光らず板に見える」）: 太さを半分に・長さを 1.35 倍に・縁を芯と同じ色に寄せる ｜ 直し 1 回目: 先が明るく尾が細る光の筋（両端が同じ太さの線は「短い板・とげ」に見えた = 批評役 r1）
 						if (k == 0) { XGearCCFx2::PlainNote(24); }
 						continue;
 					}
