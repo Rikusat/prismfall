@@ -863,6 +863,10 @@ bool UXGearCCRules::TickTestRi()
 				const AXGearCCPawn* Pq[3] = { Jm, GRi.Dec[0].Get(), GRi.Dec[1].Get() };
 				for (int32 k = 0; k < 3; ++k) { if (Pq[k] && Pq[k]->Move) { GRi.Adv82[k] = float(FVector2D::DotProduct(FVector2D(Pq[k]->GetActorLocation() - GRi.P082[k]), GRi.N82)) / 100.f; if (k > 0) { GRi.DExt82 = FMath::Max(GRi.DExt82, FMath::Abs(Pq[k]->Move->ExtT - Jm->Move->ExtT)); } } }
 				GRi.bAdv82 = Tn >= GRi.DecT + 0.3f;
+				// 記録だけ: 生まれてから 0.3 秒の、本体と分身 2 体の 前向きの速さ・頭打ち・加速の残り・蹴りの残り・舵（どの刻みで差が出るかを名指すため）
+				FString Ln;
+				for (int32 k = 0; k < 3; ++k) { if (Pq[k] && Pq[k]->Move) { const UXGearCCMovement* Mk = Pq[k]->Move; Ln += FString::Printf(TEXT(" ｜ %s 前 %.1f 横 %.1f 頭打ち %.1f 残り %.3f 蹴り %.3f 絞り %.2f 舵 %.2f 押す %d"), k == 0 ? TEXT("本体") : TEXT("分身"), Mk->FwdSpeedMps, Mk->SideSpeedMps, Mk->EnvMps, Mk->PanT, Mk->ExtT, Mk->Throttle, Mk->Steer, Mk->NOthers); } }
+				UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] 続き ④a2 +%.3f 秒%s"), Tn - GRi.DecT, *Ln);
 			}
 			if (GRi.Dec.Num() >= 2 && Tn < GRi.DecT + 0.4f)
 			{
