@@ -306,6 +306,7 @@ private:
 		float FrostNext = 0.f; int32 FrostN = 0;   // 🔴 RI1 段 2: 場で遅い機体の霜の粒の次の秒・出した数（黄金角の番号）
 		bool bRime = false; float RimeAt = -9.f, RimeEnd = -9.f, RimeBite = -9.f;   // RI1 VFX の磨き込み: 場で遅い機体の霜の始まり・解けた時刻・毎秒 40 が噛んだ時刻
 		bool bImmLog = false;                                // 外しの回: 免疫の殻を描いた証人の行を 1 回だけ
+		FVector BtP = FVector::ZeroVector; float BtT = -9.f;   // 外しの回 17: 直前のコマの船体の絵の位置と時刻
 		bool bOd = false; float OdAt = -9.f, OdEnd = -9.f;   // 🔴 RI1 段 2b: オーバードライブ（旗 256）の始まりと終わりを見た時刻
 	};
 	TMap<TWeakObjectPtr<const AXGearCCPawn>, FGapPawn> GapP;

@@ -1397,13 +1397,13 @@ MATS.update({
 })
 # ════ VFX の外しの回・直し 1 回目（批評役 r1 = 「読めない」の番号）: 仮の見えの材 4 つを足す。在る材（Thread・ThreadFlat・Dome・Aura = 合格した見えも使う）は変えない ════
 # ---- 先の太い筋（SM_X2_Ribbon・カメラへ向く）: 先（UV.x = 1）が太く明るく丸い・尾へ細く消える = 止まった画でも進む向きが読める（Thread は端から端まで同じ太さ = 棒に見えた）
-#      P0 = 長さ cm（未使用）/ P1 = 先の丸みの割合（幅の半分 ÷ 長さ）/ P2 = 芯の明るさ / P3 = 0（押し出しの弧 cm）
+#      P0 = 縁の明るさ（0.22 = 濃い縁 = 明るい床の前で形が読める / 0.9 = 光の筋）/ P1 = 先の丸みの割合（幅の半分 ÷ 長さ）/ P2 = 芯の明るさ / P3 = 0（押し出しの弧 cm）
 PL_LINE = (
     "float u = saturate(UV.x); float hf = clamp(P1, 0.02, 0.45); float hd = 1.0 - hf; float s = saturate((u - hd) / hf);"
     " float wd = lerp(0.12, 1.0, pow(saturate(u / hd), 0.85)) * sqrt(saturate(1.0 - s * s));"
     " float v = abs((UV.y - 0.5) * 2.0) / max(wd, 0.02);"
     " float core = 1.0 - smoothstep(0.30, 0.62, v); float body = 1.0 - smoothstep(0.80, 1.0, v);"
-    " float3 col = lerp(Col.rgb * 0.22, Col.rgb * max(P2, 0.1), core);"
+    " float3 col = lerp(Col.rgb * max(P0, 0.05), Col.rgb * max(P2, 0.1), core);"
     " return float4(col, body * saturate(u / 0.5) * Col.a);"
 )
 # ---- 弧に切れる帯（輪・筒・床に寝かせた帯。UV.x = 周り〔長さ〕・UV.y = 幅）
@@ -1442,17 +1442,30 @@ PL_MIST = (
     " float top = lerp(saturate(P3), 1.0, fl) * (0.22 + 0.95 * n);"
     " float body = 1.0 - smoothstep(top * 0.10, max(top, 0.02), h);"
     " float ndv = abs(dot(normalize(N), normalize(V)));"
-    " float soft = lerp(saturate((Sdp - Pd) / 35.0) * (0.55 + 0.45 * ndv), 1.0, fl);"
+    " float soft = lerp(saturate((Sdp - Pd) / 35.0) * smoothstep(0.05, 0.60, ndv), 1.0, fl);"   # 筒の見かけの両端は溶かす（縦の切れ目が見えた = 撮影 s1 の C09）
     " float3 col = Col.rgb * (0.55 + 1.35 * n * n);"
     " return float4(col, saturate(body * (0.45 + 0.75 * n)) * soft * saturate(P2) * Col.a);"
+)
+# ---- 加速パネルの面の流れ（SM_X2_Ribbon・床に寝かせる・押し出し無し）: 前へふくらむ丸い波の先 + 後ろに残る細い筋。1 枚で板の全部を描く（前 = 帯 3 本）
+#      Road（山形の柄）は「とがった形」・横の帯は止まった画で向きが読めない・縦の筋は寝た角度で短い塊に見えた（撮影 s1 の D06）= 3 度目の形
+#      P0 = 波の数 / P1 = 位相（1 = 波 1 つ進む）/ P2 = 濃さ / P3 = 筋の本数
+PL_FLOW = (
+    "float x = UV.y * 2.0 - 1.0; float s = frac(UV.x * P0 - P1 - 0.90 * (1.0 - x * x) + 4.0);"
+    " float ln = floor(UV.y * P3); float h1 = frac(sin(ln * 12.9898) * 43758.5453); float e = abs(frac(UV.y * P3) - 0.5) * 2.0;"
+    " float tail = pow(s, 1.1 + 3.8 * h1) * (1.0 - smoothstep(0.45, 0.95, e));"
+    " float fr = smoothstep(0.78, 0.92, s) * (1.0 - smoothstep(0.985, 1.0, s));"
+    " float ed = saturate(UV.x / 0.10) * saturate((1.0 - UV.x) / 0.05) * saturate((1.0 - abs(x)) / 0.05);"
+    " float3 col = Col.rgb * (0.55 + 1.75 * max(fr, tail * tail));"
+    " return float4(col, saturate(max(tail * 0.88, fr)) * ed * saturate(P2) * Col.a);"
 )
 MATS.update({
     "PlLine": dict(code=PL_LINE, inputs=["UV"], params=dict(P4), vparams=dict(COLP), wpo=BEAM_WPO, wpo_inputs=["Lp", "Ox", "Oy", "Cp", "Wp"], team=False, usage="mesh", nf=(60.0, 140.0)),
     "PlBelt": dict(code=PL_BELT, inputs=["UV"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(60.0, 140.0)),
     "PlDome": dict(MATS["Dome"], code=PL_DOME),
+    "PlFlow": dict(code=PL_FLOW, inputs=["UV"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(60.0, 140.0)),
     "PlMist": dict(code=PL_MIST, inputs=["UV", "N", "V", "Tm", "Pd", "Sdp"], tex=["Noise"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(50.0, 130.0)),
 })
-VER = "x2-v60"   # v60 = 外しの回・直し 1 回目の材 4 つ（PlLine・PlBelt・PlDome・PlMist）｜ 段 2（docs/78 §5z-15・§5z-17）: 防弾ドーム Dome（絵 Cell・網 DomeS）・オーラの炎 Aura・スキャンの光の壁 ScanWall・機体の写しの種類 7 突進の金 / 8 構えの紫 / 9 破甲の割れ目 ｜ v49（tune3・docs/78 §5z-20）: 防弾ドームの柄 3 種の溶かし切り替え・稲妻・当たった所の白い光（Q0〜Q2）・道の式の視認性の段（P3）
+VER = "x2-v61"   # v61 = 外しの回・直し 1 回目の材 5 つ（PlLine・PlBelt・PlDome・PlMist・PlFlow）｜ 段 2（docs/78 §5z-15・§5z-17）: 防弾ドーム Dome（絵 Cell・網 DomeS）・オーラの炎 Aura・スキャンの光の壁 ScanWall・機体の写しの種類 7 突進の金 / 8 構えの紫 / 9 破甲の割れ目 ｜ v49（tune3・docs/78 §5z-20）: 防弾ドームの柄 3 種の溶かし切り替え・稲妻・当たった所の白い光（Q0〜Q2）・道の式の視認性の段（P3）
 
 # 式の入力の型（確かめ用）
 _TYPES = {"UV": "float2", "UV1": "float2", "UV2": "float2", "UV3": "float2", "Rt": "float", "Sd": "float", "Team": "float3", "Lin": "float", "Tm": "float",
