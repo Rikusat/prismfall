@@ -97,17 +97,17 @@ public:
 	bool bStepFill = false;
 	static inline uint8 PanVBug = 0;   // 壊す口 25（規則が書く・開発の版だけ 0 でない）: 1 = 先読みを切る（前の道 = 規則が回りの位置に置く）
 	void PanVStep();
-	static constexpr int32 PanSlots = 8;   // 🔴 Rb 2026-12-28 23:27: 4 → 8 = 両チームの物が入る（チームで 3 枚 × 2 = 最大 6）
+	static constexpr int32 PanSlots = 12;   // 🔴 Rb 2026-12-28 23:27: 4 → 8 → 12 = 両チームの物が入る（チームで 3 枚 × 2 = 6 + 4 枚目で終わりが決まった板が 0.8 秒 列に残る = 最大 10。網の監査 net_audit_vfxr1_look.md 判断できない 3）
 	int32 NPan = 0;
 	FVector2D PanCm[PanSlots];     // パネルの真ん中（世界 cm）
 	FVector2D PanDirW[PanSlots];
-	float PanHalfLenCm[PanSlots] = { 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f };
-	float PanHalfWCm[PanSlots] = { 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f };
-	float PanZCm[PanSlots] = { 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f };
-	float PanStartS[PanSlots] = { 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f };   // 置いた時刻（配られた値）+ PanArmS の後から踏める（刻みの時計で読む）
-	float PanEndS[PanSlots] = { 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f };     // 🔴 Rb 2026-12-28 23:27: 終わりの時刻（配られた値）= この刻みから踏めない（4 枚目で消える板を、手元とサーバーが同じ刻みで終える。形 A で最大 598 cm の戻しだった）
+	float PanHalfLenCm[PanSlots] = { 0.f };
+	float PanHalfWCm[PanSlots] = { 0.f };
+	float PanZCm[PanSlots] = { 0.f };
+	float PanStartS[PanSlots] = { 0.f };   // 置いた時刻（配られた値）+ PanArmS の後から踏める（刻みの時計で読む）
+	float PanEndS[PanSlots] = { 0.f };     // 🔴 Rb 2026-12-28 23:27: 終わりの時刻（配られた値）= この刻みから踏めない（4 枚目で消える板を、手元とサーバーが同じ刻みで終える。形 A で最大 598 cm の戻しだった）
 	// 🔴 Rb 2026-12-28 23:27（口 xgear.CCPanelAll）: 相手チームが置いた物の印。踏む判定・強さ・長さ・向きはこの印を読まない（だれの物でも同じ式）= 読むのは計器 PanNoteFoe だけ
-	bool PanFoe[PanSlots] = { false, false, false, false, false, false, false, false };
+	bool PanFoe[PanSlots] = { false };
 	int32 NPanFoe = 0;                          // そのうち相手チームの物の数（0 = 前の規則と同じ道 = PanNoteFoe を呼ばない）
 	int32 PanFoeEnters = 0, PanFoeRefills = 0;  // 計器: 相手の物を踏んで加速が始まった / 残りが半分を切ってから満へ戻った（クライアントは踏み直しの刻みも数える = 数はサーバーの物を使う）
 	int32 PanFoeNoted[2] = { 0, 0 };            // サーバーの規則の記録（TickPanelFoe）が読んだ所まで
