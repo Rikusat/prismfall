@@ -637,6 +637,12 @@ AXGearCCPawn* UXGearCCRules::SpawnDecoy(AXGearCCPawn* Of, float Steer, float Sid
 	D->Sk.MirageK = Of->Sk.MirageK;   // 🔴 §5t: 新しいミラージュの速さ（分身も本体と同じ速さで動く）
 	D->Sk.PanelUntil = Of->Sk.PanelUntil;   // 🔴 監査 1 破-3 (a): 加速パネルの残りも写す（分身だけ遅いと見分けが付く）
 	if ((RTune & 128) != 0) { D->Sk.BreakBuffUntil = Of->Sk.BreakBuffUntil; if (D->Move && Of->Move) { D->Move->PanT = Of->Move->PanT; } }   // 🔴 docs/78 §5z-17: 構えのオーラ・パネルの加速の残り（運動の状態）も写す
+	// 🔴 Rb 2026-12-28 23:27・網の監査（tools/look/cc_final/net_audit_vfxr1_panel.md §1・N-10）: パネルを踏んだ瞬間の入りの蹴り（14 m/s → 0.35 秒で 0）も写す。前 = 加速の残りだけを写した =
+	//    踏んで 0.35 秒の内に影分身を出すと、本物だけが前へ出て（最大 1.8 m）見分けが付いた。口 xgear.CCPanelAll の内（切と xgear.CCRi 0 は前のまま = 同じ種の試合が 1 字も変わらない）
+	if (XGearCCCfg::PanelAll() != 0 && (RRi & 32) != 0 && !XGearCCTestRi::DecoyNoCopy() && D->Move && Of->Move && Of->Move->ExtT > 0.f && FMath::IsNearlyEqual(Of->Move->ExtT0, Tune::PanelKickSec, 0.001f))
+	{
+		D->Move->ExtVX = Of->Move->ExtVX; D->Move->ExtVY = Of->Move->ExtVY; D->Move->ExtT = Of->Move->ExtT; D->Move->ExtT0 = Of->Move->ExtT0;
+	}
 	if (D->Move && Of->Move) { D->Move->BoostMeter = Of->Move->BoostMeter; D->Move->bBoosting = Of->Move->bBoosting; D->Move->bBoostLock = Of->Move->bBoostLock; D->Move->BoostIdleT = Of->Move->BoostIdleT; }   /* 🔴 監査 2 破-2: 点火中・空にした印・回復の待ちも写す */   // 🔴 監査 1 破-3 (b): ブーストの計器も本体の写し
 	if (D->Move && Of->Move && Of->Move->MoveKind == 1) { D->Move->MoveKind = 1; D->Move->bProto = true; D->Move->Proto = Of->Move->Proto; D->Move->ProtoBounceN = Of->Move->ProtoBounceN; D->Move->ProtoReturnN = Of->Move->ProtoReturnN; D->Move->bProtoPrevLock = Of->Move->bProtoPrevLock; }   // 🔴 tune9 段 1（監査 s1 L1・N-10・N-14）: 生まれたフレームから本体と同じ型・組・窓（機体の Tick より先に運動が刻んでも前の式で踏まない）
 	D->StatusBits = Of->StatusBits;

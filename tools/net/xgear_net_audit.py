@@ -61,6 +61,8 @@ def load(src):
 
 # 🔴 RI1 段 5a C: V の道 RdmUseV( の呼び手（ファイルごとの数）= 定義 + 運動の留めを読む所 / 宣言 / 規則の台本 / bot の回す役の 1 行
 RD_USEV = {"XGearCCRedeem.cpp": 4, "XGearCCTestRi.cpp": 10, "XGearCCRules.h": 1}   # 🔴 2026-12-29（Rb 2026-12-28 23:27 = 敵も踏める加速パネル）: TestRi 9 → 10 = 台本 82 の「買って V で置く」のラムダ 1 行（出荷の版では空のファイル）   # 🔴 段 5b A-5: TestRi 8 → 9 = 台本 81 の「透明の間の V = 理由 12」の 1 行  #   # Redeem 4 = 定義 + 運動の留めを読む所 + bot の回す役 + 開発の版のリグの動詞 use（確認部屋の台本・#if !UE_BUILD_SHIPPING の中）
+# 🔴 Rb 2026-12-28 23:27: 敵も踏める加速パネルの口 PanelAll( = 定義 / 宣言 / 置く 2 か所 + 分身の写しの門 / 規則の台本 82。手元の見え・運動・HUD は 0（配られた FoePct だけを読む）
+PAN_ALL = {"XGearCCCfg.cpp": 1, "XGearCCCfg.h": 1, "XGearCCSkills.cpp": 3, "XGearCCTestRi.cpp": 1}
 # 🔴 RI1 段 5a（DESIGN_ri1.md §16.19 L）: ノイズの中で手元が止める読み手 = 口 XGearCCJam::（Local・Seen・Marks・SetLocal）を呼ぶ所（ファイルごとの数）。
 #    減った = 止めていた読み手が口を通らなくなった / 増えた = 新しい読み手（一覧に足して、止める物が決まりの内かを見てから）。規則・bot・運動のファイルは 0
 RD_JAM = {"XGearCCCombatView.cpp": 2, "XGearCCCombatView6.cpp": 3, "XGearCCHUD.cpp": 5, "XGearCCHUDLook.cpp": 9,   # 🔴 段 5b A-4: HUD 4 → 5 = ノイズの中で F を押した時の合図の枝 / HUDLook 8 → 9 = 衛星攻撃の枠の「NO SIGNAL」（どちらも手元の見えだけ・止める側）
@@ -644,6 +646,25 @@ def audit(src, reg):
     if re.search(r"\bRdm(?:Buy|UseV|Apply|AddHash|Net|PlaceField|PlacePanel|KitApply|BreakBuff)\(|\bBotStore\(", F.get("XGearCCBotBrain.cpp", "") + F.get("XGearCCBotEye.cpp", "") + F.get("XGearCCBotNav.cpp", "")):
         bad.append("bot の頭・目・道の網が、ストアの規則の道を直に呼んでいる（呼ぶのは回す役の 2 行だけ）")
     rows.append({"key": "n10_rdm_store", "rule": "N-10", "n": len(bad), "limit": 0, "ok": not bad, "what": "ストア（RI1 段 4・4b）: 残高・ポーチ・回数・枠・砂時計の効果は持ち主だけの器の中だけ・規則の控えと買う道に触る所が線の内・試しの行と口と「枠を見ない旗」が出荷の版の囲いの中・口の 16 の門・枠はサーバーが持つ・キーを重ねた時の解き方", "where": bad[:6]})
+    # 🔴 Rb 2026-12-28 23:27: 敵も味方も踏める加速パネル（口 xgear.CCPanelAll・docs/86 T4a-3・監査 net_audit_vfxr1_panel.md §6・§7）
+    bad = []
+    sk7_, mv7_, pw7_, lk7_ = F.get("XGearCCSkills.cpp", ""), F.get("XGearCCMovement.cpp", ""), F.get("XGearCCPawn.cpp", ""), F.get("XGearCCCombatView10.cpp", "")
+    pa_ = {f: len(re.findall(r"\bPanelAll\(\)", F[f])) for f in F if re.search(r"\bPanelAll\(\)", F[f])}
+    if pa_ != PAN_ALL:
+        bad.append("規則の口 PanelAll( の読み手がファイルごとの数と違う（今 %s・線 %s）= 手元や運動が口を読むと、配られた値とずれる" % (pa_, PAN_ALL))
+    pf7_ = {f: len(re.findall(r"\bPanFoe\[", F[f])) for f in F if re.search(r"\bPanFoe\[", F[f])}
+    if pf7_ != {"XGearCCMovement.h": 1, "XGearCCMovement.cpp": 1, "XGearCCPawn.cpp": 1} or "PanFoe[" not in (body_of(mv7_, r"void UXGearCCMovement::PanNoteFoe\(") or ""):
+        bad.append("「敵の物」の印 PanFoe[ を読む所が、数えるだけの PanNoteFoe の 1 か所でない（今 %s）= 踏む式がだれの板かで分かれる" % pf7_)
+    if pw7_.count("if (!bPanMine && Fd.FoePct <= 100) { continue; }") != 1:
+        bad.append("敵の板を運動へ入れる門（配られた FoePct が 100 を越える時だけ）が 1 か所でない")
+    sd7_ = body_of(sk7_, r"AXGearCCPawn\* UXGearCCRules::SpawnDecoy\(") or ""
+    if sd7_.count("D->Move->PanT = Of->Move->PanT;") != 1 or sd7_.count("D->Move->ExtT = Of->Move->ExtT;") != 1 or sd7_.count("!XGearCCTestRi::DecoyNoCopy()") < 1:
+        bad.append("影分身の生まれ SpawnDecoy が、加速の残り（PanT）と入りの蹴り（ExtT）の両方を写す形でない = 踏んだ直後の分身だけが止まる")
+    if lk7_.count("const bool bSee = !P->IsLookGone() && ((!bUnkX && P->Team == Lt) || (G->SeenNext > 0.f && G->bSeen));") != 1 or "Rn.bLit = Tw - G->InitT < 0.001f;" not in lk7_:
+        bad.append("踏んだ時の光が、見通しと透明の門・「初めて見た回りに板の上に居た機体は光らせない」の形でない（N-10）")
+    if "bIsDecoy" in lk7_ or len(re.findall(r"->Move\b", lk7_)) != 2 or "return (bOwn && P->Move) ? P->Move->PanT > 0.f : (P->StatusBits & 32) != 0;" not in lk7_:
+        bad.append("本作成 1 回目の見えが、ほかの機体の運動の中身か「分身かどうか」を読んでいる（読んでよいのは、自分の機体の加速の残りだけ）")
+    rows.append({"key": "n10_panel_all", "rule": "N-3・N-10", "n": len(bad), "limit": 0, "ok": not bad, "what": "敵も踏める加速パネル: 規則の口はサーバーが置く時だけ・踏む式はだれの板かを読まない・分身へ加速と蹴りの両方を写す・踏んだ光は見通しの門の内で、分身かどうかを読まない", "detail": bad[:6]})
     # 🔴 RI1 段 5b（DESIGN_ri1.md §16.20 K）: 先読みの刻みの見分け・枠 2 の状態の旗・補修キット 1 つまで・透明の間は置けない・ロールの道・値段の口の固定
     bad = []
     mv5_, rd5_, gm5_ = F.get("XGearCCMovement.cpp", ""), F.get("XGearCCRedeem.cpp", ""), F.get("XGearCCGameMode.cpp", "")
@@ -1112,6 +1133,14 @@ def selftest(reg, jobs=1):
             ("n10_pre_deal", "XGearCCSkills.cpp", "\tif (PreRi == Ri) { return; }\n\tconst int32 N = RdmPreShow(Ri);\n", "\tconst int32 N = RdmPreShow(Ri);\n", "replace"),   # 4: 1 回だけ見せる（途中で入る人・選び直しに届かない）
             ("n10_pre_deal", "XGearCCSoundRole.cpp", "#if 1\n\t// 🔴 試し（録音の確かめ・出荷の版に無い）", "#if !UE_BUILD_SHIPPING\n\t// 🔴 試し（録音の確かめ・出荷の版に無い）", "replace"),   # 軽: 命令のファイルを打つリグが出荷の版に残る
             ("n10_pre_deal", "XGearCCGameMode.cpp", "capture port 17 only (s_0_pre, RI1 5c A).\"), ECVF_Default);", "capture port 17 only (s_0_pre, RI1 5c A).\"), ECVF_Cheat);", "replace"),   # 軽: 撮る秒の口が出荷の版でも使える
+            # 🔴 Rb 2026-12-28 23:27: 敵も踏める加速パネル（条件 1 つに 1 例ずつ）
+            ("n10_panel_all", "XGearCCHUD.cpp", "\nstatic int32 _T5D1() { return XGearCCCfg::PanelAll(); }\n"),   # 手元が規則の口を読む
+            ("n10_panel_all", "XGearCCMovement.cpp", "\nstatic bool _T5D2(const UXGearCCMovement* M) { return M->PanFoe[0]; }\n"),   # 運動が「敵の物」の印で分かれる
+            ("n10_panel_all", "XGearCCPawn.cpp", "", "if (!bPanMine && Fd.FoePct <= 100) { continue; }", "replace"),   # 配られた値の門が無い
+            ("n10_panel_all", "XGearCCSkills.cpp", "", "D->Move->ExtT = Of->Move->ExtT;", "replace"),   # 分身へ入りの蹴りを写さない（監査 §1 の破り）
+            ("n10_panel_all", "XGearCCCombatView10.cpp", "const bool bSee = ", "const bool bSee = !P->IsLookGone() && ", "replace"),   # 透明の機体が踏んだ事を光で教える
+            ("n10_panel_all", "XGearCCCombatView10.cpp", "", "Rn.bLit = Tw - G->InitT < 0.001f;", "replace"),   # 生まれた分身だけが光る
+            ("n10_panel_all", "XGearCCCombatView10.cpp", "\nstatic bool _T5D3(const AXGearCCPawn* P) { return P->bIsDecoy; }\n"),   # 見えが分身かどうかを読む
         ]
         base_rows, _ = audit(SRC, reg)
         base = {r["key"]: r["n"] for r in base_rows}

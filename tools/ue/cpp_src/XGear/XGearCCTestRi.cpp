@@ -216,7 +216,7 @@ namespace
 		// 82（Rb 2026-12-28 23:27・敵も踏める加速パネル）: 走って踏む 1 本ごとの控え（0 = 味方 / 1 = 敵 / 2 = 敵のジャマー）
 		struct FPan82 { int32 En0 = 0, Fe0 = 0; float T0 = -1.f, TIn = -1.f, TOut = -1.f, VPrev = 0.f, VIn = 0.f, VPk = 0.f, KickDeg = -1.f, VRef = 0.f; bool bFlag = false; };
 		FPan82 P82[3]; FVector Home82[5]; float HomeYaw82[5] = { 0.f, 0.f, 0.f, 0.f, 0.f };
-		float T82 = 0.f, Qt82 = -1.f, DPan82 = 0.f; int32 Fr82 = 0, FlagBad82 = 0, On82[2] = { 0, 0 }; float PanTAt82[2] = { 0.f, 0.f };
+		float T82 = 0.f, Qt82 = -1.f, DPan82 = 0.f, DExt82 = 0.f, Adv82[3] = { 0.f, 0.f, 0.f }; FVector P082[3]; FVector2D N82 = FVector2D(1.f, 0.f); bool bAdv82 = false; int32 Fr82 = 0, FlagBad82 = 0, On82[2] = { 0, 0 }; float PanTAt82[2] = { 0.f, 0.f };
 	};
 	FRiState GRi;
 
@@ -845,7 +845,7 @@ bool UXGearCCRules::TickTestRi()
 					Chk(Fo->Move->PanEnters == R.En0 && Fo->Move->PanFoeEnters == R.Fe0 && !R.bFlag && Fo->Move->PanT <= 0.f && R.VPk > 1.f && R.VPk <= A.VIn * 1.05f + 0.3f,
 					    TEXT("③ 陰性対照（口 0）: 敵が踏んでも加速しない"), FString::Printf(TEXT("敵: %s ｜ 味方: %s"), *RunS(1, Fo), *RunS(0, Al)));
 				}
-				PutHome(2); StartRun(Jm, 2); GRi.Dec.Reset(); GRi.Qt82 = -1.f; GRi.Step = 4;
+				PutHome(2); StartRun(Jm, 2); GRi.Dec.Reset(); GRi.Qt82 = -1.f; GRi.DExt82 = 0.f; GRi.bAdv82 = false; GRi.Step = 4;
 			}
 		}
 		else if (GRi.Step == 4)
@@ -856,7 +856,14 @@ bool UXGearCCRules::TickTestRi()
 			const float X = float(FVector::DotProduct(Jm->GetActorLocation() - GRi.C, Fw)) / 100.f;
 			if (GRi.Qt82 < 0.f && ((bAll && R.TIn >= 0.f && Tn >= R.TIn + 0.15f) || (!bAll && X > 0.f))) { GRi.Qt82 = Tn; }
 			Jm->Move->bSkillQ = (GRi.Qt82 >= 0.f && Tn < GRi.Qt82 + 0.15f);
-			for (const TWeakObjectPtr<AXGearCCPawn>& Dw : DecoyList) { AXGearCCPawn* Dd = Dw.Get(); if (Dd && Dd->Move && Dd->DecoyOf.Get() == Jm && !GRi.Dec.Contains(Dd)) { GRi.Dec.Add(Dd); GRi.DecT = Tn; } }
+			for (const TWeakObjectPtr<AXGearCCPawn>& Dw : DecoyList) { AXGearCCPawn* Dd = Dw.Get(); if (Dd && Dd->Move && Dd->DecoyOf.Get() == Jm && !GRi.Dec.Contains(Dd)) { GRi.Dec.Add(Dd); GRi.DecT = Tn; if (GRi.Dec.Num() <= 2) { GRi.P082[GRi.Dec.Num()] = Dd->GetActorLocation(); } GRi.P082[0] = Jm->GetActorLocation(); GRi.N82 = FVector2D(Jm->GetActorForwardVector()).GetSafeNormal(); } }
+			if (GRi.Dec.Num() >= 2 && !GRi.bAdv82)
+			{
+				// ④a2: 出た回りの位置から、本体の機首の向きへ何 m 進んだか（本体・分身 2 体）と、入りの蹴りの残りの差
+				const AXGearCCPawn* Pq[3] = { Jm, GRi.Dec[0].Get(), GRi.Dec[1].Get() };
+				for (int32 k = 0; k < 3; ++k) { if (Pq[k] && Pq[k]->Move) { GRi.Adv82[k] = float(FVector2D::DotProduct(FVector2D(Pq[k]->GetActorLocation() - GRi.P082[k]), GRi.N82)) / 100.f; if (k > 0) { GRi.DExt82 = FMath::Max(GRi.DExt82, FMath::Abs(Pq[k]->Move->ExtT - Jm->Move->ExtT)); } } }
+				GRi.bAdv82 = Tn >= GRi.DecT + 0.3f;
+			}
 			if (GRi.Dec.Num() >= 2 && Tn < GRi.DecT + 0.4f)
 			{
 				// 分身が出てから 0.4 秒 = 本体も分身も、残りが半分を切る前（その後は、パネルの上に居るかどうかで満へ戻る = 位置の差で、正体の差ではない）
@@ -874,6 +881,9 @@ bool UXGearCCRules::TickTestRi()
 			{
 				Chk(GRi.Fr82 > 5 && GRi.DPan82 <= 0.034f && GRi.FlagBad82 <= 2 && (bAll ? (R.TIn >= 0.f && R.bFlag) : (R.TIn < 0.f && !R.bFlag)), TEXT("④a 敵のジャマーが踏んで、その間に影分身を出す = 加速の残りと旗 32 が本体と同じ（口 0 = どれも加速しない）"),
 				    FString::Printf(TEXT("比べたフレーム %d・加速の残りの差 最大 %.3f 秒・旗 32 の食い違い %d（分身 2 体の延べ・生まれた回りの 1 フレームまで）・本体: %s"), GRi.Fr82, GRi.DPan82, GRi.FlagBad82, *RunS(2, Jm)));
+				const float Ad = FMath::Max(FMath::Abs(GRi.Adv82[1] - GRi.Adv82[0]), FMath::Abs(GRi.Adv82[2] - GRi.Adv82[0]));
+				Chk(GRi.bAdv82 && GRi.Adv82[0] > 1.f && Ad <= 0.25f && GRi.DExt82 <= 0.034f, TEXT("④a2 影分身が出てから 0.3 秒の、前への進みと入りの蹴りの残りが本体と同じ（陰性対照 = xgear.CCRiDecoyNoCopy 1）"),
+				    FString::Printf(TEXT("前への進み 本体 %.2f m・分身 %.2f・%.2f m（差 最大 %.2f m・線 0.25）・蹴りの残りの差 最大 %.3f 秒・写さない口 %d"), GRi.Adv82[0], GRi.Adv82[1], GRi.Adv82[2], Ad, GRi.DExt82, XGearCCTestRi::DecoyNoCopy() ? 1 : 0));
 				GRi.T82 = Tn; GRi.Step = 5;
 			}
 		}
