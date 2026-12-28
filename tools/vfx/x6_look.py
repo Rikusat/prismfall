@@ -237,7 +237,11 @@ UEM = "#define SVP6 (P6.xy)\n#define SCN6(o) (float3(0.5, 0.5, 0.5) + (o).xyx * 
 
 
 def rules():
-    bad = 0
+    bad = 0; s34 = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ue", "34_build_cc_vfx6.py"), encoding="utf-8").read(); q = re.search(r"^X6_TEX = \{(.*?)\}$", s34, re.M); have = set(re.findall(r'"(X6\w+)"', q.group(1))) if q else set()      # 絵の表（工程 34）に無い絵を材が使っていないか = UE を起こす前に止める
+    for nm, d in XS.MATS.items():
+        for t in d.get("tex", []):
+            if t.startswith("X6") and t not in have:
+                bad += 1; print("🔴 %s: 絵 %s が工程 34 の表 X6_TEX に無い" % (nm, t))
     for nm, d in XS.MATS.items():
         for w, t in (("code", d.get("code", "")), ("wpo", d.get("wpo") or "")):
             i = d.get("inputs" if w == "code" else "wpo_inputs") or []

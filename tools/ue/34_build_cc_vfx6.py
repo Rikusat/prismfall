@@ -42,7 +42,7 @@ sys.path.insert(0, VFXDIR)          # x6_shaders は x5_shaders を import す�
 X6S = runpy.run_path(VFXDIR + r"\x6_shaders.py")
 
 # 絵: 名前 → (U を繰り返す, V を繰り返す, 圧縮しない)。もやの絵だけは圧縮しない（なめらかな濃淡が 4 画素の升に崩れる）
-X6_TEX = {"X6Wsp": (True, True, False), "X6Mst": (True, True, True), "X6Flo": (True, True, False), "X6Crk": (False, False, False)}
+X6_TEX = {"X6Wsp": (True, True, False), "X6Mst": (True, True, True), "X6Flo": (True, True, False), "X6Crk": (False, False, False), "X6Veil": (True, True, False)}
 TAG = "x6sha"
 
 
@@ -259,6 +259,9 @@ def main():
     G["ensure_mpc"]()
     man = run_build()
     outs = [o for g in man.values() for o in g["out"]]
+    tn = {o[0][2:] for o in outs if o[0].startswith("T:")}
+    if tn != set(X6_TEX):
+        raise RuntimeError(f"🔴 絵の表 X6_TEX と帳面が違う: 表に無い {sorted(tn - set(X6_TEX))}・帳面に無い {sorted(set(X6_TEX) - tn)}")
     meshes = sorted(o[0] for o in outs if o[1].endswith(".f32") and ":" not in o[0])
     if not meshes:
         raise RuntimeError("🔴 帳面 x6_manifest.json に網が 1 つも無い")
