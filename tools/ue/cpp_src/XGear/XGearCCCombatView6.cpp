@@ -308,9 +308,9 @@ void AXGearCCCombatView::TickGap(float Dt)
 	};
 	// 飛び散る結晶の欠片 N 個（外と上へ・重力で落ちる・回る・縮んで消える）= 割れた・切れたの余韻
 	//   Near = 仮の見えで、カメラの近くの縮みの下限（0 = 決まりのまま。自機のすぐ上で割れる物は、縮みすぎて見えなかった）・Off = 真ん中から何 cm 外で始まるか（0 = 1 点から = 出だしに「とげの束」に見える）
-	auto Shards = [&](const FVector& At, int32 N, float SpeedCm, float Size, float Dur, const FLinearColor& C, float Near = 0.f, float Off = 0.f)
+	auto Shards = [&](const FVector& At, int32 N, float SpeedCm, float Size, float Dur, const FLinearColor& C, float Near = 0.f, float Off = 0.f, float Drag = 0.f)
 	{
-		FGapFx Fx; Fx.Kind = GxShards; Fx.C.X = Near; Fx.C.Y = Off; Fx.Key = NewKey(); Fx.T0 = Tw; Fx.Dur = Dur; Fx.A = At; Fx.I0 = FMath::Clamp(N, 1, 8); Fx.F0 = SpeedCm; Fx.F1 = Size; Fx.Col = C; Fx.Team = GapRng.RandHelper(1000); AddFx(Fx);
+		FGapFx Fx; Fx.Kind = GxShards; Fx.C.X = Near; Fx.C.Y = Off; Fx.C.Z = Drag; Fx.Key = NewKey(); Fx.T0 = Tw; Fx.Dur = Dur; Fx.A = At; Fx.I0 = FMath::Clamp(N, 1, 8); Fx.F0 = SpeedCm; Fx.F1 = Size; Fx.Col = C; Fx.Team = GapRng.RandHelper(1000); AddFx(Fx);
 	};
 	// 立つ光の柱（At から上へ H m・減速して伸び、加速して消える）
 	auto ColumnFlash = [&](const FVector& At, float WM, float HM, float Dur, const FLinearColor& C)
@@ -1739,7 +1739,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 				// 🔴 r4: 「白い細い弧から不透明へ戻るだけ」（批評 r3）= 船体の上で殻が割れる（画面の位置から = 地平の高さに浮かない）+ 船体の紫の閃き
 				const FVector Bc = OwnOn(0.5f, 0.30f, Mp + FVector(0.f, 0.f, 50.f));
 				XGearCCFx2::GapFx(W, TEXT("CloakBreak"), Bc, GUp, true);
-				if (bPl) { const FVector Ec = Me->Hull ? FVector(Me->Hull->GetScaledBoxExtent()) : FVector(150.f, 150.f, 40.f); Shards(Mp + FVector(0.f, 0.f, Ec.Z * 0.5f), 8, 420.f, 0.36f, 0.80f, CSealD, 0.60f, FMath::Max(Ec.X, Ec.Y) * 0.80f); }   // 直し 1 回目: 機首の 1 点から出る扇は「とげの束」に見えた = 船体の縁から外へ
+				if (bPl) { const FVector Ec = Me->Hull ? FVector(Me->Hull->GetScaledBoxExtent()) : FVector(150.f, 150.f, 40.f); Shards(Mp + FVector(0.f, 0.f, Ec.Z * 0.5f), 8, 520.f, 0.36f, 0.80f, CSealD, 0.75f, FMath::Max(Ec.X, Ec.Y) * 0.70f, 6.f); }   // 直し 1 回目: 機首の 1 点から出る扇は「とげの束」に見えた = 船体の縁から外へ
 				else Shards(Bc, 8, 300.f, 0.24f, 0.80f, CSealD);   // r5: 機体並みに大きく味方に重なった（批評 r4）
 				Burst(Bc, FVector::ZeroVector, 0.6f, 2.6f, 0.34f, A1(CSeal, 1.f));
 				if (Me->Body && Me->Body->GetStaticMesh()) { FGapFx Gh; Gh.Kind = GxGhost; Gh.Key = NewKey(); Gh.T0 = Tw; Gh.Dur = 0.30f; Gh.Mesh = Me->Body->GetStaticMesh(); Gh.X = Me->Body->GetComponentTransform(); Gh.Col = CSeal; Gh.F0 = 0.6f; AddFx(Gh); }
@@ -2120,10 +2120,12 @@ void AXGearCCCombatView::TickGap(float Dt)
 					if (bPl)
 					{
 						// 🔴 外しの回 24: 短い光の筋（同じ数・同じ道筋。速さの向きに伸び、遅くなると縮む）
-						const FVector Vt = V0 - FVector(0.f, 0.f, 980.f * T);
+						// C.Z = 止まりかける強さ（1/秒・0 = 前と同じ道筋）: 自機のまわりの筋は、速さが一定だと 0.2 秒で画面の外へ出た（撮影 s3 の B17）
+						const float Dg = float(F.C.Z), Ed = (Dg > 0.f) ? FMath::Exp(-Dg * T) : 1.f, Td = (Dg > 0.f) ? (1.f - Ed) / Dg : T;
+						const FVector Vt = V0 * Ed - FVector(0.f, 0.f, 980.f * T);
 						const FVector Vn = Vt.GetSafeNormal();
 						// カメラの近く: 14 m より近い所では、見かけの大きさを 14 m の時と同じに・2.5 m より近い所では薄く（自機のそばの筋が太い棒に見えた = 撮影 p2 の E16）
-						const FVector Pj = Pk + FVector(FMath::Cos(An), FMath::Sin(An), 0.25f) * float(F.C.Y);
+						const FVector Pj = Pk - V0 * (T - Td) + FVector(FMath::Cos(An), FMath::Sin(An), 0.25f) * float(F.C.Y);
 						const float Dk = float(FVector::Dist(Pj, CamP)), Nk = FMath::Clamp(Dk / 1400.f, FMath::Max(0.15f, float(F.C.X)), 1.f);
 						const float Ls = FMath::Clamp(float(Vt.Size()) * 0.075f, 9.f, 48.f) * FMath::Clamp(Sc / 0.28f, 0.45f, 1.5f) * Nk;
 						Comet(F.Key + uint64(k), Pj - Vn * (Ls * 0.62f), Pj + Vn * (Ls * 0.38f), A1(F.Col, (1.f - GEi(FMath::Clamp((K - 0.6f) / 0.4f, 0.f, 1.f))) * FMath::Clamp((Dk - 120.f) / 130.f, 0.f, 1.f)), FMath::Max(FMath::Clamp(26.f * Sc, 4.f, 11.f) * Nk, 1.2f), 2.6f, 0.60f);   // 直し 1 回目: 先が明るく尾が細る光の筋（両端が同じ太さの線は「短い板・とげ」に見えた = 批評役 r1）
