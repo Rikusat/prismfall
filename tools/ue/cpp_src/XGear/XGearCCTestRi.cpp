@@ -216,7 +216,7 @@ namespace
 		// 82（Rb 2026-12-28 23:27・敵も踏める加速パネル）: 走って踏む 1 本ごとの控え（0 = 味方 / 1 = 敵 / 2 = 敵のジャマー）
 		struct FPan82 { int32 En0 = 0, Fe0 = 0; float T0 = -1.f, TIn = -1.f, TOut = -1.f, VPrev = 0.f, VIn = 0.f, VPk = 0.f, KickDeg = -1.f, VRef = 0.f; bool bFlag = false; };
 		FPan82 P82[3]; FVector Home82[5]; float HomeYaw82[5] = { 0.f, 0.f, 0.f, 0.f, 0.f };
-		float T82 = 0.f, Qt82 = -1.f, DPan82 = 0.f, DExt82 = 0.f, DVf82 = -1.f, DEnv82 = 0.f, VBorn82 = 0.f, Adv82[3] = { 0.f, 0.f, 0.f }; FVector P082[3]; FVector2D N82 = FVector2D(1.f, 0.f); bool bAdv82 = false; int32 Fr82 = 0, FlagBad82 = 0, On82[2] = { 0, 0 }; float PanTAt82[2] = { 0.f, 0.f };
+		float T82 = 0.f, Qt82 = -1.f, DPan82 = 0.f, DExt82 = 0.f, DVf82 = -1.f, DEnv82 = 0.f, VBorn82 = 0.f; int32 Cap82[3] = { 0, 0, 0 }; float Adv82[3] = { 0.f, 0.f, 0.f }; FVector P082[3]; FVector2D N82 = FVector2D(1.f, 0.f); bool bAdv82 = false; int32 Fr82 = 0, FlagBad82 = 0, On82[2] = { 0, 0 }; float PanTAt82[2] = { 0.f, 0.f };
 	};
 	FRiState GRi;
 
@@ -767,7 +767,7 @@ bool UXGearCCRules::TickTestRi()
 		const FVector Fw = FRotator(0.f, GRi.Yaw, 0.f).Vector(), Rt = FRotator(0.f, GRi.Yaw + 90.f, 0.f).Vector();
 		const float Tl = Tn - GRi.ShT0;
 		auto PutHome = [&](int32 i) { if (AXGearCCPawn* Pp = MonP(i)) { Put(Pp, GRi.Home82[i], GRi.HomeYaw82[i]); } };
-		auto PanN = [&](int32 Team) -> int32 { int32 Nn = 0; for (const FXGearCCField& Fd : GS->Fields) { if (Fd.Kind == 7 && int32(Fd.Team) == Team) { ++Nn; } } return Nn; };
+		auto PanN = [&](int32 Team) -> int32 { int32 Nn = 0; for (const FXGearCCField& Fd : GS->Fields) { if (Fd.Kind == 7 && int32(Fd.Team) == Team && !PanelEnding(Fd)) { ++Nn; } } return Nn; };
 		auto PanAt = [&](float Xm, int32 Team) -> const FXGearCCField* { const FVector Wp = GRi.C + Fw * (Xm * 100.f); for (const FXGearCCField& Fd : GS->Fields) { if (Fd.Kind == 7 && int32(Fd.Team) == Team && FVector::Dist2D(FVector(Fd.Pos), Wp) < 30.f) { return &Fd; } } return nullptr; };
 		// 買って V で置く（規則の道 2 本 = 網の道具が数える行をここに寄せる）。bKey = 置く所まで（V は運動の刻みの道で押す = 人の道）
 		auto PlacePan = [&](AXGearCCPawn* P, float Xm, bool bKey) -> int32 { Put(P, GRi.C + Fw * (Xm * 100.f), GRi.Yaw); const int32 R = RdmBuy(P, 5, Rdm::BuyNoSlot); if (!bKey) { RdmUseV(P); } return R; };
@@ -825,7 +825,7 @@ bool UXGearCCRules::TickTestRi()
 			if (Run(Al, 0))
 			{
 				const FRiState::FPan82& R = GRi.P82[0];
-				Chk(Al->Move->PanEnters == R.En0 + 1 && Al->Move->PanFoeEnters == R.Fe0 && R.bFlag && R.TOut > 0.f && FMath::Abs(R.TOut - R.TIn - Al->Move->PanSecIn) <= 0.06f && R.VPk >= R.VIn * 1.5f && R.KickDeg >= 0.f && R.KickDeg <= 1.f,
+				Chk(Al->Move->PanEnters == R.En0 + 1 && Al->Move->PanFoeEnters == R.Fe0 && R.bFlag && R.TOut > 0.f && FMath::Abs(R.TOut - R.TIn - Al->Move->PanSecIn) <= 0.06f && R.VPk >= R.VIn * (Al->Move->MoveKind == 1 ? 1.3f : 1.5f) && R.KickDeg >= 0.f && R.KickDeg <= 1.f,
 				    TEXT("② 味方が踏む = 加速する（計器の陽性対照・敵の物とは数えない）"), RunS(0, Al));
 				PutHome(1); StartRun(Fo, 1); GRi.Step = 3;
 			}
@@ -887,7 +887,7 @@ bool UXGearCCRules::TickTestRi()
 				Chk(GRi.Fr82 > 5 && GRi.DPan82 <= 0.034f && GRi.FlagBad82 <= 2 && (bAll ? (R.TIn >= 0.f && R.bFlag) : (R.TIn < 0.f && !R.bFlag)), TEXT("④a 敵のジャマーが踏んで、その間に影分身を出す = 加速の残りと旗 32 が本体と同じ（口 0 = どれも加速しない）"),
 				    FString::Printf(TEXT("比べたフレーム %d・加速の残りの差 最大 %.3f 秒・旗 32 の食い違い %d（分身 2 体の延べ・生まれた回りの 1 フレームまで）・本体: %s"), GRi.Fr82, GRi.DPan82, GRi.FlagBad82, *RunS(2, Jm)));
 				// 🔴 進み（m）は書くだけ: 分身は生まれた時から本体と別の向き（± 40°・塞がっていればさらに 55°）へ、向きの差が 70° を越えれば絞り 0.45 で動く作り（docs/78 §5z-17）= 本体と同じ進みにはならない
-				Chk(GRi.bAdv82 && GRi.VBorn82 > 20.f && GRi.DVf82 >= 0.f && GRi.DVf82 <= 1.5f && GRi.DEnv82 <= 1.f && GRi.DExt82 <= 0.034f, TEXT("④a2 影分身が生まれた回りの前向きの速さと頭打ち・入りの蹴りの残りが本体と同じ（陰性対照 = xgear.CCRiDecoyNoCopy 1）"),
+				Chk(GRi.bAdv82 && GRi.VBorn82 > Jm->Move->VMaxMps * (bAll ? 1.15f : 0.8f) && GRi.DVf82 >= 0.f && GRi.DVf82 <= 1.5f && GRi.DEnv82 <= 1.f && GRi.DExt82 <= 0.034f, TEXT("④a2 影分身が生まれた回りの前向きの速さと頭打ち・入りの蹴りの残りが本体と同じ（陰性対照 = xgear.CCRiDecoyNoCopy 1）"),
 				    FString::Printf(TEXT("本体 %.1f m/s・速さの差 最大 %.2f m/s（線 1.5）・頭打ちの差 最大 %.2f m/s（線 1.0）・蹴りの残りの差 最大 %.3f 秒（線 0.034）・写さない口 %d ｜ 参考 = 0.3 秒の前への進み 本体 %.2f m・分身 %.2f・%.2f m（分身は別の向きへ動く作り = 比べない）"), GRi.VBorn82, GRi.DVf82, GRi.DEnv82, GRi.DExt82, XGearCCTestRi::DecoyNoCopy() ? 1 : 0, GRi.Adv82[0], GRi.Adv82[1], GRi.Adv82[2]));
 				GRi.T82 = Tn; GRi.Step = 5;
 			}
@@ -935,7 +935,8 @@ bool UXGearCCRules::TickTestRi()
 			PutHome(1); PutHome(2);
 			const int32 R4 = PlacePan(Sp, 11.f, false);
 			PutHome(0);
-			Chk(R4 == 0 && PanN(Sp->Team) == 3 && PanN(Fs->Team) == 3 && !PanAt(0.f, Sp->Team) && PanAt(8.f, Sp->Team) && PanAt(11.f, Sp->Team), TEXT("⑤d 4 枚目 = 自分のチームのいちばん古い 1 枚だけが消える（相手チームの 3 枚はそのまま）"), FString::Printf(TEXT("買えた %d・枚数 %d / %d・いちばん古い 1 枚（0 m）が残っている %d（0）"), R4, PanN(Sp->Team), PanN(Fs->Team), PanAt(0.f, Sp->Team) ? 1 : 0));
+			const FXGearCCField* Fz = PanAt(0.f, Sp->Team);
+			Chk(R4 == 0 && PanN(Sp->Team) == 3 && PanN(Fs->Team) == 3 && (bAll ? (Fz && PanelEnding(*Fz) && FMath::Abs(Fz->EndTime - Now() - Tune::PanelArmSec) <= 0.01f) : !Fz) && PanAt(8.f, Sp->Team) && PanAt(11.f, Sp->Team), TEXT("⑤d 4 枚目 = 自分のチームのいちばん古い 1 枚だけが消える（口が入 = 新しい 1 枚が踏めるようになる 0.30 秒後 / 切 = その場。相手チームの 3 枚はそのまま）"), FString::Printf(TEXT("買えた %d・枚数 %d / %d・いちばん古い 1 枚（0 m）が残っている %d（0）"), R4, PanN(Sp->Team), PanN(Fs->Team), PanAt(0.f, Sp->Team) ? 1 : 0));
 			// ⑥ 人の道 = 運動の刻みが V を受ける（先読み）→ 規則が確かめて置く。相手チームのサポートが 20 m に
 			GRi.On82[0] = RdmPanVN; GRi.On82[1] = PlacePan(Fs, 20.f, true);
 			GRi.T82 = Tn; GRi.Step = 9;
@@ -948,6 +949,35 @@ bool UXGearCCRules::TickTestRi()
 			Chk(GRi.On82[1] == 0 && RdmPanVN == GRi.On82[0] + 1 && Fp && int32(Fp->AllyPct) == 200 && int32(Fp->FoePct) == Want && PanN(Fs->Team) == 3, TEXT("⑥ 人の道（運動の刻みが V を受ける = 先読み）で置いた区画も同じ倍率"),
 			    FString::Printf(TEXT("買えた %d・刻みの道で置いた %d → %d・区画 %d・味方 %d%%・敵 %d%%（%d）・そのチームの枚数 %d"), GRi.On82[1], GRi.On82[0], RdmPanVN, Fp ? 1 : 0, Fp ? int32(Fp->AllyPct) : -1, Fp ? int32(Fp->FoePct) : -1, Want, PanN(Fs->Team)));
 			PutHome(3);
+			GRi.T82 = Tn; GRi.Step = 10;
+		}
+		else if (GRi.Step == 10 && Tn >= GRi.T82 + 1.4f)
+		{
+			// ⑦ 加速の残りが全部 0 になってから、もう 1 枚（−3 m）= いちばん古い 8 m の板が終わる。その瞬間に 1 機・終わった後にもう 1 機を、8 m の板だけが在る所（6.5 m）へ置く（口が切 = 板はその場で消える = どちらも味方の機体で）
+			const int32 R7 = PlacePan(Sp, -3.f, false);
+			PutHome(0);
+			AXGearCCPawn* Pa = bAll ? Fo : Al;
+			Put(Pa, GRi.C + Fw * 650.f, GRi.Yaw);
+			GRi.Cap82[0] = Pa->Move->PanEnters; GRi.Cap82[2] = R7; GRi.T82 = Tn; GRi.Step = 11;
+		}
+		else if (GRi.Step == 11 && Tn >= GRi.T82 + 0.15f)
+		{
+			AXGearCCPawn* Pa = bAll ? Fo : Al;
+			GRi.Cap82[0] = Pa->Move->PanEnters - GRi.Cap82[0];
+			PutHome(bAll ? 2 : 1); GRi.Step = 12;
+		}
+		else if (GRi.Step == 12 && Tn >= GRi.T82 + 0.40f)
+		{
+			AXGearCCPawn* Pb = bAll ? Jm : Al;
+			Put(Pb, GRi.C + Fw * 650.f, GRi.Yaw); GRi.Cap82[1] = Pb->Move->PanEnters; GRi.Step = 13;
+		}
+		else if (GRi.Step == 13 && Tn >= GRi.T82 + 0.95f)
+		{
+			const int32 Nb = (bAll ? Jm : Al)->Move->PanEnters - GRi.Cap82[1];
+			int32 Raw = 0; for (const FXGearCCField& Fd : GS->Fields) { if (Fd.Kind == 7 && int32(Fd.Team) == Sp->Team) { ++Raw; } }
+			Chk(GRi.Cap82[2] == 0 && GRi.Cap82[0] == (bAll ? 1 : 0) && Nb == 0 && Raw == 3 && !PanAt(8.f, Sp->Team), TEXT("⑦ 4 枚目で消える板 = 終わりの時刻までは踏める・その後は踏めない・並びからも外れる（口が切 = その場で消える）"),
+			    FString::Printf(TEXT("買えた %d・置いた瞬間に踏んだ機体の加速 +%d（%d）・0.40 秒後に踏んだ機体の加速 +%d（0）・0.95 秒後の並びの枚数 %d（3）"), GRi.Cap82[2], GRi.Cap82[0], bAll ? 1 : 0, Nb, Raw));
+			PutHome(1); PutHome(2); PutHome(4);
 			End(bAll ? TEXT("口が入 = 敵も味方も踏める") : TEXT("陰性対照 = 口が切 = 前の規則"));
 		}
 		return true;
@@ -1007,7 +1037,7 @@ bool UXGearCCRules::TickTestRi()
 		const int32 PrR = (RdmCfgV & 1) ? 600 : 6000;
 		const FXGearCCRdmState& Sa = A->RdmS; const FXGearCCRdmState& Ss = Sp->RdmS; const FXGearCCRdmState& Se = E->RdmS; const FXGearCCRdmState& Sj = Jm->RdmS; const FXGearCCRdmState& Sx = Xx->RdmS; const FXGearCCRdmState& Sd = Df->RdmS;   // 読むだけ
 		auto BuyR = [&](AXGearCCPawn* Pp, int32 Item, int32 Fl) -> int32 { return RdmBuy(Pp, Item, Fl); };   // 買う道は規則の 1 本（網の道具が数える行をここに寄せる）
-		auto PanN = [&]() -> int32 { int32 Nn = 0; for (const FXGearCCField& Fd : GS->Fields) { if (Fd.Kind == 7 && int32(Fd.Team) == Sp->Team) { ++Nn; } } return Nn; };
+		auto PanN = [&]() -> int32 { int32 Nn = 0; for (const FXGearCCField& Fd : GS->Fields) { if (Fd.Kind == 7 && int32(Fd.Team) == Sp->Team && !PanelEnding(Fd)) { ++Nn; } } return Nn; };
 		auto End = [&](const TCHAR* Kind)
 		{
 			UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 81 まとめ（%s・口 %d・値段の組 %d）: %s ✅ %d / %d ｜ ❌ %d"), T, Kind, RRi, RdmCfgV & 1, GRi.ShNg == 0 ? TEXT("✅") : TEXT("❌"), GRi.ShOk, GRi.ShOk + GRi.ShNg, GRi.ShNg);

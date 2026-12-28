@@ -105,6 +105,7 @@ public:
 	float PanHalfWCm[PanSlots] = { 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f };
 	float PanZCm[PanSlots] = { 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f };
 	float PanStartS[PanSlots] = { 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f };   // 置いた時刻（配られた値）+ PanArmS の後から踏める（刻みの時計で読む）
+	float PanEndS[PanSlots] = { 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f };     // 🔴 Rb 2026-12-28 23:27: 終わりの時刻（配られた値）= この刻みから踏めない（4 枚目で消える板を、手元とサーバーが同じ刻みで終える。形 A で最大 598 cm の戻しだった）
 	// 🔴 Rb 2026-12-28 23:27（口 xgear.CCPanelAll）: 相手チームが置いた物の印。踏む判定・強さ・長さ・向きはこの印を読まない（だれの物でも同じ式）= 読むのは計器 PanNoteFoe だけ
 	bool PanFoe[PanSlots] = { false, false, false, false, false, false, false, false };
 	int32 NPanFoe = 0;                          // そのうち相手チームの物の数（0 = 前の規則と同じ道 = PanNoteFoe を呼ばない）

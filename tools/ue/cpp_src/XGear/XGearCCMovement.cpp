@@ -1363,7 +1363,7 @@ FORCENOINLINE float UXGearCCMovement::PanelFactor(float Dt)
 		}
 		for (int32 i = 0; i < NPan && !bOn; ++i)
 		{
-			if (Tc < double(PanStartS[i]) + double(PanArmS)) { continue; }
+			if (Tc < double(PanStartS[i]) + double(PanArmS) || Tc >= double(PanEndS[i])) { continue; }
 			if (FMath::Abs(float(L0.Z) - PanZCm[i]) > PanTopCm) { continue; }
 			const FVector2D Rel = FVector2D(L0.X, L0.Y) - PanCm[i];
 			const float A = float(FVector2D::DotProduct(Rel, PanDirW[i]));
@@ -1437,7 +1437,7 @@ FORCENOINLINE void UXGearCCMovement::PanNoteFoe(const FVector& L0, double Tc)
 	}
 	for (int32 i = 0; i < NPan; ++i)
 	{
-		if (Tc < double(PanStartS[i]) + double(PanArmS) || FMath::Abs(float(L0.Z) - PanZCm[i]) > PanTopCm) { continue; }
+		if (Tc < double(PanStartS[i]) + double(PanArmS) || Tc >= double(PanEndS[i]) || FMath::Abs(float(L0.Z) - PanZCm[i]) > PanTopCm) { continue; }
 		const FVector2D Rel = FVector2D(L0.X, L0.Y) - PanCm[i];
 		if (FMath::Abs(float(FVector2D::DotProduct(Rel, PanDirW[i]))) > PanHalfLenCm[i] || FMath::Abs(float(FVector2D::DotProduct(Rel, FVector2D(-PanDirW[i].Y, PanDirW[i].X)))) > PanHalfWCm[i]) { continue; }
 		if (PanFoe[i]) { if (PanT <= 0.f) { ++PanFoeEnters; } else { ++PanFoeRefills; } }

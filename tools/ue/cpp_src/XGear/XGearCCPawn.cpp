@@ -3692,7 +3692,7 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 					Move->PanHalfLenCm[i] = Fd.Len * 50.f;
 					Move->PanHalfWCm[i] = Fd.R * 100.f;
 					Move->PanZCm[i] = float(Fd.Pos.Z);
-					Move->PanStartS[i] = Fd.StartTime;
+					Move->PanStartS[i] = Fd.StartTime; Move->PanEndS[i] = Fd.EndTime;
 					Move->PanFoe[i] = !bPanMine;
 					if (!bPanMine) { ++Move->NPanFoe; }
 					if (i == 0) { Move->PanKIn = float(bPanMine ? Fd.AllyPct : Fd.FoePct) / 100.f; }   // 配られた倍率（サーバーの上書きが手元へ届く道）

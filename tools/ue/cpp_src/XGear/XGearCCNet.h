@@ -308,6 +308,10 @@ struct FXGearCCNetState
 extern int32 GXGearCCFieldKeyEnd3;
 inline uint32 XGearCCFieldKey(const FXGearCCField& Fd)
 {
+	if (Fd.Kind == 7 && Fd.FoePct > 100)   // 🔴 Rb 2026-12-28 23:27: 敵も踏める加速パネル = 終わりの時刻が後から決まる（4 枚目が置かれた 0.30 秒後 = PanelCapDrop）→ 置いた時刻の鍵。前の規則の板は前の鍵のまま
+	{
+		return HashCombine(GetTypeHash(FIntVector(FMath::RoundToInt(Fd.Pos.X), FMath::RoundToInt(Fd.Pos.Y), 30000000 + FMath::RoundToInt(Fd.StartTime * 10.f))), uint32(Fd.Kind));
+	}
 	const int32 Zk = (Fd.Kind == 3 && Fd.StartTime > 0.f && GXGearCCFieldKeyEnd3 == 0) ? (20000000 + FMath::RoundToInt(Fd.StartTime * 10.f)) : FMath::RoundToInt(Fd.EndTime * 10.f);
 	return HashCombine(GetTypeHash(FIntVector(FMath::RoundToInt(Fd.Pos.X), FMath::RoundToInt(Fd.Pos.Y), Zk)), uint32(Fd.Kind));
 }

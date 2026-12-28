@@ -662,6 +662,9 @@ def audit(src, reg):
         bad.append("影分身の生まれ SpawnDecoy が、加速の残り（PanT）と入りの蹴り（ExtT）の両方を写す形でない = 踏んだ直後の分身だけが止まる")
     if sd7_.count("D->Move->bPanTune = Of->Move->bPanTune;") != 1 or sd7_.count("D->Move->PanKIn = Of->Move->PanKIn;") != 1 or sd7_.count("D->Move->EnvMps = Of->Move->EnvMps;") != 1:
         bad.append("影分身の生まれ SpawnDecoy が、加速パネルの設定（bPanTune・倍率 ほか）と頭打ち（EnvMps）を写す形でない = 加速中に生まれた分身だけが、最初の刻みで素の最高速に切られる")
+    cd7_ = body_of(sk7_, r"void UXGearCCRules::PanelCapDrop\(") or ""
+    if cd7_.count("GS->Fields[Oldest].EndTime = Now() + Tune::PanelArmSec;") != 1 or mv7_.count("Tc >= double(PanEndS[i])") != 2 or pw7_.count("Move->PanEndS[i] = Fd.EndTime;") != 1 or sk7_.count("if (Fd.Kind == 7 && Fd.FoePct > 100 && Now() < Fd.EndTime + Ri::SlowRemoveLagSec) { continue; }") != 1:
+        bad.append("4 枚目で消える板が、終わりの時刻を先に配って両側の刻みの時計で終える形でない = 消える瞬間に踏んだ手元が 5〜6 m 引き戻される（形 A pc1）")
     if lk7_.count("const bool bSee = !P->IsLookGone() && ((!bUnkX && P->Team == Lt) || (G->SeenNext > 0.f && G->bSeen));") != 1 or "Rn.bLit = Tw - G->InitT < 0.001f;" not in lk7_:
         bad.append("踏んだ時の光が、見通しと透明の門・「初めて見た回りに板の上に居た機体は光らせない」の形でない（N-10）")
     if "bIsDecoy" in lk7_ or len(re.findall(r"->Move\b", lk7_)) != 2 or "return (bOwn && P->Move) ? P->Move->PanT > 0.f : (P->StatusBits & 32) != 0;" not in lk7_:
@@ -1141,6 +1144,8 @@ def selftest(reg, jobs=1):
             ("n10_panel_all", "XGearCCPawn.cpp", "", "if (!bPanMine && Fd.FoePct <= 100) { continue; }", "replace"),   # 配られた値の門が無い
             ("n10_panel_all", "XGearCCSkills.cpp", "", "D->Move->ExtT = Of->Move->ExtT;", "replace"),   # 分身へ入りの蹴りを写さない（監査 §1 の破り）
             ("n10_panel_all", "XGearCCSkills.cpp", "", "D->Move->EnvMps = Of->Move->EnvMps;", "replace"),   # 分身へ頭打ちを写さない（台本 82 ④a2 で見つけた）
+            ("n10_panel_all", "XGearCCSkills.cpp", "RemoveField(Oldest);", "GS->Fields[Oldest].EndTime = Now() + Tune::PanelArmSec;", "replace"),   # 4 枚目 = その場で消す（形 A pc1 の戻し）
+            ("n10_panel_all", "XGearCCSkills.cpp", "", "if (Fd.Kind == 7 && Fd.FoePct > 100 && Now() < Fd.EndTime + Ri::SlowRemoveLagSec) { continue; }", "replace"),   # 終わりと同時に並びから外す = 先を踏む手元の刻みが終わりを跨げない
             ("n10_panel_all", "XGearCCCombatView10.cpp", "const bool bSee = ", "const bool bSee = !P->IsLookGone() && ", "replace"),   # 透明の機体が踏んだ事を光で教える
             ("n10_panel_all", "XGearCCCombatView10.cpp", "", "Rn.bLit = Tw - G->InitT < 0.001f;", "replace"),   # 生まれた分身だけが光る
             ("n10_panel_all", "XGearCCCombatView10.cpp", "\nstatic bool _T5D3(const AXGearCCPawn* P) { return P->bIsDecoy; }\n"),   # 見えが分身かどうかを読む

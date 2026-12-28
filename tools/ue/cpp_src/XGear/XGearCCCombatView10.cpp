@@ -485,7 +485,9 @@ void AXGearCCCombatView::TickX6()
 				Pd->Frame = X6Frame;
 				Pd->T = FMath::Max(NowS - Fd.StartTime - Pd->Lag * (1.f - FMath::Clamp((Tw - Pd->SeenTw) / 0.30f, 0.f, 1.f)), 0.f);
 				Pd->Arm = FMath::Clamp((NowS - Fd.StartTime) / Tune::PanelArmSec, 0.f, 1.f);
-				Pd->End = 1.f - FMath::Clamp((Fd.EndTime - NowS) / 0.40f, 0.f, 1.f);      // 寿命の終わり = 0.40 秒で畳む（前の見えと同じ長さ）
+				const float Rm = Fd.EndTime - NowS;                                       // 寿命の終わり = 0.40 秒で畳む。4 枚目で終わりの時刻が後から決まった板（0.30 秒前に届く）= 届いた所から終わりまでで畳む（途中から始めない）
+				if (Rm >= 0.40f) { Pd->EndRm = 0.f; Pd->End = 0.f; }
+				else { if (Pd->EndRm <= 0.f) { Pd->EndRm = FMath::Max(Rm, 0.05f); } Pd->End = 1.f - FMath::Clamp(Rm / Pd->EndRm, 0.f, 1.f); }
 			}
 		}
 		// B 衝撃: 床の光 → 圧の壁（規則の見えの長さ 0.45 秒）→ 低い土ぼこりと火花（余韻）

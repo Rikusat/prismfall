@@ -1423,6 +1423,11 @@ void UXGearCCRules::RdmBreakBuff(AXGearCCPawn* P)
 	++RdmBrkN;
 }
 
+// 🔴 Rb 2026-12-28 23:27: 4 枚目が置かれて、終わりの時刻がもう決まった板（敵も踏める板だけ。ふつうの寿命は 36000 秒 = 試合の終わりまで）= 枚数に数えない
+bool UXGearCCRules::PanelEnding(const FXGearCCField& Fd) const
+{
+	return Fd.Kind == 7 && Fd.FoePct > 100 && Fd.EndTime - Now() <= Tune::PanelArmSec + 0.01f;
+}
 // 🔴 段 5a（設計の監査 5）: チームで 3 枚まで = いちばん古い 1 枚が消える。Q の道（TryPlacePanel）と品の道（RdmPlacePanel）の両方が、足す前に呼ぶ
 void UXGearCCRules::PanelCapDrop(int32 Team)
 {
@@ -1432,12 +1437,22 @@ void UXGearCCRules::PanelCapDrop(int32 Team)
 	for (int32 i = 0; i < GS->Fields.Num(); ++i)
 	{
 		const FXGearCCField& Fo = GS->Fields[i];
-		if (Fo.Kind != 7 || int32(Fo.Team) != Team) { continue; }
+		if (Fo.Kind != 7 || int32(Fo.Team) != Team || PanelEnding(Fo)) { continue; }   // もう終わりの時刻が決まっている板は数えない
 		++N;
 		if (Fo.StartTime < OldT) { OldT = Fo.StartTime; Oldest = i; }
 	}
 	if (N >= Tune::PanelMax && Oldest != INDEX_NONE)
 	{
+		if (GS->Fields[Oldest].FoePct > 100)
+		{
+			// 🔴 Rb 2026-12-28 23:27: 敵も味方も踏める板 = 踏もうとしている人が両チームに居る。その場で消すと、往復 100 ms の手元はまだ在る板を踏んで 5.4〜6.0 m 引き戻された（形 A pc1・7 回中 3 回）。
+			//    終わりの時刻を先に配り、両側の刻みの時計で同じ刻みに終える。0.30 秒 = 新しい 1 枚が踏めるようになる長さ = 踏める板はいつも 3 枚まで
+			GS->Fields[Oldest].EndTime = Now() + Tune::PanelArmSec;
+			GS->ForceNetUpdate();
+			++TunePanelDrops;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 加速パネル: %d 枚目 = いちばん古い 1 枚が %.2f 秒後に消える（新しい 1 枚が踏めるようになるのと同じ時）"), MatchT(), N + 1, Tune::PanelArmSec);
+			return;
+		}
 		UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 加速パネル: %d 枚目 = いちばん古い 1 枚が消えた"), MatchT(), N + 1);
 		RemoveField(Oldest);
 		++TunePanelDrops;
@@ -2647,6 +2662,7 @@ void UXGearCCRules::TickSkills(float Dt)
 		const FXGearCCField& Fd = GS->Fields[i];
 		if (Now() >= Fd.EndTime)
 		{
+			if (Fd.Kind == 7 && Fd.FoePct > 100 && Now() < Fd.EndTime + Ri::SlowRemoveLagSec) { continue; }   // 🔴 Rb 2026-12-28 23:27: 下と同じ = 効きの終わりは刻みの時計・配列から外すのは + 0.5 秒
 			if (Fd.Kind == 8 && Now() < Fd.EndTime + Ri::SlowRemoveLagSec) { continue; }   // 🔴 RI1 段 2（監査 破-2）: 効きの終わり = 終わりの時刻（刻みの OnField）・配列から外すのは + 0.5 秒（先を踏むクライアントの刻みが終わりを跨げる）
 			if (Fd.Kind == 4)
 			{
@@ -2750,7 +2766,7 @@ void UXGearCCRules::TickSkills(float Dt)
 		if (P->RoleIdx == 2 && (RTune & 32) != 0)   // 🔴 docs/78 §5z-15: サポート = 置いてあるチームのパネルの枚数（持ち主の計器）
 		{
 			int32 Np = 0;
-			for (const FXGearCCField& Fp : GS->Fields) { if (Fp.Kind == 7 && int32(Fp.Team) == P->Team) { ++Np; } }
+			for (const FXGearCCField& Fp : GS->Fields) { if (Fp.Kind == 7 && int32(Fp.Team) == P->Team && !PanelEnding(Fp)) { ++Np; } }
 			P->NetSkill.Charges = uint8(Np);
 		}
 		{
