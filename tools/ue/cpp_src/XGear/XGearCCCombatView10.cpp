@@ -136,6 +136,10 @@ void AXGearCCCombatView::X6End()
 }
 
 // 影なしの点の灯（同時に 4 つまで）= 技の光が、まわりの床・船体・壁を本当に照らす。強さは今の太陽に合わせる（昼 1 / 夜 約 0.2 = X5Lamp と同じ決まり）
+// 推進口（機体の真ん中から 前 + ・横 ・上 cm ・半径 ・左右の開き ・船体の原点の高さ。役ごと = 船体の網を真後ろから描いて測った。下見 tools/vfx/x6_look.py の NOZ・BZ と同じ数）
+struct FNoz6 { float X, Y, Z, R, Sep, Bz; };
+static const FNoz6 KNoz6[5] = { { -76.f, 2.5f, -2.5f, 12.5f, 0.f, -34.f }, { -62.f, 0.f, -6.f, 9.5f, 31.f, -23.f }, { -36.f, 0.f, 5.f, 12.f, 0.f, -23.f }, { -12.f, 0.f, 27.f, 12.f, 0.f, -23.f }, { -104.f, 0.f, 22.f, 9.5f, 16.5f, -23.f } };
+
 void AXGearCCCombatView::X6Lamp(uint64 Key, const FVector& Pos, const FLinearColor& Col, float Cd, float RadiusCm, float Spec)
 {
 	UWorld* W = GetWorld();
@@ -377,9 +381,18 @@ void AXGearCCCombatView::X6PawnTick(const AXGearCCPawn* P, FGapPawn& G, bool bVi
 		{
 			if (UMaterialInstanceDynamic* M = X6Draw(LTail, K6(Id, 16), TEXT("X6Tail"), TEXT("X6Tail_N"), FTransform(Yq, Bf), Warm6, Tw - X.BoAt, X.bBo ? 0.f : FMath::Clamp(BoAgo / KTailOut, 0.f, 1.f), P2, bOwn ? 1.f : 0.f, 5.f, 0))
 			{
-				static const FName NEx(TEXT("Ex")), NMv(TEXT("Mv"));
+				static const FName NEx(TEXT("Ex")), NMv(TEXT("Mv")), NNz(TEXT("Nz")), NNd(TEXT("Nd"));
 				M->SetVectorParameterValue(NEx, FLinearColor(float(Ext.X), float(Ext.Y), float(Vp.Z) - X.Fz, X.BoLen));
 				M->SetVectorParameterValue(NMv, FLinearColor(X.BoBend, bOwn ? 1.f : 0.f, 0.f, bOwn ? 1.f : FMath::Pow(Sz, 0.8f)));
+				// 推進口からの噴き（主）: 口は船体に付いている = 船体の向きのまま後ろへ。離れるほど、通ってきた道の向きへ曲がる（材の側）
+				const FNoz6& Nq = KNoz6[FMath::Clamp(P->RoleIdx, 0, 4)];
+				const FTransform Bt = P->Body->GetComponentTransform();
+				const FVector Nw = Bt.TransformPositionNoScale(FVector(-Nq.Y, Nq.X, Nq.Z - Nq.Bz)), Nb = Bt.TransformVectorNoScale(FVector(0.f, -1.f, 0.f)).GetSafeNormal();
+				const FVector Nl = Yq.UnrotateVector(Nw - Bf), Nd = Yq.UnrotateVector(Nb);
+				M->SetVectorParameterValue(NNz, FLinearColor(float(Nl.X), float(Nl.Y), float(Nl.Z), Nq.R));
+				M->SetVectorParameterValue(NNd, FLinearColor(float(Nd.X), float(Nd.Y), float(Nd.Z), Nq.Sep));
+				// 噴きの照り返しを自分の機体の後ろの面へ落とす（自分の画面の自分の機体だけ。ほかの機体には灯を置かない = 灯の数を増やさない・気配を漏らさない）
+				if (bOwn) { const float To = Tw - X.BoAt; X6Lamp(K6(Id, 17), Nw + Nb * 46.f, Warm6, (7.f + 15.f * FMath::Exp(-FMath::Max(To - 0.08f, 0.f) / 0.20f)) * FMath::Clamp(To / 0.05f, 0.f, 1.f) * (X.bBo ? 1.f : FMath::Clamp(1.f - BoAgo / KTailOut, 0.f, 1.f)) * P2, 230.f, 0.3f); }
 			}
 		}
 	}

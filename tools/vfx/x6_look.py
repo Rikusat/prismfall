@@ -198,8 +198,11 @@ def pad(L, ct, t, yaw=0., end=0., hit=None):
     L.d6("X6PadFx", "X6PadFx", ct, yaw=yaw, P=P, col=team)
 
 
-def tail(L, pos, yaw, t, ln=500., end=0., bend=0., own=1):
-    team = WARM; pos = np.array(pos, float); sz = 1. if own else min(max(np.linalg.norm(pos - L.cam) / 800., 1.), 2.4); L.d6("X6Tail", "X6Tail", (pos[0], pos[1], L.floor_z), yaw=yaw, P=dict(P0=t, P1=end, P2=1., P3=float(own)), col=team, Ex=(134., 85., 50., ln), Mv=(bend, float(own), 0., sz ** .8))
+NOZ = ((-76., 2.5, -2.5, 12.5, 0.), (-62., 0., -6., 9.5, 31.), (-36., 0., 5., 12., 0.), (-12., 0., 27., 12., 0.), (-104., 0., 22., 9.5, 16.5))      # 推進口（機体の真ん中から前 +・横・上 cm・半径・左右の開き。役ごと = 船体の網を真後ろから描いて測った。C++ の KNoz6 と同じ数）
+
+
+def tail(L, pos, yaw, t, ln=500., end=0., bend=0., own=1, role=0, nx=0.):
+    q = NOZ[role]; team = WARM; pos = np.array(pos, float); sz = 1. if own else min(max(np.linalg.norm(pos - L.cam) / 800., 1.), 2.4); L.d6("X6Tail", "X6Tail", (pos[0], pos[1], L.floor_z), yaw=yaw, P=dict(P0=t, P1=end, P2=1., P3=float(own)), col=team, Ex=(134., 85., 50., ln), Mv=(bend, float(own), 0., sz ** .8), Nz=(q[0] + nx, q[1], q[2] + pos[2] - L.floor_z, q[3]), Nd=(-1., 0., 0., q[4]))
 
 
 FOE = dict(N06=(650., 180.), N11=(1100., 150.), N25=(2500., 300.), N95=(900., 500.), N08=(4600., 900.), N00=(4600., 900.), NP6=(4600., 900.), NP9=(2600., 400.)); ALY = dict(N08=(800., -300.), N95=(800., -400.))
@@ -245,11 +248,11 @@ def run(w, out, ts=None, cols=2, crop=None, scale=.5, team=RED, save=True):
         elif q == "p4":
             pad(L, me + [float(os.environ.get("X6_FAR", "2600")), -100., 0.], t)
         elif q == "t1":
-            tail(L, me + [18., 0., 0.], 0., t, ln=630. * (1. - np.exp(-t * 12.)), end=max(t - 1.2, 0) / .26)
+            tail(L, me + [18., 0., 0.], 0., t, ln=630. * (1. - np.exp(-t * 12.)), end=max(t - 1.2, 0) / .26, nx=-18.)
         elif q == "t2":
             tail(L, foe, 90., t, ln=630. * (1. - np.exp(-t * 12.)), end=max(t - 1.2, 0) / .26, own=0)
         elif q == "t3":
-            tail(L, aly, 100., t, ln=630. * (1. - np.exp(-t * 12.)), end=max(t - 1.2, 0) / .26, own=0)
+            tail(L, aly, 100., t, ln=630. * (1. - np.exp(-t * 12.)), end=max(t - 1.2, 0) / .26, own=0, role=1)
         elif q == "j0":
             pass
     return L.out(out, cols=cols, crop=tuple(int(round(c * R6)) for c in crop) if crop else None, scale=scale / R6, save=save)
