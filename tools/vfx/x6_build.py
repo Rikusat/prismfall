@@ -1,0 +1,372 @@
+# -*- coding: utf-8 -*-
+"""x6_build — VFX の本作成・1 回目（docs/96 §6.25・Rb 2026-12-28）の網と絵を作る。numpy と scipy だけ・UE の外で走る
+
+使い方:  py -3 -X utf8 tools/vfx/x6_build.py <出す場所> [名前,名前…] [--force] [--check]
+出す物:  <出す場所>/T_X2_<名>.png（絵）・<名>.f32 / <名>.i32（網 = 頂点 18 個の数と三角の番号）・x6_manifest.json
+UE の側:  34_build_cc_vfx6.py が読む（材の式 = x6_shaders.py・下見 = x6_look.py）
+題材:    A 防御崩し（構え → 破甲）/ B ゲートインパクトと制圧 2 倍 / C 加速パネル 味方・敵
+
+省略（docs/52 の 3 つの条件）: ① 鍵 = その組の関数と、このファイルの小さい道具の中身の sha256 ② 省いた後に、出した物そのものの sha256 を帳面と突き合わせる ③ 省いた組は必ず 1 行出す。--force = 全部作り直す
+頂点 18 個 = 位置 3・法線 3・UV0〜UV3（2 つずつ）・色 4（x5_build.py と同じ決まり。色は「画素で読みたい値」を書いておく）
+"""
+import hashlib
+import inspect
+import json
+import math
+import os
+import random
+import sys
+import time
+
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__)).replace("\\", "/")
+sys.path.insert(0, HERE)
+
+
+# ════ 小さい道具 ════
+def fftn(N, beta, seed, lo=1.0, hi=None, ax=1.0, ay=1.0, M=None):
+    """継ぎ目の無い雑音（周波数の側で作る）。平均 0・標準偏差 1。ax・ay = 向きごとの伸び（大きいほど、その向きに短い）"""
+    M = M or N; g = np.random.default_rng(seed); f = np.fft.fft2(g.standard_normal((M, N)))
+    ky = np.fft.fftfreq(M) * M; kx = np.fft.fftfreq(N) * N; k = np.sqrt((kx[None, :] / ax) ** 2 + (ky[:, None] / ay) ** 2)
+    a = np.where(k < lo, 0.0, np.maximum(k, 1e-6) ** (-beta))
+    if hi:
+        a = a * np.exp(-(k / hi) ** 4)
+    r = np.fft.ifft2(f * a).real
+    return (r - r.mean()) / r.std()
+
+
+def flat(a):
+    """0〜1 に均す（順位）"""
+    o = np.argsort(np.argsort(a.ravel(), kind="stable"), kind="stable").astype(np.float64); return (o / (o.size - 1)).reshape(a.shape)
+
+
+def norm(a, lo=2.0, hi=98.0):
+    p, q = np.percentile(a, [lo, hi]); return np.clip((a - p) / (q - p), 0, 1)
+
+
+def smo(a, b, x):
+    t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
+
+
+def lic(n, vx, vy, L=26, h=1.0):
+    """流れに沿って雑音をならす = 煙の細い筋"""
+    from scipy.ndimage import map_coordinates
+    H, W = n.shape; m = np.hypot(vx, vy) + 1e-9; vx = vx / m; vy = vy / m; Y0, X0 = np.mgrid[0:H, 0:W].astype(np.float64); s = n.astype(np.float64).copy(); w = 1.0
+    for d in (1, -1):
+        X, Y = X0.copy(), Y0.copy()
+        for i in range(L):
+            a = map_coordinates(vx, [Y, X], order=1, mode="grid-wrap"); b = map_coordinates(vy, [Y, X], order=1, mode="grid-wrap"); X += d * h * a; Y += d * h * b; k = 0.5 + 0.5 * math.cos(math.pi * (i + 1) / (L + 1)); s += k * map_coordinates(n, [Y, X], order=1, mode="grid-wrap"); w += k
+    return s / w
+
+
+def quant(x):
+    return round(x * 1000) / 1000
+
+
+# ════ 絵 ════
+def g_wsp(out, N=512, seed=61):
+    """煙の絵（上下左右がつながる）: R = もこもこした濃さ / G = 流れに沿う細い筋 / B = ほどける順（0〜1 に均した）/ A = ゆるい大きな濃淡（均した）"""
+    psi = fftn(N, 2.6, seed, lo=1.5, hi=9); gy, gx = np.gradient(psi); k = np.hypot(gx, gy).mean(); vx, vy = 1.0 + .95 * gy / k, -.95 * gx / k      # ならした流れ（U の向き）+ 渦 = 目玉の形の輪を作らない
+    big = fftn(N, 1.9, seed + 1, lo=1.5, hi=40); warp = fftn(N, 2.2, seed + 2, lo=2, hi=14); warq = fftn(N, 2.2, seed + 3, lo=2, hi=14)
+    from scipy.ndimage import map_coordinates
+    Y, X = np.mgrid[0:N, 0:N].astype(np.float64)
+    a = fftn(N, 1.35, seed + 4, lo=3, hi=90); a = map_coordinates(a, [Y + 16 * warp, X + 16 * warq], order=1, mode="grid-wrap"); b = map_coordinates(fftn(N, 1.2, seed + 5, lo=8, hi=130), [Y + 9 * warq, X + 9 * warp], order=1, mode="grid-wrap")
+    bil = np.abs(a) ** .8 * .66 + np.abs(b) ** .8 * .30; bil = norm(bil + .26 * big, 3, 99)      # 明るい塊と暗い筋目 = もこもこ
+    w1 = lic(fftn(N, .55, seed + 6, lo=10, hi=190), vx, vy, 34); w2 = lic(fftn(N, .55, seed + 7, lo=6, hi=90), vx, vy, 46); wis = norm(norm(w1, 40, 99.6) * .65 + norm(w2, 35, 99.5) * .55 + .10 * big, 8, 99.7) ** 1.25
+    er = flat(.9 * bil + .75 * wis + .35 * norm(big) + .25 * norm(b)); return [out.tex("X6Wsp", np.dstack([bil, wis, er, flat(big + .5 * warp)]))]
+
+
+def g_flo(out, W=1024, H=256, seed=33):
+    """流れる光の筋（U の向き = 進む向き・頭が明るく尾が長い・上下左右がつながる）: R = はっきりした筋 / G = 太くやわらかい筋 / B = ほどける順（均した）/ A = 髪の毛ほどの細い筋"""
+    r = np.random.default_rng(seed); Y = (np.arange(H) + .5) / H
+
+    def st(n, lmin, lmax, tmin, tmax, bend, hd=.035, pw=1.5, gam=1.5):
+        im = np.zeros((H, W))
+        for _ in range(n):
+            L = W * np.exp(r.uniform(np.log(lmin), np.log(lmax))); m = int(L); k = np.arange(m) / max(m - 1, 1); q = 1 - k      # k = 0 尾 → 1 頭
+            I = (k ** gam) * np.clip(q / hd, 0, 1) ** .6 * r.uniform(.45, 1.0); t = np.exp(r.uniform(np.log(tmin), np.log(tmax))) * (.25 + .75 * k ** .7)
+            v0 = r.random(); vc = v0 + r.normal(0, bend) * (k - .5) + .4 * bend * np.sin(k * 5 + r.uniform(0, 6.28)); d = Y[:, None] - vc[None, :]; d -= np.round(d); e = np.exp(-np.abs(d / t[None, :]) ** pw) * I[None, :]; ix = (int(r.random() * W) + np.arange(m)) % W; im[:, ix] = 1 - (1 - im[:, ix]) * (1 - np.clip(e, 0, 1))
+        return im
+    a = st(74, .14, .62, .0050, .0150, .012); b = st(26, .30, .85, .022, .062, .014, hd=.10, gam=1.0); c = st(170, .10, .55, .0016, .0036, .014)
+    return [out.tex("X6Flo", np.dstack([np.clip(a, 0, 1), np.clip(b, 0, 1), flat(b + .8 * a + .35 * c + .4 * norm(fftn(W, 1.6, seed + 1, lo=2, hi=40, ax=.25, ay=1., M=H))), np.clip(c, 0, 1)]))]
+
+
+CRK_SPAN = 0.040      # 割れ目の縁までの距離を持つ幅（絵の辺 = 1）。R = 0.5 − 距離 ÷ (2 × これ)
+CRK_W = 0.036         # G = 割れ目の幅の半分 ÷ これ
+
+
+def crack_segs(seed=12, n=5):
+    """割れ目の線: 中心から放射の太い枝 n 本（折れながら外へ）→ 枝分かれ 3 段 → 輪の向きの割れ。(x0, y0, x1, y1, 幅の半分 0, 1, 届く順 0, 1)"""
+    rg = random.Random(seed); S = []; prim = []
+
+    def run(x, y, a, L, w, o, gen, keep=None):
+        s = 0.0; a0 = a; pts = [(x, y, 0.0)]
+        while s < L - 1e-4:
+            st = min(rg.uniform(.020, .052) * (1.0 if gen == 0 else .72), L - s); a = a0 + (a - a0) * .35 + rg.gauss(0, .30 if gen == 0 else .34); x1, y1 = x + math.cos(a) * st, y + math.sin(a) * st; k0, k1 = s / L, (s + st) / L
+            jt = lambda k: w * max(1 - k, 0.0) ** .85 * (1.0 + .34 * math.sin(k * 23 + a0 * 9) * (1 - k))
+            S.append((x, y, x1, y1, jt(k0), jt(k1), o + s / .5, o + (s + st) / .5)); s += st; x, y = x1, y1; pts.append((x, y, s))
+            if gen < 2 and s > .05 and L - s > .05 and rg.random() < (.42, .22)[gen]:
+                run(x, y, a + rg.choice((-1, 1)) * rg.uniform(.55, .95), (L - s) * rg.uniform(.38, .70), w * max(1 - s / L, 0) ** .6 * rg.uniform(.50, .72), o + s / .5, gen + 1)
+        return pts
+    b = rg.random() * 6.283
+    for k in range(n):
+        a = b + 6.2832 * (k + rg.uniform(-.17, .17)) / n; prim.append((a, run(0.0, 0.0, a, rg.uniform(.34, .46), (.0190, .0250)[k % 2] * rg.uniform(.92, 1.08), 0.0, 0)))
+    prim.sort()
+    for k in range(n):      # 輪の向き = 隣り合う 2 本の枝をつなぐ割れ（全部はつながない）
+        P, Q = prim[k][1], prim[(k + 1) % n][1]
+        for rr in (rg.uniform(.085, .125), rg.uniform(.19, .25)):
+            if rg.random() < .45:
+                continue
+            p = min(P, key=lambda q: abs(math.hypot(q[0], q[1]) - rr)); q = min(Q, key=lambda z: abs(math.hypot(z[0], z[1]) - rr * rg.uniform(.85, 1.15))); m = 5; x, y = p[0], p[1]; w = .0070 * (1.25 - rr * 2); go = m if rg.random() < .6 else 3
+            for i in range(go):
+                t = (i + 1) / m; bx = p[0] + (q[0] - p[0]) * t; by = p[1] + (q[1] - p[1]) * t; f = 1 + .16 * math.sin(math.pi * t); j = .010 if i < m - 1 else 0.; x1, y1 = bx * f + rg.uniform(-j, j), by * f + rg.uniform(-j, j); S.append((x, y, x1, y1, w * (1 - .5 * i / m), w * (1 - .5 * (i + 1) / m) * (0.0 if (i == go - 1 and go < m) else 1.0), rr / .5 + .10 + .05 * i, rr / .5 + .15 + .05 * i)); x, y = x1, y1
+    return S, prim
+
+
+def g_crk(out, N=1024, seed=12):
+    """割れ目の絵（中心 = 当たった所・1 枚 = 半径 1 の倍率 2 倍）: R = 割れ目の縁までの距離（0.5 = 縁・大きいほど内側）/ G = そこの幅の半分 / B = 届く順（0 中心 → 1 先）/ A = 髪の毛ほどの細い割れ"""
+    S, _ = crack_segs(seed); ax = (np.arange(N) + .5) / N - .5; best = np.full((N, N), 9.0); G = np.zeros((N, N)); B = np.ones((N, N))
+
+    def splat(q, H=None):
+        x0, y0, x1, y1, w0, w1, o0, o1 = q; m = CRK_SPAN + max(w0, w1); i0, i1 = np.searchsorted(ax, [min(x0, x1) - m, max(x0, x1) + m]); j0, j1 = np.searchsorted(ax, [min(y0, y1) - m, max(y0, y1) + m])
+        if i1 <= i0 or j1 <= j0:
+            return
+        X = ax[None, i0:i1]; Y = ax[j0:j1, None]; dx, dy = x1 - x0, y1 - y0; t = np.clip(((X - x0) * dx + (Y - y0) * dy) / max(dx * dx + dy * dy, 1e-12), 0, 1); d = np.hypot(X - x0 - t * dx, Y - y0 - t * dy); w = w0 + (w1 - w0) * t
+        if H is not None:
+            H[j0:j1, i0:i1] = np.maximum(H[j0:j1, i0:i1], np.exp(-(d / .0011) ** 2) * (w0 + (w1 - w0) * t)); return
+        e = d - w; k = e < best[j0:j1, i0:i1]; best[j0:j1, i0:i1][k] = e[k]; G[j0:j1, i0:i1][k] = w[k]; B[j0:j1, i0:i1][k] = (o0 + (o1 - o0) * t)[k]
+    for q in S:
+        splat(q)
+    X, Y = np.meshgrid(ax, ax); r = np.hypot(X, Y); a = np.arctan2(Y, X); pit = .0400 * (1 + .24 * np.sin(3 * a + 1) + .13 * np.sin(5 * a + 2.3)); e = r - pit; k = e < best; best[k] = e[k]; G[k] = .0340; B[k] = 0.0      # 当たった所のえぐれ
+    rg = random.Random(seed + 5); H = np.zeros((N, N))
+    for _ in range(70):
+        a0 = rg.random() * 6.283; rr = rg.uniform(.02, .36); x, y = rr * math.cos(a0), rr * math.sin(a0); a1 = a0 + rg.gauss(0, 1.0); L = rg.uniform(.03, .10); s = 0; I = rg.uniform(.35, 1.0) * (1 - rr * 1.6)
+        while s < L:
+            st = rg.uniform(.008, .02); a1 += rg.gauss(0, .35); x1, y1 = x + math.cos(a1) * st, y + math.sin(a1) * st; splat((x, y, x1, y1, I * (1 - s / L), I * max(1 - (s + st) / L, 0), 0, 0), H); s += st; x, y = x1, y1
+    j = .0011 * norm(fftn(N, .9, seed + 9, lo=12, hi=220)) * 2 - .0011; best = best + j      # 縁の細かい欠け
+    out.note("割れ目の線", len(S)); return [out.tex("X6Crk", np.dstack([np.clip(.5 - best / (2 * CRK_SPAN), 0, 1), np.clip(G / CRK_W, 0, 1), np.clip(B, 0, 1), np.clip(H, 0, 1)]))]
+
+
+# ════ 網の部品 ════
+class B:
+    """帯と板の束。UV0 = (長さ 0〜1, 幅 0〜1) / UV1 = (番号, 乱数) / UV2 = (種類, 乱数) / UV3 = (乱数, 乱数)。形は全部 材の押し出しが決める（仮の場所を散らす）"""
+
+    def __init__(s, seed):
+        s.V = []; s.T = []; s.r = random.Random(seed)
+
+    def strip(s, kind, k, ns, nw, n=1, box=(200., 200., 100.)):
+        b = len(s.V); q = [quant(s.r.random()) for _ in range(4)]; a0 = 6.283 * k / max(n, 1)
+        for i in range(ns + 1):
+            for j in range(nw + 1):
+                u = i / ns; a = a0 + 2.6 * u; s.V.append([box[0] * math.cos(a), box[1] * math.sin(a), box[2] * (u + .2 * j / nw), 0, 0, 1, u, j / nw, float(k), q[0], float(kind), q[1], q[2], q[3], 1, 1, 1, 1])
+        for i in range(ns):
+            for j in range(nw):
+                p = b + i * (nw + 1) + j; w = p + nw + 1; s.T += [[p, w, w + 1], [p, w + 1, p + 1]]
+
+    def done(s, out, nm):
+        return out.mesh(nm, np.array(s.V, float), np.array(s.T, np.uint32), loose=True)
+
+
+def g_arc(out):
+    """構え: 種類 0 = 主の束（左右 × 3 本）/ 1 = 絡む細い糸（左右 × 8）/ 2 = 丸い火花 30 / 3 = 薄いにじみ（左右 1 枚ずつ）。左右 = 番号の偶奇"""
+    b = B(71)
+    for k in range(2):
+        b.strip(3, k, 40, 6, 2)
+    for k in range(6):
+        b.strip(0, k, 84, 8, 6)
+    for k in range(16):
+        b.strip(1, k, 48, 2, 16)
+    for k in range(30):
+        b.strip(2, k, 1, 1, 30)
+    return [b.done(out, "X6Arc")]
+
+
+def g_lens(out):
+    """砲口のレンズ: 種類 3 = 背景を曲げる円い板 / 0 = 奥行きの違う細い輪 5 / 1 = 内へ巻き込まれる糸 14 / 2 = 芯の点"""
+    b = B(72); b.strip(3, 0, 40, 8, 1)
+    for k in range(5):
+        b.strip(0, k, 96, 2, 5)
+    for k in range(14):
+        b.strip(1, k, 26, 2, 14)
+    b.strip(2, 0, 1, 1, 1); return [b.done(out, "X6Lens")]
+
+
+def g_hit(out):
+    """破甲の当たった瞬間: 種類 0 = 芯の光 / 1 = 丸い火花 34 / 2 = 薄い霧 10 / 3 = 走る細い電光 7"""
+    b = B(73)
+    for k in range(10):
+        b.strip(2, k, 4, 4, 10)
+    b.strip(0, 0, 4, 4, 1)
+    for k in range(7):
+        b.strip(3, k, 18, 2, 7)
+    for k in range(34):
+        b.strip(1, k, 3, 1, 34)
+    return [b.done(out, "X6Hit")]
+
+
+def g_ring(out, NS=128):
+    """圧の壁の入れ物 = 輪の箱（断面 = 四角）。UV0 = (角 0〜1, 断面の角の番号) / UV1 = (外 1・内 0, 上 1・下 0)。中は材が歩いて濃さを足す"""
+    V = []; T = []; C = ((0, 0), (1, 0), (1, 1), (0, 1))
+    for i in range(NS + 1):
+        a = 2 * math.pi * i / NS
+        for j, (o, h) in enumerate(C):
+            r = 300 + 120 * o; V.append([r * math.cos(a), r * math.sin(a), 120 * h, math.cos(a), math.sin(a), 0, i / NS, j / 3, o, h, 0, 0, 0, 0, 1, 1, 1, 1])
+    for i in range(NS):
+        for j in range(4):
+            p, q = i * 4 + j, i * 4 + (j + 1) % 4; T += [[p, p + 4, q + 4], [p, q + 4, q]]
+    return [out.mesh("X6Ring", np.array(V, float), np.array(T, np.uint32))]
+
+
+def g_dust(out):
+    """圧の壁の副: 種類 0 = 低い土ぼこり 60 / 1 = 丸い火花 70 / 2 = 始めに中心へ引かれる短い光 34 / 3 = 上へちぎれる霧の筋 26"""
+    b = B(74)
+    for k in range(60):
+        b.strip(0, k, 3, 3, 60)
+    for k in range(26):
+        b.strip(3, k, 14, 2, 26)
+    for k in range(34):
+        b.strip(2, k, 6, 1, 34)
+    for k in range(70):
+        b.strip(1, k, 2, 1, 70)
+    return [b.done(out, "X6Dust")]
+
+
+def g_cap(out):
+    """制圧 2 倍: 種類 0 = 足元を速く回る短い弧 2（× 重ね 2）/ 1 = 昇る流れ 7 / 2 = 小さい光の粒 22"""
+    b = B(75)
+    for k in range(4):
+        b.strip(0, k, 72, 8, 4)
+    for k in range(7):
+        b.strip(1, k, 34, 3, 7)
+    for k in range(22):
+        b.strip(2, k, 1, 1, 22)
+    return [b.done(out, "X6Cap")]
+
+
+TOOLS = (fftn, flat, norm, smo, lic, quant, B)
+def hull_files():
+    import x5_build as XB
+    return [XB.AIP % n for n, _, _ in XB.HULLS]
+
+
+def g_hull(out):
+    """船体の全面の膜 X6Hull_0〜4（機体の元の glb から = 描かれる機体の面とぴったり同じ形）。位置 = 資産の座標・UV0 = (x, y)・UV1.x = z（ゲームの cm = 資産 × 倍率）・法線と色 = なめらかな法線（押し出しの向き）。面の向きは材が画素で求める
+    前の回の失敗 = 粗い写しの面に描くと、本物の面の内に沈んで白い染みになった"""
+    import x5_build as XB
+    r = []
+    for k, (n, sc, _) in enumerate(XB.HULLS):
+        V, T, N = XB.glb_mesh(XB.AIP % n); u, inv = np.unique(np.round(V, 4), axis=0, return_inverse=True); T = inv.reshape(-1)[T]; A = np.cross(u[T[:, 1]] - u[T[:, 0]], u[T[:, 2]] - u[T[:, 0]]); ln = np.linalg.norm(A, axis=1); ok = ln > 2e-3; T = T[ok]; A = A[ok]; sg = np.sign((A * N[ok]).sum(1)); A = A * sg[:, None]
+        S = np.zeros_like(u)
+        for c in range(3):
+            np.add.at(S, T[:, c], A)
+        S /= np.maximum(np.linalg.norm(S, axis=1), 1e-9)[:, None]; F = np.zeros((len(u), 18), np.float32); F[:, 0:3] = u; F[:, 3:6] = S; F[:, 6:8] = u[:, :2] * sc; F[:, 8] = u[:, 2] * sc; F[:, 14:17] = S * .5 + .5; F[:, 17] = 1.; T = np.where(sg[:, None] > 0, T[:, [0, 2, 1]], T); r.append(out.mesh("X6Hull_%d" % k, F, T)); out.note("X6Hull_%d" % k, "%s 三角 %d（捨てた %d）" % (n, len(T), int((~ok).sum())))
+    return r
+
+
+GROUPS = dict(wsp=(g_wsp, ["T:X6Wsp"], ()), flo=(g_flo, ["T:X6Flo"], ()), crk=(g_crk, ["T:X6Crk"], (crack_segs,)), arc=(g_arc, ["X6Arc"], ()), lens=(g_lens, ["X6Lens"], ()), hit=(g_hit, ["X6Hit"], ()), ring=(g_ring, ["X6Ring"], ()), dust=(g_dust, ["X6Dust"], ()), cap=(g_cap, ["X6Cap"], ()), hull=(g_hull, ["X6Hull_%d" % k for k in range(5)], (), hull_files))
+
+
+# ════ 出す・確かめる ════
+def sha(p):
+    return hashlib.sha256(open(p, "rb").read()).hexdigest()
+
+
+class Out:
+    def __init__(s, d):
+        s.d = d; s.st = {}
+
+    def note(s, k, v):
+        s.st[k] = v
+
+    def tex(s, nm, a):
+        from PIL import Image
+        p = "%s/T_X2_%s.png" % (s.d, nm); Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype(np.uint8), "RGBA").save(p); return ("T:" + nm, os.path.basename(p), sha(p), "%d×%d" % (a.shape[1], a.shape[0]))
+
+    def mesh(s, nm, V, T, loose=False):
+        """🔴 面積 0 の三角は UE の網作りが捨てる。loose = 形を材の押し出しが決める網 = 仮の場所を散らして面積を持たせる"""
+        V = np.array(V, np.float32).reshape(-1, 18); T = np.array(T, np.uint32).reshape(-1)
+        if not np.isfinite(V).all() or T.max() >= len(V):
+            raise SystemExit("🔴 %s: 数でない値か、範囲の外の番号" % nm)
+
+        def zero():
+            P = V[T.reshape(-1, 3), :3].astype(np.float64); return np.linalg.norm(np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]), axis=1) <= 1e-3
+        z = int(zero().sum())
+        if loose and z:
+            i = np.unique(T.reshape(-1, 3)[zero()]); V[i, :3] += np.random.default_rng(3).uniform(-18, 18, (len(i), 3)).astype(np.float32)
+        if zero().any():
+            raise SystemExit("🔴 %s: 面積 0 の三角が %d" % (nm, int(zero().sum())))
+        c = np.clip(V[:, 14:17], 0, 1); V[:, 14:17] = np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)
+        V.tofile("%s/%s.f32" % (s.d, nm)); T.astype(np.int32).tofile("%s/%s.i32" % (s.d, nm)); h = hashlib.sha256(V.tobytes() + T.astype(np.int32).tobytes()).hexdigest(); return (nm, nm + ".f32", h, "頂点 %d・三角 %d" % (len(V), len(T) // 3))
+
+
+def key_of(g):
+    h = hashlib.sha256()
+    for f in TOOLS + (Out.tex, Out.mesh, GROUPS[g][0]) + GROUPS[g][2]:
+        h.update(inspect.getsource(f).encode("utf-8"))
+    for p in (GROUPS[g][3]() if len(GROUPS[g]) > 3 else ()):      # 読む元の物（glb）も鍵に入れる
+        h.update(sha(p).encode())
+    h.update(repr((CRK_SPAN, CRK_W)).encode()); h.update(g.encode()); return h.hexdigest()
+
+
+def verify(d, r):
+    """出した物そのものを読み直して、帳面の sha と比べる"""
+    for nm, fn, h, _ in r["out"]:
+        p = "%s/%s" % (d, fn)
+        if not os.path.exists(p):
+            return "無い: " + fn
+        if nm[:2] == "T:":
+            g = sha(p)
+        else:
+            q = "%s/%s.i32" % (d, nm)
+            if not os.path.exists(q):
+                return "無い: " + nm + ".i32"
+            g = hashlib.sha256(open(p, "rb").read() + open(q, "rb").read()).hexdigest()
+        if g != h:
+            return "中身が違う: " + fn
+    return ""
+
+
+def work(a):
+    g, d = a; t = time.time(); o = Out(d); r = GROUPS[g][0](o)
+    if [x[0] for x in r] != GROUPS[g][1]:
+        raise SystemExit("🔴 %s: 出した物の一覧が表と違う %s" % (g, [x[0] for x in r]))
+    return g, dict(key=key_of(g), out=[list(x) for x in r], stat=o.st, sec=round(time.time() - t, 1))
+
+
+def build(d, want=None, force=False):
+    os.makedirs(d, exist_ok=True); mf = d + "/x6_manifest.json"; man = json.load(open(mf, encoding="utf-8")) if os.path.exists(mf) else {}; todo = []; names = set(want or [])
+    for g in [g for g in man if g not in GROUPS]:
+        print("帳面から外す %s（表に無い組）" % g); del man[g]
+    for g, q in GROUPS.items():
+        outs = q[1]
+        if names and not (g in names or names & {x.split(":")[-1] for x in outs}):
+            continue
+        why = "--force" if force else ("帳面に無い" if g not in man else ("鍵が違う（元が変わった）" if man[g]["key"] != key_of(g) else verify(d, man[g])))
+        if why:
+            print("作る %-6s（%s）" % (g, why)); todo.append(g)
+        else:
+            print("省く %-6s（鍵が同じ・出した物 %d 個の中身も帳面と同じ）" % (g, len(man[g]["out"])))
+    if todo:
+        from concurrent.futures import ProcessPoolExecutor
+        with ProcessPoolExecutor(max_workers=min(len(todo), 6)) as ex:
+            for g, r in ex.map(work, [(g, d) for g in todo]):
+                man[g] = r; print("%-6s %5.1f 秒 ｜ %s %s" % (g, r["sec"], " / ".join("%s %s" % (x[0], x[3]) for x in r["out"]), r["stat"] or ""))
+    json.dump(man, open(mf, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    bad = [(g, verify(d, man[g])) for g in man if verify(d, man[g])]
+    if bad:
+        print("🔴 出した物が帳面と合わない:", bad); return 1
+    print("✅ X6 の網と絵: 作った %d 組・全部で %d 組" % (len(todo), len(man))); return 0
+
+
+def load_mesh(d, nm):
+    return np.fromfile("%s/%s.f32" % (d, nm), np.float32).reshape(-1, 18), np.fromfile("%s/%s.i32" % (d, nm), np.int32)
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8"); a = [x for x in sys.argv[1:] if not x.startswith("--")]
+    if not a:
+        raise SystemExit(__doc__)
+    if "--check" in sys.argv:
+        m = json.load(open(a[0] + "/x6_manifest.json", encoding="utf-8")); b = [(g, verify(a[0], m[g])) for g in m if verify(a[0], m[g])]; k = [g for g in m if g not in GROUPS or m[g]["key"] != key_of(g)] + [g for g in GROUPS if g not in m]; print("🔴 %s" % b if b else "✅ %d 組とも帳面と同じ" % len(m), "・元が変わった組 %s" % k if k else ""); raise SystemExit(1 if b or k else 0)
+    raise SystemExit(build(a[0], a[1].split(",") if len(a) > 1 else None, "--force" in sys.argv))
