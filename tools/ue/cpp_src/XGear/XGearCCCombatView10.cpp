@@ -35,7 +35,7 @@ namespace
 		TEXT("CC VFX の本作成・1 回目（Rb 2026-12-28・docs/96 §6.24）: 防御崩し（構えと破甲）・ゲートインパクトと制圧 2 倍・加速パネルと加速の尾。1 = 新しい見え（既定）/ 0 = 前の回（外しの回）の見え。規則・当たり・範囲・長さ・音は変わらない"), ECVF_Default);
 	int32 GX6Skip = 0;
 	FAutoConsoleVariableRef CVarX6Skip(TEXT("xgear.CCFxR1Skip"), GX6Skip,
-		TEXT("CC VFX の本作成・1 回目（開発の版だけ・重さと画素の切り分け用）: 描かない層のビット。1 構えの弧 / 2 構えの床の光 / 4 構えの船体の照り返し / 8 砲口のレンズ / 16 破甲の割れ目 / 32 破甲の当たり / 64 破甲の床の光 / 128 衝撃の壁 / 256 衝撃の床 / 512 衝撃のほこり / 1024 制圧の弧 / 2048 制圧の床 / 4096 パネルの装置 / 8192 パネルの床の光 / 16384 パネルの膜と柱 / 32768 加速の尾 / 65536 灯 / 131072 初めて見た機体の写し（陰性対照）"), ECVF_Cheat);
+		TEXT("CC VFX の本作成・1 回目（開発の版だけ・重さと画素の切り分け用）: 描かない層のビット。1 構えの弧 / 2 構えの床の光 / 4 構えの船体の照り返し / 8 砲口のレンズ / 16 破甲の割れ目 / 32 破甲の当たり / 64 破甲の床の光 / 128 衝撃の壁 / 256 衝撃の床 / 512 衝撃のほこり / 1024 制圧の弧 / 2048 制圧の床 / 4096 パネルの装置 / 8192 パネルの床の光 / 16384 パネルの膜と柱 / 32768 加速の尾 / 65536 灯 / 131072 初めて見た機体の写し（陰性対照） / 1048576 = 描く層は減らさず、衝撃の床の当てはめを記録する"), ECVF_Cheat);
 #else
 	const int32 GFxR1 = 1, GX6Skip = 0;   // [配る版で閉じた口] xgear.CCFxR1
 #endif
@@ -245,6 +245,22 @@ void AXGearCCCombatView::X6First(const AXGearCCPawn* P, FX6Pawn& X, const FX6Paw
 	if (S6 & 8) { X.bBk = true; X.BkAt = Tw - 1.f; X6Center(P, X, Tw, P->Hull ? FVector(P->Hull->GetScaledBoxExtent()) : FVector(134.f, 85.f, 36.f)); }
 }
 
+// 足元の床の高さと傾き（1 フレームに 1 回だけ測る。構え・破甲・加速・制圧 2 倍が同じ値を使う）
+void AXGearCCCombatView::X6Floor(FX6Pawn& X, const FVector& Vp, float HalfZ, float Dt)
+{
+	if (X.FzFr == GFrameCounter) { return; }
+	const bool bNew = !X.bFz || X.FzFr + 3 < GFrameCounter;                                                  // しばらく測っていない = なめらかにつながない
+	X.FzFr = GFrameCounter;
+	FCollisionObjectQueryParams Obj; Obj.AddObjectTypesToQuery(ECC_WorldStatic);
+	FHitResult H;
+	const bool bHit = GetWorld()->LineTraceSingleByObjectType(H, Vp + FVector(0.f, 0.f, 60.f), Vp - FVector(0.f, 0.f, 420.f), Obj, FCollisionQueryParams(SCENE_QUERY_STAT(XGearCCX6Floor), false));
+	const float Fz = bHit ? float(H.ImpactPoint.Z) : float(Vp.Z) - HalfZ - 20.f;                             // 床から 3.5 m より高い所を飛んでいる = 機体のすぐ下に付ける
+	const FVector Fn = (bHit && H.ImpactNormal.Z > 0.5f) ? FVector(H.ImpactNormal) : FVector::UpVector;
+	if (bNew || FMath::Abs(Fz - X.Fz) > 90.f) { X.Fz = Fz; X.Fn = Fn; }
+	else { const float A = 1.f - FMath::Exp(-Dt * 26.f); X.Fz = FMath::Lerp(X.Fz, Fz, A); X.Fn = FMath::Lerp(X.Fn, Fn, A).GetSafeNormal(); }
+	X.bFz = true;
+}
+
 // ════ 機体ごと（TickGap の機体の回りから、毎フレーム）: A 構え → 破甲 ／ C 加速の尾 ════
 void AXGearCCCombatView::X6PawnTick(const AXGearCCPawn* P, FGapPawn& G, bool bVis, bool bOwn, float Tw, const FVector& CamP, const FRotator& CamR, int32 LocalTeam)
 {
@@ -271,16 +287,7 @@ void AXGearCCCombatView::X6PawnTick(const AXGearCCPawn* P, FGapPawn& G, bool bVi
 	// 足元の床（毎フレーム測る = TickGap の 0.15 秒ごとの値では、坂を走る時に印が段になって跳ぶ）
 	const FVector Vp = P->GetActorLocation() + X5VisOff(P);
 	const float Dt = FMath::Clamp(float(GetWorld()->GetDeltaSeconds()), 0.f, 0.1f);
-	{
-		FCollisionObjectQueryParams Obj; Obj.AddObjectTypesToQuery(ECC_WorldStatic);
-		FHitResult H;
-		const bool bHit = GetWorld()->LineTraceSingleByObjectType(H, Vp + FVector(0.f, 0.f, 60.f), Vp - FVector(0.f, 0.f, 420.f), Obj, FCollisionQueryParams(SCENE_QUERY_STAT(XGearCCX6Floor), false));
-		const float Fz = bHit ? float(H.ImpactPoint.Z) : float(Vp.Z - Ext.Z) - 20.f;                          // 床から 3.5 m より高い所を飛んでいる = 機体のすぐ下に付ける
-		const FVector Fn = (bHit && H.ImpactNormal.Z > 0.5f) ? FVector(H.ImpactNormal) : FVector::UpVector;
-		if (!X.bFz || FMath::Abs(Fz - X.Fz) > 90.f) { X.Fz = Fz; X.Fn = Fn; }
-		else { const float A = 1.f - FMath::Exp(-Dt * 26.f); X.Fz = FMath::Lerp(X.Fz, Fz, A); X.Fn = FMath::Lerp(X.Fn, Fn, A).GetSafeNormal(); }
-		X.bFz = true;
-	}
+	X6Floor(X, Vp, float(Ext.Z), Dt);
 	const FQuat Tilt = FQuat::FindBetweenNormals(FVector::UpVector, X.Fn);
 	const FVector Bf(Vp.X, Vp.Y, X.Fz);
 	const uint32 Id = P->GetUniqueID();
@@ -383,15 +390,16 @@ void AXGearCCCombatView::X6CapDraw(const AXGearCCPawn* P, FGapPawn& G, bool bOwn
 {
 	if (!P) { return; }
 	const FVector Ext = P->Hull ? FVector(P->Hull->GetScaledBoxExtent()) : FVector(134.f, 85.f, 36.f), Vp = P->GetActorLocation() + X5VisOff(P);
-	const bool bFl = G.bFloor && float(Vp.Z) - G.FloorZ < 300.f;
-	const FVector B(Vp.X, Vp.Y, bFl ? G.FloorZ : float(Vp.Z - Ext.Z) - 14.f);
+	FX6Pawn& X = G.X6;
+	X6Floor(X, Vp, float(Ext.Z), FMath::Clamp(float(GetWorld()->GetDeltaSeconds()), 0.f, 0.1f));
+	const FVector B(Vp.X, Vp.Y, X.Fz);
 	const float Rh = FMath::Max(float(Ext.X), float(Ext.Y)), Sz = bOwn ? 1.f : Far6(CamP, B), Own = bOwn ? 1.f : 0.f;
 	const float P2 = FMath::Clamp(Rem / 0.18f, 0.f, 1.f);                     // 終わりの 0.18 秒で消える
-	const FQuat Yq = FRotator(0.f, float(GetTypeHash(P->NameTag) % 360u), 0.f).Quaternion();   // 名札ごとに回り始めをずらす（全員がそろって回らない。分身は同じ名札 = 本物と同じ）
+	const FQuat Yq = FQuat::FindBetweenNormals(FVector::UpVector, X.Fn) * FRotator(0.f, float(GetTypeHash(P->NameTag) % 360u), 0.f).Quaternion();   // 床の傾きに沿う ・ 名札ごとに回り始めをずらす（全員がそろって回らない。分身は同じ名札 = 本物と同じ）
 	const FLinearColor Ex(float(Ext.X), float(Ext.Y), float(Ext.Z), Rh * (bOwn ? 1.06f : 1.30f)), Mv(0.f, 0.f, 0.f, FMath::Pow(Sz, 0.8f));
 	static const FName NEx(TEXT("Ex")), NMv(TEXT("Mv")), NHf(TEXT("Hf"));
 	const uint32 Id = P->GetUniqueID();
-	if (UMaterialInstanceDynamic* M = X6Draw(LCapFl, K6(Id, 32), TEXT("X5Quad"), TEXT("X6CapFloor_N"), FTransform(Yq, B + FVector(0.f, 0.f, 1.3f), FVector(3.2f, 3.2f, 1.f)), Tc, Age, Bl, P2, Own, 1.f, -2)) { M->SetVectorParameterValue(NEx, Ex); M->SetScalarParameterValue(NHf, 320.f); }
+	if (UMaterialInstanceDynamic* M = X6Draw(LCapFl, K6(Id, 32), TEXT("X5Quad"), TEXT("X6CapFloor_N"), FTransform(Yq, B + X.Fn * 1.3f, FVector(3.2f, 3.2f, 1.f)), Tc, Age, Bl, P2, Own, 1.f, -2)) { M->SetVectorParameterValue(NEx, Ex); M->SetScalarParameterValue(NHf, 320.f); }
 	if (UMaterialInstanceDynamic* M = X6Draw(LCap, K6(Id, 33), TEXT("X6Cap"), TEXT("X6Cap_N"), FTransform(Yq, B), Tc, Age, Bl, P2, Own, 2.2f, 0)) { M->SetVectorParameterValue(NEx, Ex); M->SetVectorParameterValue(NMv, Mv); }
 	if (!bOwn) { if (UMaterialInstanceDynamic* M = X6Film(LRim, P, 34, TEXT("X6ArcRim_N"), Tc, Age, 0.f, 0.55f * Bl * P2, Own, -1)) { M->SetVectorParameterValue(NEx, Ex); M->SetVectorParameterValue(NMv, Mv); } }
 }
@@ -414,6 +422,42 @@ static void X6Plane(UWorld* W, const FVector& Ct, float YawDeg, float HalfL, flo
 	}
 	if (FMath::Abs(Z[0] + Z[1] - 2.f * OutZ) > 12.f || FMath::Abs(Z[2] + Z[3] - 2.f * OutZ) > 12.f) { return; }   // 段・折れ目 = 平らな面でない
 	OutN = Yr.RotateVector(FVector(-(Z[0] - Z[1]) / (1.6f * HalfL), -(Z[2] - Z[3]) / (1.6f * HalfW), 1.f)).GetSafeNormal();
+}
+
+// 広い輪（ゲートインパクト = 半径 14 m）の床の面: 近い面を元に、半径 4.5 m と 9 m の 16 か所の床を拾って傾きを当てはめる（段・縁・物の上は外す）。Dev = 当てはめた面から床までのずれの最小・最大 cm（半径 4.5・9・14 m の 24 か所のうち拾えた所）。見えだけ
+static int32 X6PlaneWide(UWorld* W, const FVector& Ct, float& OutZ, FVector& OutN, float Dev[2])
+{
+	X6Plane(W, Ct, 0.f, 300.f, 300.f, OutZ, OutN);
+	FCollisionObjectQueryParams Obj; Obj.AddObjectTypesToQuery(ECC_WorldStatic);
+	const FCollisionQueryParams Qp(SCENE_QUERY_STAT(XGearCCX6PlaneW), false);
+	FVector P[24]; bool bHit[24];
+	static const float Rr[3] = { 450.f, 900.f, 1400.f };
+	const FVector C(Ct.X, Ct.Y, OutZ);
+	for (int32 k = 0; k < 24; ++k)
+	{
+		const float A = 2.f * PI * float(k % 8) / 8.f + 0.2f * float(k / 8);
+		const float X = FMath::Cos(A) * Rr[k / 8], Y = FMath::Sin(A) * Rr[k / 8], Zp = -(OutN.X * X + OutN.Y * Y) / FMath::Max(OutN.Z, 0.2f);
+		FHitResult H; const FVector Q = C + FVector(X, Y, Zp);
+		bHit[k] = W->LineTraceSingleByObjectType(H, Q + FVector(0.f, 0.f, 80.f), Q - FVector(0.f, 0.f, 120.f), Obj, Qp) && H.ImpactNormal.Z > 0.75f;
+		P[k] = bHit[k] ? FVector(X, Y, float(H.ImpactPoint.Z) - OutZ) : FVector::ZeroVector;
+	}
+	for (int32 It = 0; It < 2; ++It)
+	{
+		double Sxx = 0, Sxy = 0, Syy = 0, Sxz = 0, Syz = 0; int32 Nn = 0;
+		for (int32 k = 0; k < 16; ++k)
+		{
+			if (!bHit[k]) { continue; }
+			const double E = P[k].Z + (OutN.X * P[k].X + OutN.Y * P[k].Y) / FMath::Max(double(OutN.Z), 0.2);
+			if (FMath::Abs(E) > (It == 0 ? 14.0 + 0.045 * P[k].Size2D() : 9.0 + 0.012 * P[k].Size2D())) { continue; }
+			Sxx += P[k].X * P[k].X; Sxy += P[k].X * P[k].Y; Syy += P[k].Y * P[k].Y; Sxz += P[k].X * P[k].Z; Syz += P[k].Y * P[k].Z; ++Nn;
+		}
+		const double Dt = Sxx * Syy - Sxy * Sxy;
+		if (Nn < 6 || Dt < 1.0) { break; }                                             // 拾えた所が少ない = 近い面のまま
+		OutN = FVector(-(Sxz * Syy - Syz * Sxy) / Dt, -(Syz * Sxx - Sxz * Sxy) / Dt, 1.0).GetSafeNormal();
+	}
+	int32 Nh = 0; Dev[0] = 0.f; Dev[1] = 0.f;
+	for (int32 k = 0; k < 24; ++k) { if (!bHit[k]) { continue; } const float E = float(P[k].Z + (OutN.X * P[k].X + OutN.Y * P[k].Y) / FMath::Max(double(OutN.Z), 0.2)); Dev[0] = FMath::Min(Dev[0], E); Dev[1] = FMath::Max(Dev[1], E); ++Nh; }
+	return Nh;
 }
 
 // ════ 毎フレーム: 先に用意 / B 衝撃 / C パネル / 計器 ════
@@ -458,9 +502,12 @@ void AXGearCCCombatView::TickX6()
 				FX6Gate Q; Q.Fk = Fk; Q.Id = X6Seq++; Q.Team = int32(Fd.Team); Q.R = Fd.R * 100.f;
 				const float El = Skill::ImpactFxSec - (Fd.EndTime - NowS);
 				Q.T0 = (El > 0.25f) ? Tw - El : Tw;                                     // 届くのが少し遅れても、始めのコマ（引かれる → 立ち上がる）から見せる
-				float Fz = 0.f; FVector Fn;
-				X6Plane(W, FVector(Fd.Pos), 0.f, 300.f, 300.f, Fz, Fn);
+				float Fz = 0.f, Dev[2]; FVector Fn;
+				[[maybe_unused]] const int32 Nf = X6PlaneWide(W, FVector(Fd.Pos), Fz, Fn, Dev);
 				Q.Ct = FVector(Fd.Pos.X, Fd.Pos.Y, Fz); Q.Fn = Fn;
+#if XGEAR_WITH_PROBE
+				if ((GX6Skip & (1 << 20)) != 0) { UE_LOG(LogTemp, Warning, TEXT("[CC-X6] 衝撃の床 (%.0f, %.0f, %.0f): 傾き %.2f° ・ 面からのずれ %.0f 〜 %.0f cm ・ 拾えた所 %d / 24"), Q.Ct.X, Q.Ct.Y, Q.Ct.Z, FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(float(Fn.Z), -1.f, 1.f))), Dev[0], Dev[1], Nf); }
+#endif
 				Q.bOwn = Me && Me->Team == Q.Team && Me->RoleIdx == 0 && FVector::DistSquared2D(Me->GetActorLocation(), Q.Ct) < FMath::Square(250.f);
 				X6Gates.Add(Q);
 				++NX6Ev[0];

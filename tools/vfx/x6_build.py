@@ -247,14 +247,14 @@ def g_dust(out):
 
 
 def g_cap(out):
-    """制圧 2 倍: 種類 0 = 足元を速く回る短い弧の胴 2 / 3 = 弧に絡んで真ん中で交差する細い糸 5 × 2 / 1 = 昇る流れ 8 / 2 = 小さい光の粒 22"""
+    """制圧 2 倍: 種類 0 = 足元を速く回る短い弧の胴 2 / 3 = 弧に絡んで真ん中で交差する細い糸 5 × 2 / 1 = 弧が通った跡から立ち昇る光の幕 2 / 2 = 小さい光の粒 22"""
     b = B(75)
     for k in range(2):
         b.strip(0, k, 60, 6, 2)
     for k in range(10):
         b.strip(3, k, 48, 2, 10)
-    for k in range(8):
-        b.strip(1, k, 36, 3, 8)
+    for k in range(2):
+        b.strip(1, k, 64, 10, 2)
     for k in range(22):
         b.strip(2, k, 1, 1, 22)
     return [b.done(out, "X6Cap")]

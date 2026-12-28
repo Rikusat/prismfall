@@ -290,6 +290,7 @@ private:
 	// 🔴 VFX の本作成・1 回目（X6・Rb 2026-12-28・docs/96 §6.22〜§6.25・XGearCCCombatView10.cpp・口 xgear.CCFxR1）: 防御崩し（構え → 破甲）/ ゲートインパクトの衝撃と制圧 2 倍 / 加速パネルと加速の尾。器は前の見え（X2・X5）と別 = 前の見えに影響しない
 	struct FX6Pawn   // 機体ごとの控え（手元だけ）。旗は透明の間も進める
 	{
+		uint64 FzFr = 0;                                                                          // 足元の床を最後に測ったフレーム
 		bool bSt = false, bBk = false, bBo = false, bFz = false, bCtr = false;                    // 構え・破甲・加速の旗 / 足元の床を測った / 割れ目の真ん中を見えた当たりから決めた
 		float StAt = -9.f, StEnd = -9.f, BkAt = -9.f, BkEnd = -9.f, BoAt = -9.f, BoEnd = -9.f;    // 始まりと終わりを見た時刻
 		FVector HitL = FVector::ZeroVector, HitN = FVector::ForwardVector; float Seed = 0.f;      // 割れ目の真ん中と面の向き（船体の絵の部品の軸・cm）
@@ -321,6 +322,7 @@ private:
 	void X6Center(const AXGearCCPawn* P, FX6Pawn& X, float Tw, const FVector& Ext);
 	void X6First(const AXGearCCPawn* P, FX6Pawn& X, const FX6Pawn* Src, float Tw);                 // 初めて見た機体（影分身 = 本物の控えを丸ごと写す）
 	void X6PawnTick(const AXGearCCPawn* P, FGapPawn& G, bool bVis, bool bOwn, float Tw, const FVector& CamP, const FRotator& CamR, int32 LocalTeam);
+	void X6Floor(FX6Pawn& X, const FVector& Vp, float HalfZ, float Dt);                            // 足元の床の高さと傾き（1 フレームに 1 回）
 	void X6CapDraw(const AXGearCCPawn* P, FGapPawn& G, bool bOwn, float Tw, float Age, float Rem, float Bl, const FLinearColor& Tc, const FVector& CamP);
 	void TickX6();
 	int32 NTn3[3] = { 0, 0, 0 };   // 🔴 tune3: 描いた回り（0 = ドームの新しい見え / 1 = 加速パネル 案 A / 2 = 案 B）= 証人
