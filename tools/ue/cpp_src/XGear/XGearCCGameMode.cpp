@@ -2103,6 +2103,9 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 		TArray<FString> Fd;
 		What.ParseIntoArray(Fd, TEXT(":"), true);
 		AXGearCCPawn* Mv = (Fd.Num() >= 2 && Fd[1] == TEXT("ally")) ? Ally : Foe;
+#if !UE_BUILD_SHIPPING   // 本作成 1 回目の重さの場面: xy:<番号>:… = 自機のほかの機体の <番号> 番目（0 から・本物だけ）を置く（全機を 1 か所へ集めて、構え・パネル・衝撃を同時に出す）
+		if (Fd.Num() >= 2 && Fd[1].IsNumeric()) { int32 Ix = FCString::Atoi(*Fd[1]); Mv = nullptr; for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It) { if (!It->bIsDecoy && *It != Me && Ix-- == 0) { Mv = *It; break; } } }
+#endif
 		if (Mv && Fd.Num() >= 4)
 		{
 			if (Rules) { Rules->RigRevive(Mv); }
