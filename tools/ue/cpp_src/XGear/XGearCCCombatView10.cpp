@@ -43,6 +43,7 @@ namespace
 	float E3(float t) { t = FMath::Clamp(t, 0.f, 1.f); const float u = 1.f - t; return 1.f - u * u * u; }
 	uint64 K6(uint32 Obj, uint32 Layer, uint32 Kind = 0x5A) { return (uint64(Kind) << 56) | (uint64(Obj & 0xFFFFFF) << 8) | uint64(Layer & 0xFF); }   // X6 の器の鍵（0x5A 機体・0x5B パネル・0x5C 衝撃・0x5D 先に用意）
 	const FLinearColor Vio6(0.42f, 0.16f, 1.f, 1.f);   // 防御崩しの紫（前の見えと同じ色）
+	const FLinearColor Warm6(1.f, 0.74f, 0.44f, 1.f);   // 🔴 加速パネルと加速の尾 = 温かい白 1 つ（Rb 2026-12-28 23:27「外縁などへのチーム色の付与は不要」= だれの物でも・だれが見ても同じ。tools/vfx/x6_look.py の WARM と同じ数）
 	const float KRelSec = 0.16f;    // 構えが撃って解けた時の、ほどけて消える長さ 秒
 	const float KCloseSec = 0.45f;  // 割れ目が閉じる長さ 秒（破甲の 4 秒の終わりの内側 = 見えている長さは規則のまま）
 	const float KTailJump = 9000.f;   // この速さ（cm/秒）を越えた動き = 置き直し・瞬間移動 = 尾を曲げない（跳ぶ前の居場所も使わない）
@@ -359,11 +360,10 @@ void AXGearCCCombatView::X6PawnTick(const AXGearCCPawn* P, FGapPawn& G, bool bVi
 			}
 			X.BoBend = FMath::Lerp(X.BoBend, FMath::Clamp(Bend, -0.45f * X.BoLen, 0.45f * X.BoLen), 1.f - FMath::Exp(-Dt * 9.f));
 		}
-		const FLinearColor Tc0 = XGearCCCfg::TeamColor(P->Team, LocalTeam), Tc(Tc0.R, Tc0.G, Tc0.B, 1.f);
 		const float P2 = FMath::SmoothStep(3.5f, 7.f, Sp) * (bOwn ? 0.85f : 1.f);
 		if (P2 > 0.01f)
 		{
-			if (UMaterialInstanceDynamic* M = X6Draw(LTail, K6(Id, 16), TEXT("X6Tail"), TEXT("X6Tail_N"), FTransform(Yq, Bf), Tc, Tw - X.BoAt, X.bBo ? 0.f : FMath::Clamp(BoAgo / KTailOut, 0.f, 1.f), P2, bOwn ? 1.f : 0.f, 5.f, 0))
+			if (UMaterialInstanceDynamic* M = X6Draw(LTail, K6(Id, 16), TEXT("X6Tail"), TEXT("X6Tail_N"), FTransform(Yq, Bf), Warm6, Tw - X.BoAt, X.bBo ? 0.f : FMath::Clamp(BoAgo / KTailOut, 0.f, 1.f), P2, bOwn ? 1.f : 0.f, 5.f, 0))
 			{
 				static const FName NEx(TEXT("Ex")), NMv(TEXT("Mv"));
 				M->SetVectorParameterValue(NEx, FLinearColor(float(Ext.X), float(Ext.Y), float(Vp.Z) - X.Fz, X.BoLen));
@@ -466,7 +466,7 @@ void AXGearCCCombatView::TickX6()
 				if (!Pd)
 				{
 					Pd = &X6Pads.Add(Fk);
-					Pd->Id = X6Seq++; Pd->Team = int32(Fd.Team); Pd->Yaw = Fd.Yaw; Pd->SeenTw = Tw; Pd->HalfL = Fd.Len * 50.f; Pd->HalfW = Fd.R * 100.f;
+					Pd->Id = X6Seq++; Pd->Yaw = Fd.Yaw; Pd->SeenTw = Tw; Pd->HalfL = Fd.Len * 50.f; Pd->HalfW = Fd.R * 100.f;
 					const float T0 = NowS - Fd.StartTime;
 					Pd->Lag = (T0 > 0.f && T0 < 0.30f) ? T0 : 0.f;                       // 届いた時にもう始まっていた分 = 0.30 秒かけて追い付く（開く動きを頭から見せて、効き始めの見えは規則に合わせる）
 					float Fz = 0.f; FVector Fn;
@@ -496,7 +496,7 @@ void AXGearCCCombatView::TickX6()
 			if (UMaterialInstanceDynamic* M = X6Draw(LDust, K6(Q.Id, 3, 0x5C), TEXT("X6Dust"), TEXT("X6Dust_N"), FTransform(Rq, Q.Ct), Tc, Age, 0.f, 1.f, Own, 8.5f, 1)) { M->SetVectorParameterValue(NEx, Ex); }
 			X6Lamp(K6(Q.Id, 4, 0x5C), Q.Ct + FVector(0.f, 0.f, 90.f), Tc, 110.f * FMath::Clamp((Age - 0.040f) / 0.015f, 0.f, 1.f) * FMath::Exp(-FMath::Max(Age - 0.055f, 0.f) / 0.050f), 700.f);      // 出た瞬間の白熱の山だけ（長く残すと床の全部が一色になる）
 		}
-		// C パネル: 床のにじむ光 → 薄い発進装置（不透明）→ 長辺の光の膜と四隅の柱（味方の物だけ = 案 B）
+		// C パネル: 床のにじむ光 → 薄い発進装置（不透明）→ 長辺の光の膜と四隅の柱（案 B）。🔴 Rb 2026-12-28 23:27: だれの物でも・だれが見ても同じ 1 つの見え = 持ち主のチームを読まない
 		for (auto It = X6Pads.CreateIterator(); It; ++It)
 		{
 			FX6Pad& Pd = It.Value();
@@ -508,22 +508,22 @@ void AXGearCCCombatView::TickX6()
 				Pd.End = FMath::Lerp(Pd.EndAt, 1.f, U); Pd.T += FMath::Max(float(W->GetDeltaSeconds()), 0.f);
 			}
 			if (!X6On(4)) { continue; }
-			const bool bMine = Pd.Team == Lt;
-			const FLinearColor C0 = XGearCCCfg::TeamColor(Pd.Team, Lt), Tc(C0.R, C0.G, C0.B, 1.f);
-			const float T = Pd.T, Ta = Tune::PanelArmSec, Own = bMine ? 1.f : 0.f;
+			const float T = Pd.T, Ta = Tune::PanelArmSec;
 			const float Ph = 2.f * (0.35f * T + 0.55f * ((T < Ta) ? 0.5f * T * T / Ta : T - 0.5f * Ta));   // 流れの位相（前の見えの波と同じ式 = 効き始めると速くなる）
-			// 踏んだ: 加速中の旗が立っている同じチームの機体が、板の上に入って来た（見えている機体だけ・同じ機体は板から出るまで 1 回）
+			// 踏んだ: 加速中の旗が立っている機体（どちらのチームでも）が、板の上に入って来た（見えている機体だけ・同じ機体は板から出るまで 1 回）
 			if (Pd.GoneTw < 0.f)
 			{
+				Pd.On.RemoveAll([Tw](const FX6Ride& R) { return Tw - R.Tw > 0.25f || Tw < R.Tw || !R.P.IsValid(); });
 				for (const AXGearCCPawn* P : FrPawns)
 				{
-					if (!P || P->Team != Pd.Team || P->bDead || P->IsLookGone() || (P->StatusBits & 32) == 0) { continue; }
+					if (!P || P->bDead || P->IsLookGone() || (P->StatusBits & 32) == 0) { continue; }
 					const FVector D = Pd.Q.UnrotateVector(P->GetActorLocation() + X5VisOff(P) - Pd.Ct);
 					if (FMath::Abs(D.X) > Pd.HalfL + 40.f || FMath::Abs(D.Y) > Pd.HalfW + 20.f || D.Z > 250.f || D.Z < -60.f) { continue; }
 					const FGapPawn* G = GapP.Find(P);
-					if (!G || (!bMine && (G->SeenNext <= 0.f || !G->bSeen))) { continue; }   // 🔴 N-10: 見通しの無い敵が踏んだ事を、光で教えない
-					const bool bNew = Pd.Who.Get() != P || Tw - Pd.WhoTw > 0.25f;
-					Pd.Who = P; Pd.WhoTw = Tw;
+					if (!G || (P->Team != Lt && (G->SeenNext <= 0.f || !G->bSeen))) { continue; }   // 🔴 N-10: 見通しの無い敵が踏んだ事を、光で教えない（板の持ち主でなく、踏んだ機体で見る = 自分の板を敵が踏む事がある）
+					FX6Ride* Rd = Pd.On.FindByPredicate([P](const FX6Ride& R) { return R.P.Get() == P; });
+					const bool bNew = Rd == nullptr;
+					if (Rd) { Rd->Tw = Tw; } else { FX6Ride Rn; Rn.P = P; Rn.Tw = Tw; Pd.On.Add(Rn); }
 					const FVector2D Hp(FMath::Clamp(float(D.X), -240.f, 240.f), FMath::Clamp(float(D.Y), -240.f, 240.f));
 					if (bNew && (Tw - Pd.HitT > 0.30f || Tw < Pd.HitT)) { Pd.HitT = Tw; Pd.HitP = Hp; Pd.HitWho = P; ++NX6Ev[2]; }
 					else if (Pd.HitWho.Get() == P && Tw - Pd.HitT < 0.35f) { Pd.HitP = Hp; }
@@ -533,10 +533,10 @@ void AXGearCCCombatView::TickX6()
 			const float HitK = (Ha >= 0.f && Ha < 0.8f) ? FMath::Clamp(Ha / 0.03f, 0.f, 1.f) * FMath::Exp(-Ha / 0.16f) : 0.f;   // 踏んだ瞬間 = 板のまわりの床も明るくなる
 			const FVector Sc(Pd.HalfL / 300.f, Pd.HalfW / 300.f, 1.f);
 			const FVector Up = Pd.Q.GetUpVector();
-			if (UMaterialInstanceDynamic* M = X6Draw(LPadFl, K6(Pd.Id, 1, 0x5B), TEXT("X5Quad"), TEXT("X6PadFloor_N"), FTransform(Pd.Q, Pd.Ct + Up * 0.6f, FVector(4.6f * Sc.X, 4.6f * Sc.Y, 1.f)), Tc, T, Pd.End, 1.f + 0.9f * HitK, Own, 1.f, -2)) { M->SetScalarParameterValue(NHf, 460.f); M->SetScalarParameterValue(NPh, Ph); }
-			if (UMaterialInstanceDynamic* M = X6Draw(LPad, K6(Pd.Id, 2, 0x5B), TEXT("X6Pad"), TEXT("X6Pad_N"), FTransform(Pd.Q, Pd.Ct, Sc), Tc, T, Pd.End, 1.f, Own, 1.1f, 0)) { M->SetScalarParameterValue(NPh, Ph); M->SetScalarParameterValue(NArm, Pd.Arm); M->SetVectorParameterValue(NHit, (Ha >= 0.f && Ha < 1.5f) ? FLinearColor(float(Pd.HitP.X), float(Pd.HitP.Y), Ha, 1.f) : FLinearColor(0.f, 0.f, 9.f, 0.f)); }
-			if (bMine) { if (UMaterialInstanceDynamic* M = X6Draw(LPadFx, K6(Pd.Id, 3, 0x5B), TEXT("X6PadFx"), TEXT("X6PadFx_N"), FTransform(Pd.Q, Pd.Ct, Sc), Tc, T, Pd.End, 1.f, Own, 8.5f, 0)) { M->SetScalarParameterValue(NPh, Ph); } }
-			if (Ha >= 0.f && Ha < 0.5f) { X6Lamp(K6(Pd.Id, 4, 0x5B), Pd.Ct + Pd.Q.RotateVector(FVector(Pd.HitP.X, Pd.HitP.Y, 22.f)), FLinearColor(FMath::Lerp(Tc.R, 1.f, 0.35f), FMath::Lerp(Tc.G, 1.f, 0.35f), FMath::Lerp(Tc.B, 1.f, 0.35f)), 46.f * FMath::Clamp(Ha / 0.03f, 0.f, 1.f) * FMath::Exp(-Ha / 0.12f), 420.f); }
+			if (UMaterialInstanceDynamic* M = X6Draw(LPadFl, K6(Pd.Id, 1, 0x5B), TEXT("X5Quad"), TEXT("X6PadFloor_N"), FTransform(Pd.Q, Pd.Ct + Up * 0.6f, FVector(4.6f * Sc.X, 4.6f * Sc.Y, 1.f)), Warm6, T, Pd.End, 1.f + 0.9f * HitK, 1.f, 1.f, -2)) { M->SetScalarParameterValue(NHf, 460.f); M->SetScalarParameterValue(NPh, Ph); }
+			if (UMaterialInstanceDynamic* M = X6Draw(LPad, K6(Pd.Id, 2, 0x5B), TEXT("X6Pad"), TEXT("X6Pad_N"), FTransform(Pd.Q, Pd.Ct, Sc), Warm6, T, Pd.End, 1.f, 1.f, 1.1f, 0)) { M->SetScalarParameterValue(NPh, Ph); M->SetScalarParameterValue(NArm, Pd.Arm); M->SetVectorParameterValue(NHit, (Ha >= 0.f && Ha < 1.5f) ? FLinearColor(float(Pd.HitP.X), float(Pd.HitP.Y), Ha, 1.f) : FLinearColor(0.f, 0.f, 9.f, 0.f)); }
+			if (UMaterialInstanceDynamic* M = X6Draw(LPadFx, K6(Pd.Id, 3, 0x5B), TEXT("X6PadFx"), TEXT("X6PadFx_N"), FTransform(Pd.Q, Pd.Ct, Sc), Warm6, T, Pd.End, 1.f, 1.f, 8.5f, 0)) { M->SetScalarParameterValue(NPh, Ph); }
+			if (Ha >= 0.f && Ha < 0.5f) { X6Lamp(K6(Pd.Id, 4, 0x5B), Pd.Ct + Pd.Q.RotateVector(FVector(Pd.HitP.X, Pd.HitP.Y, 22.f)), FLinearColor(1.f, 0.82f, 0.60f), 46.f * FMath::Clamp(Ha / 0.03f, 0.f, 1.f) * FMath::Exp(-Ha / 0.12f), 420.f); }
 		}
 	}
 	else { X6Gates.Reset(); }

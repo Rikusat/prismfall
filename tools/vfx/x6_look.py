@@ -32,6 +32,7 @@ import x6_shaders as XS
 D6 = os.environ.get("X6_DIR", "C:/xgear_tools/vfx_x2/x6")
 CAP = "D:/xgear_tools/vfx_r1/cap/"
 VIO = (.42, .16, 1., 1.); RED, BLUE = L5.RED, L5.BLUE
+WARM = tuple(float(x) for x in os.environ.get("X6_WARM", "1.0,0.74,0.44").split(",")) + (1.,)      # パネルと加速の尾の色（Rb 2026-12-28 23:27 = だれが見ても同じ温かい白・C++ の Warm6 と同じ数）
 BGN = "X6Bg%d" % os.getpid()
 _T5 = {k: v for k, v in L5.PV.items() if k.startswith("X5")}
 BZ = (-34., -23., -23., -23., -23.)      # 機体の中心から見た船体の原点の高さ cm（役 0 は下敷きの画に灰色の船体を重ねて合わせた = −34 でぴったり）
@@ -176,16 +177,16 @@ def cap(L, pos, t, own, team, bl=1.):
     L.d6("X5Quad", "X6CapFloor", f + [0, 0, 1.3], scale=(3.2, 3.2, 1.), P=dict(P, Hf=320.), col=team, Ex=(134., 85., 36., R0)); L.d6("X6Cap", "X6Cap", f, P=P, col=team, Ex=(134., 85., 36., R0), Mv=(0., 0., 0., sz ** .8))
 
 
-def pad(L, ct, t, mine, team, yaw=0., end=0., hit=None, HfK=1.):
-    """加速パネル: 床の光 → 装置（不透明）→ 光の膜と柱（味方だけ）"""
-    ct = np.array((ct[0], ct[1], L.floor_z), float); ta = .30; ph = .35 * t + .55 * (.5 * t * t / ta if t < ta else t - .5 * ta); P = dict(P0=t, P1=end, P2=1., P3=float(mine), Ph=ph * 2.); arm = min(t / ta, 1.)
+def pad(L, ct, t, yaw=0., end=0., hit=None):
+    """加速パネル: 床の光 → 装置（不透明）→ 光の膜と柱（だれが見ても同じ・チームの色なし = Rb 2026-12-28 23:27）"""
+    team = WARM
+    ct = np.array((ct[0], ct[1], L.floor_z), float); ta = .30; ph = .35 * t + .55 * (.5 * t * t / ta if t < ta else t - .5 * ta); P = dict(P0=t, P1=end, P2=1., P3=1., Ph=ph * 2.); arm = min(t / ta, 1.)
     L.d6("X6Pad", "X6Pad", ct, yaw=yaw, P=dict(P, Arm=arm), col=team, Hit=tuple(hit) if hit else (0., 0., 9., 0.)); L.d6("X5Quad", "X6PadFloor", ct + [0, 0, .6], yaw=yaw, scale=(4.6, 4.6, 1.), P=dict(P, Hf=460.), col=team)
-    if mine:
-        L.d6("X6PadFx", "X6PadFx", ct, yaw=yaw, P=P, col=team)
+    L.d6("X6PadFx", "X6PadFx", ct, yaw=yaw, P=P, col=team)
 
 
-def tail(L, pos, yaw, t, team, ln=500., end=0., bend=0.):
-    pos = np.array(pos, float); L.d6("X6Tail", "X6Tail", (pos[0], pos[1], L.floor_z), yaw=yaw, P=dict(P0=t, P1=end, P2=1., P3=1.), col=team, Ex=(134., 85., 50., ln), Mv=(bend, 1., 0., 1.))
+def tail(L, pos, yaw, t, ln=500., end=0., bend=0.):
+    team = WARM; pos = np.array(pos, float); L.d6("X6Tail", "X6Tail", (pos[0], pos[1], L.floor_z), yaw=yaw, P=dict(P0=t, P1=end, P2=1., P3=1.), col=team, Ex=(134., 85., 50., ln), Mv=(bend, 1., 0., 1.))
 
 
 FOE = dict(N06=(650., 180.), N11=(1100., 150.), N25=(2500., 300.), N95=(900., 500.), N08=(4600., 900.), N00=(4600., 900.), NP6=(4600., 900.), NP9=(2600., 400.)); ALY = dict(N08=(800., -300.), N95=(800., -400.))
@@ -223,15 +224,15 @@ def run(w, out, ts=None, cols=2, crop=None, scale=.5, team=RED, save=True):
         elif q == "c2":
             cap(L, foe, t, 0, foet)
         elif q == "p1":
-            pad(L, me + [500., 0., 0.], t, 1, team, end=max(t - 2.6, 0) / .4)
+            pad(L, me + [500., 0., 0.], t, end=max(t - 2.6, 0) / .4)
         elif q == "p2":
-            xh = min(-230. + 4400. * t, 240.); pad(L, me + [-xh, 0., 0.], 3. + t, 1, team, hit=(xh, 0., t, 1.)); tail(L, me, 0., t, team, ln=900.)
+            xh = min(-230. + 4400. * t, 240.); pad(L, me + [-xh, 0., 0.], 3. + t, hit=(xh, 0., t, 1.)); tail(L, me, 0., t, ln=900.)
         elif q == "p3":
-            pad(L, me + [900., 0., 0.], t, 0, foet)
+            pad(L, me + [900., 0., 0.], t)
         elif q == "p4":
-            pad(L, me + [2600., -100., 0.], t, 1, team)
+            pad(L, me + [float(os.environ.get("X6_FAR", "2600")), -100., 0.], t)
         elif q == "t1":
-            tail(L, me + [18., 0., 0.], 0., t, team, ln=630. * (1. - np.exp(-t * 12.)), end=max(t - 1.2, 0) / .26)
+            tail(L, me + [18., 0., 0.], 0., t, ln=630. * (1. - np.exp(-t * 12.)), end=max(t - 1.2, 0) / .26)
         elif q == "j0":
             pass
     return L.out(out, cols=cols, crop=crop, scale=scale, save=save)
