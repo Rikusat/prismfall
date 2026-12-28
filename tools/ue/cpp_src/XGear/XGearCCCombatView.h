@@ -297,9 +297,10 @@ private:
 		float Fz = 0.f, BoYaw = 0.f, BoLen = 0.f, BoBend = 0.f; FVector Fn = FVector::UpVector;   // 足元の床の高さと傾き・尾の向きと長さと曲がり
 	};
 	struct FX6Gate { uint32 Fk = 0, Id = 0; int32 Team = 0; float R = 1400.f, T0 = 0.f; bool bOwn = false; FVector Ct = FVector::ZeroVector, Fn = FVector::UpVector; };
-	struct FX6Ride { TWeakObjectPtr<const class AXGearCCPawn> P; float Tw = 0.f; };
-	struct FX6Pad { uint32 Id = 0, Frame = 0; float Yaw = 0.f, HalfL = 300.f, HalfW = 300.f, SeenTw = 0.f, Lag = 0.f, T = 0.f, Arm = 0.f, End = 0.f, EndAt = 0.f, GoneTw = -1.f, HitT = -9.f;
-	                FVector Ct = FVector::ZeroVector; FQuat Q = FQuat::Identity; FVector2D HitP = FVector2D::ZeroVector; TWeakObjectPtr<const class AXGearCCPawn> HitWho; TArray<FX6Ride, TInlineAllocator<4>> On; };   // On = いま板の上に居る機体（敵と味方が同時に乗る事がある = Rb 2026-12-28 23:27）
+	struct FX6Ride { TWeakObjectPtr<const class AXGearCCPawn> P; float Tw = 0.f; bool bLit = false; };   // いま板の上に居る機体。bLit = この乗りの光はもう出した（か、出さないと決めた）
+	struct FX6Hit { TWeakObjectPtr<const class AXGearCCPawn> P; float T = -9.f; FVector2D At = FVector2D::ZeroVector; };   // 踏んだ瞬間の光（機体ごと・3 つまで）
+	struct FX6Pad { uint32 Id = 0, Frame = 0; float Yaw = 0.f, HalfL = 300.f, HalfW = 300.f, SeenTw = 0.f, Lag = 0.f, T = 0.f, Arm = 0.f, End = 0.f, EndAt = 0.f, GoneTw = -1.f;
+	                FVector Ct = FVector::ZeroVector; FQuat Q = FQuat::Identity; FX6Hit Hit[3]; TArray<FX6Ride, TInlineAllocator<4>> On; };   // On = いま板の上に居る機体（敵と味方が同時に乗る事がある = Rb 2026-12-28 23:27）
 	TArray<FX6Gate> X6Gates;
 	TMap<uint32, FX6Pad> X6Pads;
 	TMap<uint64, FX2Inst> X6Insts;

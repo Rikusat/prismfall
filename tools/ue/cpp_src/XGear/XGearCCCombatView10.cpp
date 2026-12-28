@@ -229,6 +229,12 @@ void AXGearCCCombatView::X6Center(const AXGearCCPawn* P, FX6Pawn& X, float Tw, c
 	if (X.bCtr) { ++NX6Ctr[0]; } else if (Tw - X.BkAt < 0.001f) { ++NX6Ctr[1]; }
 }
 
+// 加速中か: 自分の機体 = 手元の先読み（加速の残り = 踏んだ刻みから）／ ほかの機体 = 配られた旗 32 だけ（分身かどうか・運動の中身は読まない）。🔴 網の監査（net_audit_vfxr1_panel.md §6）: 自分の旗は往復の遅れだけ後に届く
+static bool X6Boost(const AXGearCCPawn* P, bool bOwn)
+{
+	if (!P || P->bDead) { return false; }
+	return (bOwn && P->Move) ? P->Move->PanT > 0.f : (P->StatusBits & 32) != 0;
+}
 // 初めて見た機体（影分身が出た・途中から入った）: 同じ名札の本物（か先に写した分身）の始まりの時刻・真ん中を丸ごと写す。居なければ「もう始まっている」姿から（0 から始まり直さない）
 void AXGearCCCombatView::X6First(const AXGearCCPawn* P, FX6Pawn& X, const FX6Pawn* Src, float Tw)
 {
@@ -248,7 +254,7 @@ void AXGearCCCombatView::X6PawnTick(const AXGearCCPawn* P, FGapPawn& G, bool bVi
 	FX6Pawn& X = G.X6;
 	const uint16 S6 = P->bDead ? uint16(0) : P->StatusBits;   // 🔴 透明の間も旗のまま進める（描くのは bVis の時だけ）
 	const FVector Ext = P->Hull ? FVector(P->Hull->GetScaledBoxExtent()) : FVector(134.f, 85.f, 36.f);
-	const bool bSt = (S6 & 16) != 0, bBk = (S6 & 8) != 0, bBo = (S6 & 32) != 0;
+	const bool bSt = (S6 & 16) != 0, bBk = (S6 & 8) != 0, bBo = X6Boost(P, bOwn);
 	if (bSt && !X.bSt) { X.bSt = true; X.StAt = Tw; }
 	else if (!bSt && X.bSt) { X.bSt = false; X.StEnd = Tw; }
 	if (bBk && !X.bBk) { X.bBk = true; X.BkAt = Tw; X.bCtr = false; X6Center(P, X, Tw, Ext); }
@@ -420,6 +426,7 @@ void AXGearCCCombatView::TickX6()
 	using namespace XGearCC;
 	const float Tw = float(W->GetTimeSeconds());
 	const int32 Lt = XGearCCCfg::LocalTeam(W);
+	const bool bUnkX = XGearCCCfg::LocalUnknown(W);   // 手元の機体が届く前は全部 敵 = 見通しの門へ（RI1 段 3・C-458）
 	// 先に用意する（X5 と同じ）: 試合の始めに資産を読み、材と網の組を 2.5 秒、カメラの前に見えない大きさで描く = 初めて使った瞬間の引っかかりと「別の材で出る」を無くす
 	if (X6WarmT < -50.f && GFxR1 != 0) { X6WarmT = Tw; const double T0 = FPlatformTime::Seconds(); X6Ready(); UE_LOG(LogTemp, Warning, TEXT("[CC-X6] 先に用意: 資産を読んだ %.0f ms ｜ 材と網の組を 2.5 秒描く"), (FPlatformTime::Seconds() - T0) * 1000.0); }
 	FVector CamP = FVector::ZeroVector; FRotator CamR = FRotator::ZeroRotator;
@@ -438,7 +445,7 @@ void AXGearCCCombatView::TickX6()
 		}
 	}
 	const AXGearCCGameState* GS = AXGearCCGameState::Get(W);
-	static const FName NEx(TEXT("Ex")), NCn(TEXT("Cn")), NHf(TEXT("Hf")), NPh(TEXT("Ph")), NArm(TEXT("Arm")), NHit(TEXT("Hit"));
+	static const FName NEx(TEXT("Ex")), NCn(TEXT("Cn")), NHf(TEXT("Hf")), NPh(TEXT("Ph")), NArm(TEXT("Arm")), NHit(TEXT("Hit")), NHit2(TEXT("Hit2")), NHit3(TEXT("Hit3"));
 	if (GS && (GFxR1 != 0 || X6Pads.Num() > 0))
 	{
 		const float NowS = GS->Now();
@@ -510,33 +517,52 @@ void AXGearCCCombatView::TickX6()
 			if (!X6On(4)) { continue; }
 			const float T = Pd.T, Ta = Tune::PanelArmSec;
 			const float Ph = 2.f * (0.35f * T + 0.55f * ((T < Ta) ? 0.5f * T * T / Ta : T - 0.5f * Ta));   // 流れの位相（前の見えの波と同じ式 = 効き始めると速くなる）
-			// 踏んだ: 加速中の旗が立っている機体（どちらのチームでも）が、板の上に入って来た（見えている機体だけ・同じ機体は板から出るまで 1 回）
+			// 踏んだ: 加速中の機体（どちらのチームでも）が、板の上に入って来た = 機体ごとに 1 回（板から出るまで）
+			//   🔴 網の監査（tools/look/cc_final/net_audit_vfxr1_panel.md §6）: ① 板の上に居る事は、見えない間も透明の間も数えておく = 後から見えた時に光らせない ② 初めて見た回りにもう板の上に居た機体（影分身が出た・途中から入った）は光らせない = 分身だけが光る事が無い
+			//      ③ 手元の機体が届く前は全部 敵 = 見通しの門へ ④ 光は機体ごと（3 つまで）= 本物と分身が一緒に踏んでも同じ。灯は板に 1 つで、踏んだ所の真ん中
 			if (Pd.GoneTw < 0.f)
 			{
 				Pd.On.RemoveAll([Tw](const FX6Ride& R) { return Tw - R.Tw > 0.25f || Tw < R.Tw || !R.P.IsValid(); });
 				for (const AXGearCCPawn* P : FrPawns)
 				{
-					if (!P || P->bDead || P->IsLookGone() || (P->StatusBits & 32) == 0) { continue; }
+					if (!P || P->bDead) { continue; }
 					const FVector D = Pd.Q.UnrotateVector(P->GetActorLocation() + X5VisOff(P) - Pd.Ct);
 					if (FMath::Abs(D.X) > Pd.HalfL + 40.f || FMath::Abs(D.Y) > Pd.HalfW + 20.f || D.Z > 250.f || D.Z < -60.f) { continue; }
 					const FGapPawn* G = GapP.Find(P);
-					if (!G || (P->Team != Lt && (G->SeenNext <= 0.f || !G->bSeen))) { continue; }   // 🔴 N-10: 見通しの無い敵が踏んだ事を、光で教えない（板の持ち主でなく、踏んだ機体で見る = 自分の板を敵が踏む事がある）
+					if (!G || !G->bInit) { continue; }
 					FX6Ride* Rd = Pd.On.FindByPredicate([P](const FX6Ride& R) { return R.P.Get() == P; });
-					const bool bNew = Rd == nullptr;
-					if (Rd) { Rd->Tw = Tw; } else { FX6Ride Rn; Rn.P = P; Rn.Tw = Tw; Pd.On.Add(Rn); }
+					if (!Rd) { FX6Ride Rn; Rn.P = P; Rn.bLit = Tw - G->InitT < 0.001f; Rd = &Pd.On[Pd.On.Add(Rn)]; }
+					Rd->Tw = Tw;
 					const FVector2D Hp(FMath::Clamp(float(D.X), -240.f, 240.f), FMath::Clamp(float(D.Y), -240.f, 240.f));
-					if (bNew && (Tw - Pd.HitT > 0.30f || Tw < Pd.HitT)) { Pd.HitT = Tw; Pd.HitP = Hp; Pd.HitWho = P; ++NX6Ev[2]; }
-					else if (Pd.HitWho.Get() == P && Tw - Pd.HitT < 0.35f) { Pd.HitP = Hp; }
+					if (!Rd->bLit && X6Boost(P, P == Me && P->IsPlayerControlled()))
+					{
+						Rd->bLit = true;
+						const bool bSee = !P->IsLookGone() && ((!bUnkX && P->Team == Lt) || (G->SeenNext > 0.f && G->bSeen));   // N-10: 見通しの無い敵が踏んだ事を、光で教えない（板の持ち主でなく、踏んだ機体で見る = 自分の板を敵が踏む事がある）
+						if (bSee)
+						{
+							FX6Hit* Hs = &Pd.Hit[0];
+							for (FX6Hit& Q : Pd.Hit) { if (Q.T < Hs->T) { Hs = &Q; } }   // いちばん古い席
+							Hs->P = P; Hs->T = Tw; ++NX6Ev[2];
+						}
+					}
+					for (FX6Hit& Q : Pd.Hit) { if (Q.P.Get() == P && Tw - Q.T < 0.35f && Tw >= Q.T) { Q.At = Hp; } }
 				}
 			}
-			const float Ha = Tw - Pd.HitT;
-			const float HitK = (Ha >= 0.f && Ha < 0.8f) ? FMath::Clamp(Ha / 0.03f, 0.f, 1.f) * FMath::Exp(-Ha / 0.16f) : 0.f;   // 踏んだ瞬間 = 板のまわりの床も明るくなる
+			float HitK = 0.f, LmK = 0.f; FVector2D LmP = FVector2D::ZeroVector; double LmW = 0.0;   // 踏んだ瞬間 = 板のまわりの床も明るくなる / 灯の強さと所
+			for (const FX6Hit& Q : Pd.Hit)
+			{
+				const float Ha = Tw - Q.T;
+				if (Ha < 0.f || Ha >= 0.8f) { continue; }
+				const float In6 = FMath::Clamp(Ha / 0.03f, 0.f, 1.f), Lk = In6 * FMath::Exp(-Ha / 0.12f);
+				HitK = FMath::Max(HitK, In6 * FMath::Exp(-Ha / 0.16f)); LmK = FMath::Max(LmK, Lk); LmP += Q.At * double(Lk); LmW += double(Lk);
+			}
+			auto HitV = [&](int32 k) { const FX6Hit& Q = Pd.Hit[k]; const float Ha = Tw - Q.T; return (Ha >= 0.f && Ha < 1.5f) ? FLinearColor(float(Q.At.X), float(Q.At.Y), Ha, 1.f) : FLinearColor(0.f, 0.f, 9.f, 0.f); };
 			const FVector Sc(Pd.HalfL / 300.f, Pd.HalfW / 300.f, 1.f);
 			const FVector Up = Pd.Q.GetUpVector();
 			if (UMaterialInstanceDynamic* M = X6Draw(LPadFl, K6(Pd.Id, 1, 0x5B), TEXT("X5Quad"), TEXT("X6PadFloor_N"), FTransform(Pd.Q, Pd.Ct + Up * 0.6f, FVector(4.6f * Sc.X, 4.6f * Sc.Y, 1.f)), Warm6, T, Pd.End, 1.f + 0.9f * HitK, 1.f, 1.f, -2)) { M->SetScalarParameterValue(NHf, 460.f); M->SetScalarParameterValue(NPh, Ph); }
-			if (UMaterialInstanceDynamic* M = X6Draw(LPad, K6(Pd.Id, 2, 0x5B), TEXT("X6Pad"), TEXT("X6Pad_N"), FTransform(Pd.Q, Pd.Ct, Sc), Warm6, T, Pd.End, 1.f, 1.f, 1.1f, 0)) { M->SetScalarParameterValue(NPh, Ph); M->SetScalarParameterValue(NArm, Pd.Arm); M->SetVectorParameterValue(NHit, (Ha >= 0.f && Ha < 1.5f) ? FLinearColor(float(Pd.HitP.X), float(Pd.HitP.Y), Ha, 1.f) : FLinearColor(0.f, 0.f, 9.f, 0.f)); }
+			if (UMaterialInstanceDynamic* M = X6Draw(LPad, K6(Pd.Id, 2, 0x5B), TEXT("X6Pad"), TEXT("X6Pad_N"), FTransform(Pd.Q, Pd.Ct, Sc), Warm6, T, Pd.End, 1.f, 1.f, 1.1f, 0)) { M->SetScalarParameterValue(NPh, Ph); M->SetScalarParameterValue(NArm, Pd.Arm); M->SetVectorParameterValue(NHit, HitV(0)); M->SetVectorParameterValue(NHit2, HitV(1)); M->SetVectorParameterValue(NHit3, HitV(2)); }
 			if (UMaterialInstanceDynamic* M = X6Draw(LPadFx, K6(Pd.Id, 3, 0x5B), TEXT("X6PadFx"), TEXT("X6PadFx_N"), FTransform(Pd.Q, Pd.Ct, Sc), Warm6, T, Pd.End, 1.f, 1.f, 8.5f, 0)) { M->SetScalarParameterValue(NPh, Ph); }
-			if (Ha >= 0.f && Ha < 0.5f) { X6Lamp(K6(Pd.Id, 4, 0x5B), Pd.Ct + Pd.Q.RotateVector(FVector(Pd.HitP.X, Pd.HitP.Y, 22.f)), FLinearColor(1.f, 0.82f, 0.60f), 46.f * FMath::Clamp(Ha / 0.03f, 0.f, 1.f) * FMath::Exp(-Ha / 0.12f), 420.f); }
+			if (LmK > 0.012f && LmW > 1.e-4) { X6Lamp(K6(Pd.Id, 4, 0x5B), Pd.Ct + Pd.Q.RotateVector(FVector(LmP.X / LmW, LmP.Y / LmW, 22.f)), FLinearColor(1.f, 0.82f, 0.60f), 46.f * LmK, 420.f); }
 		}
 	}
 	else { X6Gates.Reset(); }

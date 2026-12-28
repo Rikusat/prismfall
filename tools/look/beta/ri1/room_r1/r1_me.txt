@@ -1,0 +1,128 @@
+# VFX の本作成・1 回目 確認部屋 ① 自分で 3 つを使う（Rb が押す）（作る台本 = tools/look/beta/ri1/scripts/mk_room_r1.py・手で直さない）
+0.05 xgear.CCNightT -1
+0.06 xgear.CCSkyT 15
+1.00 xgear.CCDemoLabelY 0.205
+1.10 xgear.CCDemoLabel "はじめ: アサルト → サポート（昼）→ アサルト → サポート（夜）"
+3.60 xgear.CCNightT -1
+3.60 xgear.CCSkyT 15
+4.00 xgear.CCVfxDo rdm:me:clear:0
+4.00 xgear.CCVfxDo rdm:me:role:0
+4.05 xgear.CCVfxDo me:0:-104:0
+4.10 xgear.CCVfxDo ally:-14:9
+4.10 xgear.CCDemoLabel "昼・アサルト: 3 を長押し = 防御崩し → 左クリックで敵を撃つ ／ F = ゲートインパクト"
+4.30 xgear.CCVfxDo foe:11:0.8
+4.50 xgear.CCVfxDo ult:me:100
+6.80 xgear.CCVfxDo foe:11:0.8
+8.50 xgear.CCVfxDo ult:me:100
+9.30 xgear.CCVfxDo foe:11:0.8
+11.80 xgear.CCVfxDo foe:11:0.8
+12.00 xgear.CCVfxDo me:0:-104:0
+12.50 xgear.CCVfxDo ult:me:100
+14.30 xgear.CCVfxDo foe:11:0.8
+16.50 xgear.CCVfxDo ult:me:100
+16.80 xgear.CCVfxDo foe:11:0.8
+19.30 xgear.CCVfxDo foe:11:0.8
+20.00 xgear.CCVfxDo me:0:-104:0
+20.50 xgear.CCVfxDo ult:me:100
+21.80 xgear.CCVfxDo foe:11:0.8
+24.30 xgear.CCVfxDo foe:11:0.8
+24.50 xgear.CCVfxDo ult:me:100
+26.80 xgear.CCVfxDo foe:11:0.8
+28.00 xgear.CCVfxDo me:0:-104:0
+28.50 xgear.CCVfxDo ult:me:100
+29.30 xgear.CCVfxDo foe:11:0.8
+31.80 xgear.CCVfxDo foe:11:0.8
+32.50 xgear.CCVfxDo ult:me:100
+34.30 xgear.CCVfxDo foe:11:0.8
+36.00 xgear.CCVfxDo me:0:-104:0
+36.50 xgear.CCVfxDo ult:me:100
+36.80 xgear.CCVfxDo foe:11:0.8
+39.30 xgear.CCVfxDo foe:11:0.8
+40.50 xgear.CCVfxDo ult:me:100
+41.80 xgear.CCVfxDo foe:11:0.8
+44.00 xgear.CCVfxDo rdm:me:role:2
+44.02 xgear.CCVfxDo rdm:me:clear:0
+44.05 xgear.CCVfxDo me:0:-104:0
+44.10 xgear.CCVfxDo foe:46:9
+44.10 xgear.CCVfxDo ally:-14:9
+44.10 xgear.CCDemoLabel "昼・サポート: 3 を長押し → V = 加速パネルを置く（いま置く）"
+47.00 xgear.CCVfxDo me:0:-104:0
+49.50 xgear.CCVfxDo me:0:-104:0
+51.50 xgear.CCVfxDo me:-24:-104:0
+51.60 xgear.CCDemoLabel "昼・サポート: W を押し続ける = 置いたパネルを踏んで加速"
+58.52 xgear.CCVfxDo rdm:me:clear:0
+58.55 xgear.CCVfxDo me:0:-104:0
+58.60 xgear.CCDemoLabel "昼・サポート: 3 を長押し → V = 加速パネルを置く（いま置く）"
+61.50 xgear.CCVfxDo me:0:-104:0
+64.00 xgear.CCVfxDo me:0:-104:0
+66.00 xgear.CCVfxDo me:-24:-104:0
+66.10 xgear.CCDemoLabel "昼・サポート: W を押し続ける = 置いたパネルを踏んで加速"
+73.02 xgear.CCVfxDo rdm:me:clear:0
+73.05 xgear.CCVfxDo me:0:-104:0
+73.10 xgear.CCDemoLabel "昼・サポート: 3 を長押し → V = 加速パネルを置く（いま置く）"
+76.00 xgear.CCVfxDo me:0:-104:0
+78.50 xgear.CCVfxDo me:0:-104:0
+80.50 xgear.CCVfxDo me:-24:-104:0
+80.60 xgear.CCDemoLabel "昼・サポート: W を押し続ける = 置いたパネルを踏んで加速"
+87.10 xgear.CCSkyT 330
+87.10 xgear.CCNightT 300
+87.50 xgear.CCVfxDo rdm:me:clear:0
+87.50 xgear.CCVfxDo rdm:me:role:0
+87.55 xgear.CCVfxDo me:0:-104:0
+87.60 xgear.CCVfxDo ally:-14:9
+87.60 xgear.CCDemoLabel "夜・アサルト: 3 を長押し = 防御崩し → 左クリックで敵を撃つ ／ F = ゲートインパクト"
+87.80 xgear.CCVfxDo foe:11:0.8
+88.00 xgear.CCVfxDo ult:me:100
+90.30 xgear.CCVfxDo foe:11:0.8
+92.00 xgear.CCVfxDo ult:me:100
+92.80 xgear.CCVfxDo foe:11:0.8
+95.30 xgear.CCVfxDo foe:11:0.8
+95.50 xgear.CCVfxDo me:0:-104:0
+96.00 xgear.CCVfxDo ult:me:100
+97.80 xgear.CCVfxDo foe:11:0.8
+100.00 xgear.CCVfxDo ult:me:100
+100.30 xgear.CCVfxDo foe:11:0.8
+102.80 xgear.CCVfxDo foe:11:0.8
+103.50 xgear.CCVfxDo me:0:-104:0
+104.00 xgear.CCVfxDo ult:me:100
+105.30 xgear.CCVfxDo foe:11:0.8
+107.80 xgear.CCVfxDo foe:11:0.8
+108.00 xgear.CCVfxDo ult:me:100
+110.30 xgear.CCVfxDo foe:11:0.8
+111.50 xgear.CCVfxDo me:0:-104:0
+112.00 xgear.CCVfxDo ult:me:100
+112.80 xgear.CCVfxDo foe:11:0.8
+115.30 xgear.CCVfxDo foe:11:0.8
+116.00 xgear.CCVfxDo ult:me:100
+117.80 xgear.CCVfxDo foe:11:0.8
+119.50 xgear.CCVfxDo me:0:-104:0
+120.00 xgear.CCVfxDo ult:me:100
+120.30 xgear.CCVfxDo foe:11:0.8
+122.80 xgear.CCVfxDo foe:11:0.8
+124.00 xgear.CCVfxDo ult:me:100
+125.30 xgear.CCVfxDo foe:11:0.8
+127.50 xgear.CCVfxDo rdm:me:role:2
+127.52 xgear.CCVfxDo rdm:me:clear:0
+127.55 xgear.CCVfxDo me:0:-104:0
+127.60 xgear.CCVfxDo foe:46:9
+127.60 xgear.CCVfxDo ally:-14:9
+127.60 xgear.CCDemoLabel "夜・サポート: 3 を長押し → V = 加速パネルを置く（いま置く）"
+130.50 xgear.CCVfxDo me:0:-104:0
+133.00 xgear.CCVfxDo me:0:-104:0
+135.00 xgear.CCVfxDo me:-24:-104:0
+135.10 xgear.CCDemoLabel "夜・サポート: W を押し続ける = 置いたパネルを踏んで加速"
+142.02 xgear.CCVfxDo rdm:me:clear:0
+142.05 xgear.CCVfxDo me:0:-104:0
+142.10 xgear.CCDemoLabel "夜・サポート: 3 を長押し → V = 加速パネルを置く（いま置く）"
+145.00 xgear.CCVfxDo me:0:-104:0
+147.50 xgear.CCVfxDo me:0:-104:0
+149.50 xgear.CCVfxDo me:-24:-104:0
+149.60 xgear.CCDemoLabel "夜・サポート: W を押し続ける = 置いたパネルを踏んで加速"
+156.52 xgear.CCVfxDo rdm:me:clear:0
+156.55 xgear.CCVfxDo me:0:-104:0
+156.60 xgear.CCDemoLabel "夜・サポート: 3 を長押し → V = 加速パネルを置く（いま置く）"
+159.50 xgear.CCVfxDo me:0:-104:0
+162.00 xgear.CCVfxDo me:0:-104:0
+164.00 xgear.CCVfxDo me:-24:-104:0
+164.10 xgear.CCDemoLabel "夜・サポート: W を押し続ける = 置いたパネルを踏んで加速"
+171.00 xgear.CCDemoLabel "終わり（窓を閉じてよい）"
