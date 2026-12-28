@@ -2189,7 +2189,7 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 		TArray<FString> Fu;
 		What.ParseIntoArray(Fu, TEXT(":"), true);
 		AXGearCCPawn* Tu = Fu.Num() >= 3 ? ((Fu[1] == TEXT("me")) ? Me : (Fu[1] == TEXT("foe")) ? Foe : (Fu[1] == TEXT("ally")) ? Ally : nullptr) : nullptr;
-		if (Tu) { Tu->Sk.EN = FMath::Clamp(FCString::Atof(*Fu[2]), 0.f, 100.f); if (Tu->Move) { Tu->Move->FlyEN = Tu->Sk.EN; } UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ en: %s の EN を %.0f に（飛行の EN も）"), *Tu->NameTag, Tu->Sk.EN); }
+		if (Tu && Rules) { Rules->RigEn(Tu, FCString::Atof(*Fu[2])); UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ en: %s の EN を %.0f に（飛行の EN も）"), *Tu->NameTag, Tu->Sk.EN); }
 	}
 	else if (What.StartsWith(TEXT("foehp:"))) { if (Rules && Foe && !Foe->bDead && Foe->MaxHP > 1.f) { Foe->HP = FMath::Clamp(FCString::Atof(*What.Mid(6)), 1.f, Foe->MaxHP); } }   // 締める回（C-360）: 次の本物の 1 発で倒れる（撃破の知らせの道を通す。killfoe は知らせを通らない）。監査 軽-1: 出荷の版に入れない
 	else if (What.StartsWith(TEXT("mark:")))

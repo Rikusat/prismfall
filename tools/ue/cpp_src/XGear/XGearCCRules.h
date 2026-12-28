@@ -38,6 +38,7 @@ public:
 	int32 MarkShModeNow() const;                              // 🔴 RI1 段 4 の頭: 印のシールドの載せ方（0 載せない / 1 スキャンの印だけ / 2 漏らす口）= 口 xgear.CCRi の 8・xgear.CCMarkSh・xgear.CCMarkShBug から
 	int32 MarkHpModeNow() const;                              // xgear.CCMarkHP の今の値（台本 79 が期待の値を決める）
 	void RigMark(class AXGearCCPawn* Target, float Sec, bool bWithHP);   // 試しの口（開発の版だけ働く）: 相手のチームの器に印を付ける（スキャンと同じ口 MarkFor）
+	void RigEn(class AXGearCCPawn* P, float V);   // 🔴 外しの回の試しの口（開発の版だけ働く）: EN と飛行の EN を 0〜100 に置く（撮る台 xgear.CCVfxDo en:）= 状態の欄は規則の側で書く（網の決まり N-1）
 	void RigRdm(class AXGearCCPawn* P, const FString& Verb, const FString& Arg);   // 🔴 RI1 段 4 の試しの口（開発の版だけ働く）: hash <額> / give <鍵> / buy <鍵>
 	void RigRevive(AXGearCCPawn* P);   // docs/93 P1 の撮るリグ: 復帰の予約を消して、その場で起こす（出撃点へ戻さない）
 	float MatchT() const;                       // 試合の頭からの秒（出撃の秒読みの間は負）

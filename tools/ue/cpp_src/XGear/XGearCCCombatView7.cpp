@@ -83,7 +83,7 @@ void AXGearCCCombatView::DrawTuneFields(const AXGearCCGameState* GS, int32 Local
 				X2Draw(K0 | 18, TEXT("Disc"), TEXT("FloorDisc_N"), FTransform(R0, Ct - FVector(0.f, 0.f, 2.f), FVector(Rs * 0.74f)), FLinearColor(Gc.R, Gc.G, Gc.B, 0.32f), 14.f, 0.22f, K, 0.45f);
 				if (bMine) { X2Draw(K0 | 17, TEXT("Tube"), TEXT("ThreadFlat_N"), FTransform(R0, Ct, FVector(Rs, Rs, 0.14f * InK)), FLinearColor(Tc.R, Tc.G, Tc.B, K), 0.f, 0.f, 1.9f, 0.f); }
 				// 縁の緑の光の幕 = 前の見えに在った層のまま（結晶ではない。これまで外すと、昼は「緑 = 回復」が読めなかった = 撮影 p1 の B06〜B08）。持ち主の線（14 cm = 24 cm では、中に居る時に地平の高さを横切る太い線になった）の上から立つ
-				X2Draw(K0 | 19, TEXT("Tube"), TEXT("Aura_N"), FTransform(R0, Ct + FVector(0.f, 0.f, 14.f * InK), FVector(Rs, Rs, 1.15f * InK)), FLinearColor(Gc.R, Gc.G, Gc.B, 1.f), float(FMath::RoundToInt(6.2832f * Rs / 3.2f)), 0.30f, K * 0.85f, 1.f);
+				X2Draw(K0 | 19, TEXT("Tube"), TEXT("Aura_N"), FTransform(R0, Ct + FVector(0.f, 0.f, (bMine ? 14.f : 28.f) * InK), FVector(Rs, Rs, 1.15f * InK)), FLinearColor(Gc.R, Gc.G, Gc.B, 1.f), float(FMath::RoundToInt(6.2832f * Rs / 3.2f)), 0.30f, K * 0.85f, 1.f);
 				for (int32 k = 0; k < 6; ++k)
 				{
 					const float Fr6 = FMath::Clamp(Rem / Life * 6.f - float(k), 0.f, 1.f);
@@ -124,10 +124,12 @@ void AXGearCCCombatView::DrawTuneFields(const AXGearCCGameState* GS, int32 Local
 			const bool bIn = FVector::DistSquared(CamP, Ct) < FMath::Square(double(Fd.R) * 100.0);
 			const float Dep = TEo(Age / 0.40f);
 			const float RemK = FMath::Clamp((Fd.EndTime - NowS) / 1.0f, 0.f, 1.f);
-			// 🔴 外しの回 19: 終わりの 0.5 秒 = 光る縁が頂から地面へ下りて、その後ろが消える（前 = 結晶 10 個が滑り落ちる）
+			// 🔴 外しの回 19: 終わりの 0.5 秒 = 地面の縁から頂へ、濃い線 1 本が駆け上がりながら消える（前 = 結晶 10 個が滑り落ちる）。
+			//   直し 1 回目（批評役 r1「薄い帯だけ・衝撃の帯と似る」）: 頂から地面へ消していた = 中に居る人の画面では、最後の一瞬まで何も変わらなかった → 縁（地面の側）から消す材 PlDome。床の輪は先に消し、外へ広がる輪は出さない
 			const float EndP = bPl ? 1.f - FMath::Clamp((Fd.EndTime - NowS) / 0.5f, 0.f, 1.f) : 0.f;
 			if (EndP > 0.f) { XGearCCFx2::PlainNote(19); }
-			if (UMaterialInstanceDynamic* Md = X2Draw(K0 | 16, TEXT("DomeS"), TEXT("Dome_N"), FTransform(R0, Ct, FVector(Rs)), Tc, 0.22f + 0.78f * RemK, FMath::Min(Dep, 1.f - TEi(EndP)), bPl ? 1.f : OutK, bIn ? 1.f : 0.f))
+			const float Kf19 = (EndP > 0.f) ? (1.f - FMath::Clamp(EndP * 4.f, 0.f, 1.f)) : 1.f;
+			if (UMaterialInstanceDynamic* Md = X2Draw(K0 | 16, TEXT("DomeS"), (EndP > 0.f) ? TEXT("PlDome_N") : TEXT("Dome_N"), FTransform(R0, Ct, FVector(Rs)), Tc, FMath::Max(0.22f + 0.78f * RemK, bPl ? 0.60f : 0.f), Dep, (EndP > 0.f) ? TEi(EndP) : (bPl ? 1.f : OutK), bIn ? 1.f : 0.f))
 			{
 				GapApplyCanopy(Md, FVector(Fd.Pos));   // 被弾の輪（手元の見せ弾が面で止まった点）
 				// 🔴 tune3（docs/78 §5z-20）: 柄 3 種の切り替え・稲妻・当たった所の白い光 = 材が描く（Q0 口・Q1 区画の年齢・Q2 稲妻の時刻の止め）
@@ -144,8 +146,8 @@ void AXGearCCCombatView::DrawTuneFields(const AXGearCCGameState* GS, int32 Local
 				if (XGearCCFx2::DomeHitHold()) { const FVector Hp = Ct + (CamP - Ct).GetSafeNormal() * (Rs * 100.f); Md->SetVectorParameterValue(TEXT("Hit0"), FLinearColor(float(Hp.X), float(Hp.Y), float(Hp.Z), W->GetTimeSeconds() - 0.03f)); }   // 確かめ: カメラの側の面に当たりを置き続ける
 				if (bT3) { ++NTn3[0]; }
 			}
-			X2Draw(K0 | 17, TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(R0, Ct + FVector(0.f, 0.f, 1.f), FVector(Rs * (0.30f + 0.70f * Dep))), Tc, 30.f, 0.f, K, 0.f);
-			X2Draw(K0 | 18, TEXT("RingMid"), TEXT("FloorRing_N"), FTransform(R0, Ct, FVector(Rs * 1.07f)), FLinearColor(Tc.R, Tc.G, Tc.B, 0.45f), 30.f, 0.5f, K * 0.6f, 0.4f);
+			X2Draw(K0 | 17, TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(R0, Ct + FVector(0.f, 0.f, 1.f), FVector(Rs * (0.30f + 0.70f * Dep))), Tc, 30.f, 0.f, K * Kf19, 0.f);
+			X2Draw(K0 | 18, TEXT("RingMid"), TEXT("FloorRing_N"), FTransform(R0, Ct, FVector(Rs * 1.07f)), FLinearColor(Tc.R, Tc.G, Tc.B, 0.45f), 30.f, 0.5f, K * 0.6f * Kf19, 0.4f);
 			{
 				const float EndU = 1.f - FMath::Clamp((Fd.EndTime - NowS) / 0.5f, 0.f, 1.f);
 				if (EndU > 0.f)
@@ -156,7 +158,7 @@ void AXGearCCCombatView::DrawTuneFields(const AXGearCCGameState* GS, int32 Local
 						const FVector Sp(FMath::Cos(El) * FMath::Cos(Az), FMath::Cos(El) * FMath::Sin(Az), FMath::Sin(El));
 						X2Draw(K0 | uint64(24 + k), (k & 1) ? TEXT("Crystal_2") : TEXT("Crystal_0"), TEXT("CrystalD_N"), FTransform(FRotator(-60.f + 40.f * EndU, FMath::RadiansToDegrees(Az) + 90.f + 200.f * EndU, 30.f * float(k)), Ct + Sp * (Rs * 100.f), FVector(1.1f, 1.3f, 1.3f) * (1.f - 0.45f * EndU)), Tc);
 					}
-					X2Draw(K0 | 19, TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(R0, Ct + FVector(0.f, 0.f, 2.f), FVector(Rs * (1.f + 0.22f * TEo(EndU)))), Tc, 30.f, 2.f, 1.f - EndU, 0.6f);
+					if (!bPl) X2Draw(K0 | 19, TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(R0, Ct + FVector(0.f, 0.f, 2.f), FVector(Rs * (1.f + 0.22f * TEo(EndU)))), Tc, 30.f, 2.f, 1.f - EndU, 0.6f);
 				}
 			}
 			++NTn[7];
@@ -209,18 +211,26 @@ void AXGearCCCombatView::DrawTuneFields(const AXGearCCGameState* GS, int32 Local
 			// 🔴 tune3（docs/78 §5z-20・Ric「設置されていることが分かるように視認性を上げてください」）: 案 A = 面の視認性の段 + 辺と矢を強く / 案 B = 案 A + 四隅に立ち上がる光の柱。味方の物だけ（相手の物は薄いまま）
 			const int32 PLk = bMine ? XGearCCFx2::PanelLook(W) : 0;
 			if (PLk > 0) { ++NTn3[PLk]; }
+			// 直し 1 回目（批評役 r1「進む向き・速さが無い」）: 板の面を後ろ → 前へ流れる、先が太く明るく尾が細る筋（材 PlBelt・床に寝かせる）。レーン = 板の幅の割合 −1〜1・W = 幅 m・Pa = 位相（1 = 板 1 枚ぶん進む）
+			auto Flow = [&](uint64 Key, float Lane, float Wd, float Pa, const FLinearColor& C)
+			{
+				const float U = FMath::Frac(Pa), Hx = (U * 1.30f - 0.5f) * Lr;
+				const float Hc = FMath::Min(Hx, Lr * 0.5f), Tl = FMath::Max(Hx - 0.48f * Lr, -Lr * 0.5f), Ls = Hc - Tl;
+				if (Ls < 12.f) { return; }
+				const float Fa = FMath::Clamp(U / 0.10f, 0.f, 1.f) * FMath::Clamp((1.f - U) / 0.14f, 0.f, 1.f);
+				X2Draw(Key, TEXT("Ribbon"), TEXT("PlBelt_N"), FTransform(FRotator(0.f, Fd.Yaw, 0.f), Ct + Dp * Tl + Pp * (Lane * Hw) + FVector(0.f, 0.f, 4.f), FVector(Ls / 100.f, Wd, 1.f)), FLinearColor(C.R, C.G, C.B, C.A * Fa * K), 1.f, 1.f + FMath::Clamp(Wd * 50.f / Ls, 0.02f, 0.45f), 2.0f, 1.f);
+			};
+			if (!(bPl && !bMine))   // 仮の見えの敵の板 = 面の淡い流れの代わりに、敵の色の筋 1 本（下）= 描く数は前と同じ
 			X2Draw(K0 | 16, TEXT("Ribbon"), TEXT("Road_N"), FTransform(FRotator(0.f, Fd.Yaw, 0.f), Ct - Dp * (Lr * 0.5f) + FVector(0.f, 0.f, 2.f), FVector(Lr / 100.f, Fd.R * 2.f, 1.f)), Cf, Lr, bMine ? (0.5f + 2.3f * Arm) : 0.3f, (bMine ? ((PLk > 0) ? 2.6f : 1.6f) : 0.55f) * K, (PLk > 0) ? 1.f : 0.f);
 			if (bPl)
 			{
 				if (bMine)
 				{
 					// 🔴 外しの回 2: 板の面の上を前へ流れる光の帯 3 本（床から 4 cm = 自機を隠さない。速さは前の結晶と同じ式）。四隅の光の柱（案 B = Ric が選んだ物）と前後の辺は残す
-					for (int32 a = 0; a < 3; ++a)
-					{
-						const float U = FMath::Frac(Tw * (0.35f + 0.55f * Arm) + float(a) / 3.f);
-						const float Fa = FMath::Sin(U * 3.14159265f);
-						X2Draw(K0 | uint64(28 + a), TEXT("Ribbon"), TEXT("ThreadFlat_N"), FTransform(FRotator(0.f, Fd.Yaw + 90.f, 0.f), Ct + Dp * ((U - 0.5f) * Lr) - Pp * (Hw * 0.80f) + FVector(0.f, 0.f, 4.f), FVector(Hw * 1.6f / 100.f, 0.34f + 0.30f * Fa, 1.f)), FLinearColor(Tc.R, Tc.G, Tc.B, Fa * K), 0.f, 0.f, 1.9f, 0.f);
-					}
+					//   直し 1 回目: 横向きの帯（どちらへ進むかが止まった画で読めない）→ 前へ流れる筋 3 本（真ん中が先を行く = 前を指す形）
+					//   位相 = 置いてからの秒で積む（0.35 枚 / 秒 → 踏めるようになると 0.90 枚 / 秒）。前の見えの式は 世界の秒 × 変わる速さ = 置いた直後の 0.3 秒だけ位相が何十周も飛んでいた
+					const float Tp7 = FMath::Max(NowS - Fd.StartTime, 0.f), Pf7 = 0.35f * Tp7 + 0.55f * ((Tp7 < Tune::PanelArmSec) ? (0.5f * Tp7 * Tp7 / Tune::PanelArmSec) : (Tp7 - 0.5f * Tune::PanelArmSec));
+					for (int32 a = 0; a < 3; ++a) { Flow(K0 | uint64(28 + a), (a == 1) ? 0.f : ((a == 0) ? -0.56f : 0.56f), (a == 1) ? 0.66f : 0.46f, Pf7 + ((a == 1) ? 0.16f : 0.f), FLinearColor(Tc.R, Tc.G, Tc.B, 1.f)); }
 					XGearCCFx2::PlainNote(2);
 				}
 				else
@@ -233,6 +243,7 @@ void AXGearCCCombatView::DrawTuneFields(const AXGearCCGameState* GS, int32 Local
 						const FVector A3 = Cq(Ea[e]), D3 = Cq(Eb[e]) - A3;
 						X2Draw(K0 | uint64(20 + e), TEXT("Ribbon"), TEXT("Thread_N"), FTransform(D3.Rotation(), A3, FVector(float(D3.Size()) / 100.f, 0.13f, 1.f)), FLinearColor(Tc.R, Tc.G, Tc.B, 0.95f * K), float(D3.Size()), 0.f, 1.7f, 0.f);
 					}
+					Flow(K0 | 16, 0.f, 0.56f, Tw * 0.60f, FLinearColor(Tc.R, Tc.G, Tc.B, 0.90f));   // 直し 1 回目: 真ん中を前へ流れる敵の色の筋 = 加速する板・その向き
 					XGearCCFx2::PlainNote(3);
 				}
 			}

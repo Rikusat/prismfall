@@ -1395,11 +1395,68 @@ MATS.update({
                    team=False, usage="mesh", nf=(60.0, 160.0)),
     "OdPool": dict(code=OD_POOL, inputs=["UV"], tex=["Noise"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(60.0, 140.0)),
 })
-VER = "x2-v59"   # 段 2（docs/78 §5z-15・§5z-17）: 防弾ドーム Dome（絵 Cell・網 DomeS）・オーラの炎 Aura・スキャンの光の壁 ScanWall・機体の写しの種類 7 突進の金 / 8 構えの紫 / 9 破甲の割れ目 ｜ v49（tune3・docs/78 §5z-20）: 防弾ドームの柄 3 種の溶かし切り替え・稲妻・当たった所の白い光（Q0〜Q2）・道の式の視認性の段（P3）
+# ════ VFX の外しの回・直し 1 回目（批評役 r1 = 「読めない」の番号）: 仮の見えの材 4 つを足す。在る材（Thread・ThreadFlat・Dome・Aura = 合格した見えも使う）は変えない ════
+# ---- 先の太い筋（SM_X2_Ribbon・カメラへ向く）: 先（UV.x = 1）が太く明るく丸い・尾へ細く消える = 止まった画でも進む向きが読める（Thread は端から端まで同じ太さ = 棒に見えた）
+#      P0 = 長さ cm（未使用）/ P1 = 先の丸みの割合（幅の半分 ÷ 長さ）/ P2 = 芯の明るさ / P3 = 0（押し出しの弧 cm）
+PL_LINE = (
+    "float u = saturate(UV.x); float hf = clamp(P1, 0.02, 0.45); float hd = 1.0 - hf; float s = saturate((u - hd) / hf);"
+    " float wd = lerp(0.12, 1.0, pow(saturate(u / hd), 0.85)) * sqrt(saturate(1.0 - s * s));"
+    " float v = abs((UV.y - 0.5) * 2.0) / max(wd, 0.02);"
+    " float core = 1.0 - smoothstep(0.30, 0.62, v); float body = 1.0 - smoothstep(0.80, 1.0, v);"
+    " float3 col = lerp(Col.rgb * 0.22, Col.rgb * max(P2, 0.1), core);"
+    " return float4(col, body * saturate(u / 0.5) * Col.a);"
+)
+# ---- 弧に切れる帯（輪・筒・床に寝かせた帯。UV.x = 周り〔長さ〕・UV.y = 幅）
+#      P0 = 弧の数（0 = 切れ目なし）/ P1 = 型: 0 = 端のやわらかい弧・1.x = 先が太く尾が細る弧（x = 先の丸みの割合）・2.x = ちらつく途切れ（x = 刻みの種）/ P2 = 芯の明るさ / P3 = 弧の埋まり 0〜1
+PL_BELT = (
+    "float on = step(0.5, P0); float nn = max(floor(P0 + 0.001), 1.0); float ty = floor(P1 + 0.0001); float fr = frac(P1 + 0.0001);"
+    " float cm = on * step(0.5, ty) * step(ty, 1.5); float gl = on * step(1.5, ty);"
+    " float seg = frac(UV.x * nn); float idx = floor(UV.x * nn);"
+    " float h1 = frac(sin(idx * 12.9898 + fr * 371.719) * 43758.5453);"
+    " float fl = lerp(1.0, clamp(P3, 0.02, 1.0) * lerp(1.0, 0.45 + 0.55 * h1, gl), on);"
+    " float u = seg / fl; float ina = lerp(1.0, step(u, 1.0), on);"
+    " float hf = clamp(fr, 0.02, 0.45); float hd = 1.0 - hf; float s = saturate((u - hd) / hf);"
+    " float wd = lerp(1.0, lerp(0.14, 1.0, pow(saturate(u / hd), 0.85)) * sqrt(saturate(1.0 - s * s)), cm);"
+    " float v = abs((UV.y - 0.5) * 2.0) / max(wd, 0.02);"
+    " float core = 1.0 - smoothstep(0.30, 0.62, v); float body = 1.0 - smoothstep(0.80, 1.0, v);"
+    " float ea = lerp(lerp(1.0, saturate(u / 0.06) * saturate((1.0 - u) / 0.06), on), saturate(u / 0.55), cm);"
+    " float vis = lerp(1.0, step(0.14, h1), gl);"
+    " float3 col = lerp(Col.rgb * 0.22, Col.rgb * max(P2, 0.1), core);"
+    " return float4(col, body * ina * ea * vis * Col.a);"
+)
+# ---- 天蓋が縁から消える（DOME の写し）: P2 = 切り上がりの高さ 0〜1（下から消えていき、切れ目に濃い線 1 本）。Dome は地面から上へ灯る向きしか持たない
+PL_DOME = _rep(DOME, [
+    (" al = saturate(al) * saturate(P2) * Col.a;",
+     " float ct = saturate(P2); float eg = (1.0 - smoothstep(0.0, 0.030 * (1.0 - 0.6 * ct), abs(h - ct))) * (1.0 - smoothstep(0.90, 1.0, ct)); float gone = smoothstep(ct - 0.004, ct + 0.004, h);"
+     " al = max(saturate(al * 1.6) * gone, eg) * Col.a;"),
+    (" return float4(col, al);", " col = lerp(col, Col.rgb * 2.6, eg); return float4(col, al);"),
+])
+# ---- 低く重い霧（筒 Tube = 機体のまわり / 円盤 Disc = 床の輪）: むらのある雲。Aura は白い縁の炎の舌・HoloFlat は一様な輪 = どちらも霧に見えない
+#      P0 = 周りの絵の回数（整数）/ P1 = 流れる速さ / P2 = 濃さ / P3 = 筒: 高さの割合 0〜1・円盤: −（内の縁の半径の割合）
+PL_MIST = (
+    "float fl = step(P3, -0.001); float ri = clamp(-P3, 0.0, 0.9); float rv = ((0.10 + 0.90 * UV.y) - ri) / (1.0 - ri);"
+    " float4 n1 = Texture2DSample(Noise, NoiseSampler, float2(UV.x * P0 + Tm * P1, UV.y * 0.35 - Tm * P1 * 0.5));"
+    " float4 n2 = Texture2DSample(Noise, NoiseSampler, float2(UV.x * P0 * 2.0 - Tm * P1 * 1.4 + 0.37, UV.y * 0.60 + 0.21));"
+    " float n = saturate((n1.r * 0.60 + n2.r * 0.55 - 0.18) * 1.35);"
+    " float h = lerp(UV.y, abs(rv - 0.45) * 1.2 + step(rv, 0.0) * 9.0, fl);"
+    " float top = lerp(saturate(P3), 1.0, fl) * (0.22 + 0.95 * n);"
+    " float body = 1.0 - smoothstep(top * 0.10, max(top, 0.02), h);"
+    " float ndv = abs(dot(normalize(N), normalize(V)));"
+    " float soft = lerp(saturate((Sdp - Pd) / 35.0) * (0.55 + 0.45 * ndv), 1.0, fl);"
+    " float3 col = Col.rgb * (0.55 + 1.35 * n * n);"
+    " return float4(col, saturate(body * (0.45 + 0.75 * n)) * soft * saturate(P2) * Col.a);"
+)
+MATS.update({
+    "PlLine": dict(code=PL_LINE, inputs=["UV"], params=dict(P4), vparams=dict(COLP), wpo=BEAM_WPO, wpo_inputs=["Lp", "Ox", "Oy", "Cp", "Wp"], team=False, usage="mesh", nf=(60.0, 140.0)),
+    "PlBelt": dict(code=PL_BELT, inputs=["UV"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(60.0, 140.0)),
+    "PlDome": dict(MATS["Dome"], code=PL_DOME),
+    "PlMist": dict(code=PL_MIST, inputs=["UV", "N", "V", "Tm", "Pd", "Sdp"], tex=["Noise"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(50.0, 130.0)),
+})
+VER = "x2-v60"   # v60 = 外しの回・直し 1 回目の材 4 つ（PlLine・PlBelt・PlDome・PlMist）｜ 段 2（docs/78 §5z-15・§5z-17）: 防弾ドーム Dome（絵 Cell・網 DomeS）・オーラの炎 Aura・スキャンの光の壁 ScanWall・機体の写しの種類 7 突進の金 / 8 構えの紫 / 9 破甲の割れ目 ｜ v49（tune3・docs/78 §5z-20）: 防弾ドームの柄 3 種の溶かし切り替え・稲妻・当たった所の白い光（Q0〜Q2）・道の式の視認性の段（P3）
 
 # 式の入力の型（確かめ用）
 _TYPES = {"UV": "float2", "UV1": "float2", "UV2": "float2", "UV3": "float2", "Rt": "float", "Sd": "float", "Team": "float3", "Lin": "float", "Tm": "float",
-          "N": "float3", "V": "float3", "Wp": "float3", "Ts": "float", "Ox": "float3", "Oy": "float3", "Cp": "float3", "Pd": "float", "Sdp": "float", "Lp": "float3", "Vc": "float4", "Pc": "float4", "Op": "float3"}
+          "N": "float3", "V": "float3", "Wp": "float3", "Ts": "float", "Ox": "float3", "Oy": "float3", "Cp": "float3", "Pd": "float", "Sdp": "float", "Lp": "float3", "Vc": "float4", "Pc": "float4", "Op": "float3", "Sop": "float3"}
 
 
 def check():

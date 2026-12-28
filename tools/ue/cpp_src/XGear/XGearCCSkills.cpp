@@ -78,6 +78,14 @@ static FAutoConsoleVariableRef CVarXGearCCMarkShBug(TEXT("xgear.CCMarkShBug"), G
 #endif
 int32 UXGearCCRules::MarkShModeNow() const { return ((RRi & 8) != 0 && GXGearCCMarkSh != 0) ? ((GXGearCCMarkShBug != 0) ? 2 : 1) : 0; }
 int32 UXGearCCRules::MarkHpModeNow() const { return GXGearCCMarkHP; }
+void UXGearCCRules::RigEn(AXGearCCPawn* P, float V)
+{
+#if !UE_BUILD_SHIPPING
+	if (!P) { return; }
+	P->Sk.EN = FMath::Clamp(V, 0.f, 100.f);
+	if (P->Move) { P->Move->FlyEN = P->Sk.EN; }
+#endif
+}
 void UXGearCCRules::RigMark(AXGearCCPawn* Target, float Sec, bool bWithHP)
 {
 #if !UE_BUILD_SHIPPING

@@ -271,6 +271,7 @@ private:
 	bool DrawX5Rime(const AXGearCCPawn* P, FGapPawn& G, bool bOn, bool bVis, bool bOwn, float Tw, const FVector& CamP);   // 場で遅い機体の霜（船体の形の網）。戻り = 新しい見えで受け持った（前の霜と減速の欠片は出さない）
 	int32 NX5Rime[2] = { 0, 0 };   // 計器: 霜を描いた回り・噛む光を付けた回数（相手の側）
 	void X5RimeFirst(const AXGearCCPawn* P, FGapPawn& G, float Tw);   // 初めて見た機体の霜（影分身 = 同じ名札の本物の状態を丸ごと写す）
+	void GapFirst(const AXGearCCPawn* P, FGapPawn& G, float Tw);      // 🔴 外しの回（網の監査 N-10）: 同じく、麻痺明けの免疫・封印・破甲・減速の始まりを写す
 	void DrawX5Charge(const class AXGearCCPawn* P, float Held, float Gone);   // 回復の弾の溜め（手元だけ）: Held = 押している秒・Gone = 離してからの秒
 	static FVector X5VisOff(const class AXGearCCPawn* P);                    // 見えている機体の位置 − 規則の位置（刻みの間の補い）= 機体に付く見えが震えない
 	float X5HoldT0 = -1.f, X5HoldRel = -1.f; uint8 X5HoldSeq = 0; int32 NX5Lay[4] = { 0, 0, 0, 0 };   // 溜めの始まり・最後に押していた時刻・その時の撃った回数 / 計器: 描いた回り（冷気・跡・出る瞬間・溜め）
@@ -304,6 +305,7 @@ private:
 		float HT[6] = { -9.f, -9.f, -9.f, -9.f, -9.f, -9.f }; int32 HI = 0;
 		float FrostNext = 0.f; int32 FrostN = 0;   // 🔴 RI1 段 2: 場で遅い機体の霜の粒の次の秒・出した数（黄金角の番号）
 		bool bRime = false; float RimeAt = -9.f, RimeEnd = -9.f, RimeBite = -9.f;   // RI1 VFX の磨き込み: 場で遅い機体の霜の始まり・解けた時刻・毎秒 40 が噛んだ時刻
+		bool bImmLog = false;                                // 外しの回: 免疫の殻を描いた証人の行を 1 回だけ
 		bool bOd = false; float OdAt = -9.f, OdEnd = -9.f;   // 🔴 RI1 段 2b: オーバードライブ（旗 256）の始まりと終わりを見た時刻
 	};
 	TMap<TWeakObjectPtr<const AXGearCCPawn>, FGapPawn> GapP;

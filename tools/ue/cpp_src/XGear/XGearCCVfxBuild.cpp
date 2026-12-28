@@ -1358,7 +1358,9 @@ namespace
 			// チームの色の板・結晶 → チームの色の筋 / 中立の剥片・色つきの結晶 → 白〜薄い菫の筋
 			FString M = E.Mat.EndsWith(TEXT("@N")) ? TEXT("PlSparkC@N") : TEXT("PlSpark");
 			if (bGp) { M = TEXT("^") + M; }
-			E = X1Sparks(*M, N0, L0, L1, V0 * Kd, V1 * Kd, Cone0, FMath::Max(3.5f, 12.f * S0), FMath::Max(16.f, 60.f * S0), FMath::Max(5.f, 12.f * S1), FMath::Max(24.f, 60.f * S1), G ? G->C : 0.f, Dl);
+			// 直し 1 回目（批評役 r1「散る物が見えない・壊れた事が見えない」）: ドローンが壊れる・透明が解ける = 主役の筋なので太く長く
+			const float Zw = (Sys == TEXT("Gp_DronePop")) ? 1.8f : ((Sys == TEXT("Gp_CloakBreak")) ? 1.5f : 1.f), Zl = (Sys == TEXT("Gp_DronePop")) ? 3.0f : ((Sys == TEXT("Gp_CloakBreak")) ? 2.2f : 1.f);
+			E = X1Sparks(*M, N0, L0, L1, V0 * Kd, V1 * Kd, Cone0, FMath::Max(3.5f, 12.f * S0) * Zw, FMath::Max(16.f, 60.f * S0) * Zl, FMath::Max(5.f, 12.f * S1) * Zw, FMath::Max(24.f, 60.f * S1) * Zl, G ? G->C : 0.f, Dl);
 			return 1;
 		}
 		const bool bX1 = E.Mat.StartsWith(TEXT("^"));
@@ -1371,11 +1373,12 @@ namespace
 		if (Mb == TEXT("BurstC@N"))
 		{
 			if (Sys == TEXT("Sk_Pop")) { E = X1Card(TEXT("PlFlash"), 1, 120.f, 140.f, 0.15f, 0.17f); return 1; }
+			if (Sys == TEXT("Gp_CloakBreak")) { E = X1Card(TEXT("^DotC@N"), 1, 90.f, 110.f, 0.14f, 0.18f); return 1; }   // 直し 1 回目: 透明が解けた瞬間の丸い光
 			return 2;
 		}
 		if (Sys == TEXT("Kill_Burst") && Mb == TEXT("BurstL")) { return 2; }                                                  // 撃破 = 閃光 + 筋 + 塵 + 床の跡 + 機体の残骸だけ（後から弾ける小さな星は出さない）
 		if (Mb == TEXT("Tongue") && Sys.StartsWith(TEXT("Muzzle")) && Cone0 > 80.f) { return 2; }                            // 砲口 = 丸い閃光 + 前へ走る短い筋（横へ開く刃 = 十字の星に見えた）
-		if (Mb == TEXT("FbBurst")) { Card(0.45f); return To(TEXT("PlFlash")); }   // 星は面の大半が空・丸は全部が面 = 同じ径だと大きく光る → 径を半分ほどに
+		if (Mb == TEXT("FbBurst")) { Card(Sys == TEXT("Gp_DronePop") ? 0.95f : 0.45f); return To(TEXT("PlFlash")); }   // 星は面の大半が空・丸は全部が面 = 同じ径だと大きく光る → 径を半分ほどに
 		if (Mb == TEXT("Charge")) { Card(0.80f); return To(TEXT("PlCharge")); }
 		if (Mb == TEXT("BurstG@N")) { Card(0.24f); return To(TEXT("PlDotG@N")); }                                           // 琥珀の昇る粒・沈む粒
 		if (Mb.StartsWith(TEXT("Burst")))
@@ -1399,6 +1402,7 @@ namespace
 		}
 		if (Mb == TEXT("RingG@N")) { return To(TEXT("PlRingG@N")); }
 		if (Mb == TEXT("RingH") || Mb == TEXT("RingK") || Mb == TEXT("RingF") || Mb == TEXT("RingS") || Mb == TEXT("RingT")) { return To(TEXT("PlRing")); }
+		if (Mb == TEXT("Glint") && Sys == TEXT("Gp_DronePop")) { E = X1Puff(TEXT("FbDustD@N"), 3, 70.f, 120.f, 0.50f, 0.80f, 25.f, 30.f, 90.f, -160.f, 0.02f); return 1; }   // 直し 1 回目: 壊れた煙 3 つ（前の光の粒 6 つの代わり）
 		if (Mb == TEXT("Glint")) { Card(0.45f); return To(TEXT("Dot")); }
 		if (Mb == TEXT("GlintG@N")) { Card(0.45f); return To(TEXT("PlDotG@N")); }
 		// 弾: 尾は同じ板の大きさ・先は丸い粒（面積を前の菱形とそろえた）

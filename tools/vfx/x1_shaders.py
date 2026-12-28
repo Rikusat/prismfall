@@ -396,7 +396,7 @@ PL_FLASH = (   # 丸い閃光: 白く熱い芯 + 色の光がやわらかく外�
     " float body = 1.0 - pow(0.0672, pow(1.0 - q, 1.35) * (1.0 - F.ei((t - 0.12) / 0.88, Lin)));"   # 外へなだらかに溶ける（端も芯も、固い丸の縁を持たない）
     " float core = pow(saturate(1.0 - q / 0.34), 1.6) * (1.0 - F.eo((t - 0.02) / 0.40, Lin));"
     " float3 sat = F.sat(Team);"
-    " float3 col = lerp(sat * GB, float3(1.0, 1.0, 1.0) * GC, saturate(core * 1.7));"
+    " float3 col = lerp(sat * GB * (0.10 + 0.90 * pow(saturate(1.0 - q), 1.3)), float3(1.0, 1.0, 1.0) * GC, saturate(core * 1.7));"   # 外ほど暗い（批評 r1: 夜の撃破の光は、明るさが振り切れて「青い半球の守り」に見えた）
     " return float4(col, saturate(max(body, core * 1.5)));"
 )
 PL_CHARGE = (   # 溜め: 細い輪 1 本が中心へ加速して締まる + 着く頃に芯が灯る
@@ -423,31 +423,29 @@ PL_STREAK = (   # 短い光の筋（舌の代わり・根元 = UV.y 1）: 幅の
     " float inb = step(tl, y) * step(y, hd);"
     " float e0 = saturate(s / 0.10);"
     " float e1 = saturate((1.0 - s) / 0.10);"
-    " float cap = sqrt(saturate(e0 * (2.0 - e0))) * sqrt(saturate(e1 * (2.0 - e1)));"
+    " float cap = lerp(sqrt(saturate(e0 * (2.0 - e0))) * sqrt(saturate(e1 * (2.0 - e1))), 1.0, RF);"
     " float wd = max(WB * cap * (1.0 - 0.45 * t), 0.001);"
     " float body = saturate(1.0 - v / wd) * inb;"
-    " float core = pow(body, 3.4) * (1.0 - 0.60 * t) * (0.35 + 0.65 * s);"
+    " float core = pow(body, 3.4) * (1.0 - 0.60 * t) * (0.35 + 0.65 * s) * (1.0 - 0.70 * RF);"
     " float3 sat = F.sat(Team);"
     " float3 col = lerp(sat * GB, float3(1.0, 1.0, 1.0) * GC, saturate(core * 1.10));"
     " col = lerp(sat * 0.24 + float3(0.01, 0.0, 0.03), col, smoothstep(0.06, 0.30, body));"
-    " return float4(col, saturate(body * 3.0) * (0.55 + 0.45 * s) * lerp(1.0, smoothstep(0.12, 0.52, y), RF));"   # RF 1 = 根元の半分を消す（扇に開く筋 = 1 点に集まって「とがった結晶の束」に見えない）
+    " return float4(col, saturate(body * 3.0) * (0.55 + 0.45 * s) * lerp(1.0, smoothstep(0.12, 0.52, y) * (1.0 - 0.90 * smoothstep(0.45, 1.0, s)), RF));"   # RF 1 は先も溶ける（批評 r1: 柱の根もとの「とげ」）/ RF 1 = 根元の半分を消す（扇に開く筋 = 1 点に集まって「とがった結晶の束」に見えない）
 )
-PL_SPARK = (   # 飛ぶ火花（くさびの代わり・先 = UV.y 0）: 幅のそろった短い線・先は丸い・尾へ薄れる
+PL_SPARK = (   # 飛ぶ火花（くさびの代わり・先 = UV.y 0）: 細い光の筋。両端も両脇もやわらかく溶ける = 固い輪郭を持たない（批評 r1: 幅のそろった短い線は「短い板・とげ」に見えた）。熱い白が長く残り、暗い色の棒にならずに薄れて消える
     "float t = saturate(Rt);"
     " float y = saturate(UV.y);"
     " float v = abs(UV.x - 0.5) * 2.0;"
-    " float keep = 1.0 - 0.62 * F.ei(t, Lin);"
+    " float keep = 1.0 - 0.50 * F.ei(t, Lin);"
     " float yy = y / max(keep, 0.001);"
-    " float e0 = saturate(yy / 0.14);"
-    " float cap = sqrt(saturate(e0 * (2.0 - e0)));"
-    " float wd = max(0.44 * cap, 0.001);"
-    " float body = saturate(1.0 - v / wd) * step(yy, 1.0);"
-    " float core = pow(body, 2.0) * saturate(1.0 - yy * 1.2);"
-    " float temp = F.eo(t / 0.55, Lin);"
+    " float en = smoothstep(0.0, 0.40, yy) * (1.0 - smoothstep(0.40, 1.0, yy));"
+    " float body = saturate(1.0 - v / (0.40 * keep));"   # 短くなる時は細くもなる = 終わりに太い短い棒にならない
+    " float core = pow(body, 2.0) * en;"
+    " float temp = F.eo(t / 0.32, Lin);"
     " float3 sat = F.sat(Team);"
-    " float3 hotc = lerp(float3(1.0, 1.0, 1.0) * GC, sat * GB * 1.6, temp);"
-    " float3 col = lerp(sat * GB * (1.0 - 0.5 * temp), hotc, saturate(core * 1.5));"
-    " float al = saturate(body * 2.2) * saturate(1.0 - yy * yy);"
+    " float3 hotc = lerp(float3(1.0, 1.0, 1.0) * GC, sat * GB * 1.8, temp);"
+    " float3 col = lerp(sat * GB, hotc, saturate(core * 1.6));"
+    " float al = saturate(body * 2.2) * en * (1.0 - F.ei((t - 0.60) / 0.40, Lin));"
     " return float4(col, al);"
 )
 PL_RING = (   # 丸い輪: 切れ目の無い細い線 1 本が減速して広がり、細くなって消える（後ろに薄い余り）
@@ -545,4 +543,4 @@ MATS = {
     "PlDotG":   dict(code=sub(DOT.replace("F.sat(Team)", "float3(1.0, 0.74, 0.36)"), GB=2.6, GC=7.0), team=False, seed="none", cap=1.6, nf=(350.0, 450.0)),   # 場の昇る粒（琥珀）
     "PlDotH":   dict(code=sub(DOT.replace("F.sat(Team)", "float3(0.10, 1.0, 0.32)"), GB=3.0, GC=7.0), team=False, seed="none", cap=1.7, nf=(300.0, 450.0)),    # 回復フィールドの昇る粒（回復の緑）
 }
-VER = "x1-v30"
+VER = "x1-v31"
