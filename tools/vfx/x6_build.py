@@ -237,26 +237,24 @@ def g_ring(out, NS=128):
 
 
 def g_dust(out):
-    """圧の壁の副: 種類 0 = 低い土ぼこり 60 / 1 = 丸い火花 70 / 2 = 始めに中心へ引かれる短い光 34 / 3 = 上へちぎれる霧の筋 26"""
+    """圧の壁の副: 種類 1 = 丸い火花 70 / 3 = 上へちぎれる霧 44（低い土ぼこりと、中心へ引かれる流れは床の材 X6WFloor が描く）"""
     b = B(74)
-    for k in range(60):
-        b.strip(0, k, 4, 2, 60)
     for k in range(44):
         b.strip(3, k, 2, 2, 44)
-    for k in range(34):
-        b.strip(2, k, 6, 1, 34)
     for k in range(70):
         b.strip(1, k, 2, 1, 70)
     return [b.done(out, "X6Dust")]
 
 
 def g_cap(out):
-    """制圧 2 倍: 種類 0 = 足元を速く回る短い弧 2（× 重ね 2）/ 1 = 昇る流れ 7 / 2 = 小さい光の粒 22"""
+    """制圧 2 倍: 種類 0 = 足元を速く回る短い弧の胴 2 / 3 = 弧に絡んで真ん中で交差する細い糸 5 × 2 / 1 = 昇る流れ 8 / 2 = 小さい光の粒 22"""
     b = B(75)
-    for k in range(4):
-        b.strip(0, k, 72, 8, 4)
-    for k in range(7):
-        b.strip(1, k, 34, 3, 7)
+    for k in range(2):
+        b.strip(0, k, 60, 6, 2)
+    for k in range(10):
+        b.strip(3, k, 48, 2, 10)
+    for k in range(8):
+        b.strip(1, k, 36, 3, 8)
     for k in range(22):
         b.strip(2, k, 1, 1, 22)
     return [b.done(out, "X6Cap")]

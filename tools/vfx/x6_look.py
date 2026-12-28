@@ -167,7 +167,7 @@ def gate(L, o, t, team, life=.45, Rs=1400., own=0):
 
 
 def cap(L, pos, t, own, team, bl=1.):
-    pos = np.array(pos, float); D = np.linalg.norm(pos - L.cam); sz = 1. if own else min(max(D / 800., 1.), 2.4); R0 = 134. * (1.10 + .06 + .15 if own else 1.18 + .06 + .23); f = np.array((pos[0], pos[1], L.floor_z)); P = dict(P0=t, P1=bl, P2=1., P3=float(own))
+    pos = np.array(pos, float); D = np.linalg.norm(pos - L.cam); sz = 1. if own else min(max(D / 800., 1.), 2.4); R0 = 134. * (1.06 if own else 1.30); f = np.array((pos[0], pos[1], L.floor_z)); P = dict(P0=t, P1=bl, P2=1., P3=float(own))
     L.d6("X5Quad", "X6CapFloor", f + [0, 0, 1.3], scale=(3.2, 3.2, 1.), P=dict(P, Hf=320.), col=team, Ex=(134., 85., 36., R0)); L.d6("X6Cap", "X6Cap", f, P=P, col=team, Ex=(134., 85., 36., R0), Mv=(0., 0., 0., sz ** .8))
 
 

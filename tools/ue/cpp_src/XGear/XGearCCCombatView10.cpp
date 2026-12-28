@@ -367,7 +367,7 @@ void AXGearCCCombatView::X6CapDraw(const AXGearCCPawn* P, FGapPawn& G, bool bOwn
 	const float Rh = FMath::Max(float(Ext.X), float(Ext.Y)), Sz = bOwn ? 1.f : Far6(CamP, B), Own = bOwn ? 1.f : 0.f;
 	const float P2 = FMath::Clamp(Rem / 0.18f, 0.f, 1.f);                     // 終わりの 0.18 秒で消える
 	const FQuat Yq = FRotator(0.f, float(GetTypeHash(P->NameTag) % 360u), 0.f).Quaternion();   // 名札ごとに回り始めをずらす（全員がそろって回らない。分身は同じ名札 = 本物と同じ）
-	const FLinearColor Ex(float(Ext.X), float(Ext.Y), float(Ext.Z), Rh * (bOwn ? 1.31f : 1.47f)), Mv(0.f, 0.f, 0.f, FMath::Pow(Sz, 0.8f));
+	const FLinearColor Ex(float(Ext.X), float(Ext.Y), float(Ext.Z), Rh * (bOwn ? 1.06f : 1.30f)), Mv(0.f, 0.f, 0.f, FMath::Pow(Sz, 0.8f));
 	static const FName NEx(TEXT("Ex")), NMv(TEXT("Mv")), NHf(TEXT("Hf"));
 	const uint32 Id = P->GetUniqueID();
 	if (UMaterialInstanceDynamic* M = X6Draw(LCapFl, K6(Id, 32), TEXT("X5Quad"), TEXT("X6CapFloor_N"), FTransform(Yq, B + FVector(0.f, 0.f, 1.3f), FVector(3.2f, 3.2f, 1.f)), Tc, Age, Bl, P2, Own, 1.f, -2)) { M->SetVectorParameterValue(NEx, Ex); M->SetScalarParameterValue(NHf, 320.f); }
@@ -478,7 +478,7 @@ void AXGearCCCombatView::TickX6()
 			if (UMaterialInstanceDynamic* M = X6Draw(LWFl, K6(Q.Id, 1, 0x5C), TEXT("X5Quad"), TEXT("X6WFloor_N"), FTransform(Rq, Q.Ct + Q.Fn * 1.0f, FVector(Q.R * 0.01057f, Q.R * 0.01057f, 1.f)), Tc, Age, 0.f, 1.f, Own, 1.f, -2)) { M->SetVectorParameterValue(NEx, Ex); M->SetScalarParameterValue(NHf, Q.R * 1.057f); }
 			if (Age < Skill::ImpactFxSec) { if (UMaterialInstanceDynamic* M = X6Draw(LWall, K6(Q.Id, 2, 0x5C), TEXT("X6Ring"), TEXT("X6Wall_N"), FTransform(Rq, Q.Ct), Tc, Age, 0.f, 1.f, Own, 4.2f, 0)) { M->SetVectorParameterValue(NEx, Ex); M->SetVectorParameterValue(NCn, FLinearColor(float(Q.Ct.X), float(Q.Ct.Y), float(Q.Ct.Z), 0.f)); } }
 			if (UMaterialInstanceDynamic* M = X6Draw(LDust, K6(Q.Id, 3, 0x5C), TEXT("X6Dust"), TEXT("X6Dust_N"), FTransform(Rq, Q.Ct), Tc, Age, 0.f, 1.f, Own, 8.5f, 1)) { M->SetVectorParameterValue(NEx, Ex); }
-			X6Lamp(K6(Q.Id, 4, 0x5C), Q.Ct + FVector(0.f, 0.f, 90.f), Tc, 150.f * FMath::Clamp((Age - 0.03f) / 0.03f, 0.f, 1.f) * FMath::Exp(-FMath::Max(Age - 0.06f, 0.f) / 0.11f), 900.f);
+			X6Lamp(K6(Q.Id, 4, 0x5C), Q.Ct + FVector(0.f, 0.f, 90.f), Tc, 110.f * FMath::Clamp((Age - 0.040f) / 0.015f, 0.f, 1.f) * FMath::Exp(-FMath::Max(Age - 0.055f, 0.f) / 0.050f), 700.f);      // 出た瞬間の白熱の山だけ（長く残すと床の全部が一色になる）
 		}
 		// C パネル: 床のにじむ光 → 薄い発進装置（不透明）→ 長辺の光の膜と四隅の柱（味方の物だけ = 案 B）
 		for (auto It = X6Pads.CreateIterator(); It; ++It)
