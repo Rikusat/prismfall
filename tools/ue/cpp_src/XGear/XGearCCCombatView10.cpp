@@ -48,6 +48,7 @@ namespace
 	const float KCloseSec = 0.45f;  // 割れ目が閉じる長さ 秒（破甲の 4 秒の終わりの内側 = 見えている長さは規則のまま）
 	const float KTailJump = 9000.f;   // この速さ（cm/秒）を越えた動き = 置き直し・瞬間移動 = 尾を曲げない（跳ぶ前の居場所も使わない）
 	const float KTailOut = 0.26f;   // 加速が終わった後の、尾が細って消える長さ 秒
+	const float KReSec = 0.50f;     // 構えの弾の当たりの小さい山の長さ 秒
 	const float KGateSec = 1.25f;   // 衝撃の余韻まで 秒（壁は規則の見えの長さ 0.45 秒。床の光とほこりは前の見えの粒と同じ 約 1.1 秒）
 	const float KPadOut = 0.32f;    // 区画の列から消えたパネル（4 枚目で押し出された・掃除）が畳まれる長さ 秒
 	float Far6(const FVector& Cam, const FVector& P, float MaxK = 2.4f) { return FMath::Clamp(float(FVector::Dist(Cam, P)) / 800.f, 1.f, MaxK); }   // 遠いほど大きく（前の見えと同じ決まり）
@@ -204,7 +205,21 @@ bool AXGearCCCombatView::X6HitNote(const AXGearCCPawn* P, const FVector& HitW, c
 	G->X6.LastT = Tw;
 	// 構えている機体の弾 = 規則は、当たるたびに破甲を 4 秒へ戻す（XGearCCCombat.cpp）。旗 16 は全員に配られる物・この道は当たった機体の門の内側だけ = 新しく教える事は無い（同じコマに割れ目が出る）
 	const bool bBrk = X6On(1) && Shooter && !Shooter->bDead && (Shooter->StatusBits & 16) != 0;
-	if (bBrk) { G->X6.BkRe = Tw; }
+	if (bBrk)
+	{
+		G->X6.BkRe = Tw;
+		// 当たった所の小さい山（旗が届く前の 1 発目・割れ目が開いた後の当て直し）。当たりの箱の角は船体の外の空中 = 船体の箱の 80 % の楕円の内へ寄せる
+		const FVector Ex6 = P->Hull ? FVector(P->Hull->GetScaledBoxExtent()) : FVector(134.f, 85.f, 36.f);
+		const FQuat Yq = FRotator(0.f, P->GetActorRotation().Yaw, 0.f).Quaternion();
+		FVector Lw = Yq.UnrotateVector(HitW - P->GetActorLocation());
+		const float Kn = FMath::Sqrt(FMath::Square(float(Lw.X / Ex6.X)) + FMath::Square(float(Lw.Y / Ex6.Y)));
+		if (Kn > 0.80f) { Lw.X *= 0.80f / Kn; Lw.Y *= 0.80f / Kn; }
+		const FTransform Bt = P->Body->GetComponentTransform();
+		G->X6.ReI ^= 1;
+		G->X6.ReL[G->X6.ReI] = Bt.InverseTransformPositionNoScale(P->GetActorLocation() + X5VisOff(P) + Yq.RotateVector(Lw));
+		G->X6.ReN[G->X6.ReI] = Bt.InverseTransformVectorNoScale(Yq.RotateVector((FVector(Lw.X, Lw.Y, 0.f).GetSafeNormal() + FVector(0.0, 0.0, 0.45)).GetSafeNormal()));
+		G->X6.ReAt[G->X6.ReI] = Tw;
+	}
 	return bBrk;
 }
 
@@ -293,6 +308,7 @@ void AXGearCCCombatView::X6PawnTick(const AXGearCCPawn* P, FGapPawn& G, bool bVi
 	const bool bDrSt = (X.bSt || (StAgo >= 0.f && StAgo < KRelSec)) && X6On(1);
 	const bool bDrBk = (X.bBk || (BkAgo >= 0.f && BkAgo < 0.12f)) && X6On(1);
 	const bool bDrBo = (X.bBo || (BoAgo >= 0.f && BoAgo < KTailOut)) && X6On(4);
+	const bool bDrRe = FMath::Max(X.ReAt[0], X.ReAt[1]) > Tw - KReSec && X6On(1);
 	if (bDrBk)
 	{
 		// 割れ目の閉じ具合（見えない間も進める）。残り = 自分は配られた終わりの時刻（持ち主だけに届く）／ ほかの機体は旗だけ → 始まりか、見えた当て直しから 4 秒と見込む。見込みを 0.30 秒 過ぎても旗が在る = 見えない所で当て直された → 旗が落ちるまで開いたまま
@@ -303,7 +319,7 @@ void AXGearCCCombatView::X6PawnTick(const AXGearCCPawn* P, FGapPawn& G, bool bVi
 		if (Tg >= X.BkCl) { X.BkCl = X.bBk ? Tg : FMath::Min(1.f, FMath::Max(X.BkCl, 0.f) + Dc / 0.10f); }   // 旗が先に落ちた = 0.10 秒で閉じ切る
 		else { X.BkCl = FMath::Max(Tg, X.BkCl - Dc * 6.f); }                                               // 閉じかけに当て直された = なめらかに開く
 	}
-	if (!bVis || !(bDrSt || bDrBk || bDrBo)) { X.bFz = false; return; }
+	if (!bVis || !(bDrSt || bDrBk || bDrBo || bDrRe)) { X.bFz = false; return; }
 
 	// 足元の床（毎フレーム測る = TickGap の 0.15 秒ごとの値では、坂を走る時に印が段になって跳ぶ）
 	const FVector Vp = P->GetActorLocation() + X5VisOff(P);
@@ -332,6 +348,20 @@ void AXGearCCCombatView::X6PawnTick(const AXGearCCPawn* P, FGapPawn& G, bool bVi
 		const FMatrix Ax = FRotationMatrix::MakeFromXY(Aim, FVector::CrossProduct(FVector::UpVector, Aim).GetSafeNormal());
 		Vec(X6Draw(LLens, K6(Id, 4), TEXT("X6Lens"), TEXT("X6Lens_N"), FTransform(Ax.ToQuat(), Mz - Aim * (bOwn ? 8.f : 20.f) - Ax.GetUnitAxis(EAxis::Z) * (bOwn ? 11.f : 6.f)), Vio6, Age, P1, P2, Own, 1.4f, 1), FLinearColor(0.f, 0.f, 0.f, bOwn ? 1.f : 1.05f * FMath::Pow(Sz, 0.75f)));   // 砲口の少し手前・下 = 船首に付いた光の渦（照準の近くに輪を浮かせると「2 つ目の照準」に読まれる = 批評 1 巡目）
 		if (bOwn) { X6Lamp(K6(Id, 5), Mz - Aim * 70.f - FVector(0.f, 0.f, 18.f), Vio6, 9.f * E3(Age / 0.3f) * (1.f - 0.6f * P1) * P2 * (0.88f + 0.12f * FMath::Sin(Tw * 13.f)), 330.f); }
+	}
+
+	// ── A 構えの弾の当たり: 当たった所の小さい山（白熱した芯・丸い火花・薄い霧）= ふつうの着弾の代わり。割れ目を開けた 1 発は、下の大きい山が受け持つ ──
+	if (bDrRe)
+	{
+		const FTransform Bt = P->Body->GetComponentTransform();
+		static const FName NMv(TEXT("Mv"));
+		for (int32 i = 0; i < 2; ++i)
+		{
+			const float Ar = Tw - X.ReAt[i];
+			if (Ar < 0.f || Ar >= KReSec || (X.bBk && X.ReAt[i] > X.BkAt - 0.06f && X.ReAt[i] < X.BkAt + 0.10f)) { continue; }
+			const FVector N6 = Bt.TransformVectorNoScale(X.ReN[i]).GetSafeNormal(), Yv = FVector::CrossProduct(FVector::UpVector, N6).GetSafeNormal();
+			if (UMaterialInstanceDynamic* M = X6Draw(LHit, K6(Id, 13 + i), TEXT("X6Hit"), TEXT("X6Hit_N"), FTransform(FRotationMatrix::MakeFromXY(N6, Yv).ToQuat(), Bt.TransformPositionNoScale(X.ReL[i]) + N6 * 4.f), Vio6, Ar * 1.3f, 0.f, 1.f, 0.f, 2.6f, 2)) { M->SetVectorParameterValue(NMv, FLinearColor(1.f, 0.f, 0.f, 0.95f * (bOwn ? 0.8f : Sz))); }   // Mv.x = 1 = 船体の後ろの漏れる光は描かない
+		}
 	}
 
 	// ── A 破甲: 当たった点から広がる割れ目（船体の膜）+ 当たった瞬間の山（0.75 秒まで）+ 床の紫の光。終わりの 0.45 秒で閉じる ──

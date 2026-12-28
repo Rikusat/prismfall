@@ -297,6 +297,7 @@ private:
 		FVector LastW = FVector::ZeroVector; float LastYaw = 0.f, LastT = -9.f;                   // 見えた弾が最後に当たった所（機体の中心からの差）・その時の向き・時刻
 		float BkRe = -9.f, BkCl = -9.f;                                                           // 構えている機体の弾がまた当たった（見えた）時刻 = 規則はそこから 4 秒へ延ばす / 割れ目の閉じ具合（0 未満 = まだ開いている・0→1 で閉じる）
 		FVector BornVel = FVector::ZeroVector; float BornT = -9.f;                                // 初めて見た機体（影分身）に写した、元の機体の速さと、写した時刻（速さは位置の差で測る = 生まれてすぐは 0 から始まる）
+		FVector ReL[2] = { FVector::ZeroVector, FVector::ZeroVector }, ReN[2] = { FVector::ForwardVector, FVector::ForwardVector }; float ReAt[2] = { -9.f, -9.f }; int32 ReI = 0;   // 構えの弾が当たった所（船体の絵の部品の軸・cm）と時刻 = 小さい当たり（続けて撃たれる = 2 つを代わる代わる）
 		float Fz = 0.f, BoYaw = 0.f, BoLen = 0.f, BoBend = 0.f; FVector Fn = FVector::UpVector;   // 足元の床の高さと傾き・尾の向きと長さと曲がり
 	};
 	struct FX6Gate { uint32 Fk = 0, Id = 0; int32 Team = 0; float R = 1400.f, T0 = 0.f; bool bOwn = false; FVector Ct = FVector::ZeroVector, Fn = FVector::UpVector; };
