@@ -523,7 +523,7 @@ void AXGearCCCombatView::X6CapDraw(const AXGearCCPawn* P, FGapPawn& G, bool bOwn
 	const FLinearColor Ex(float(Ext.X), float(Ext.Y), float(Ext.Z), Rh * (bOwn ? 1.08f : 1.22f)), Mv(Ph6, FMath::Clamp(1.10f * float(Ext.Y) / (1.08f * Rh), bOwn ? 0.86f : 0.84f, 1.f), bOwn ? 26.f : 15.f, FMath::Pow(Sz, 0.8f));
 	static const FName NEx(TEXT("Ex")), NMv(TEXT("Mv")), NHf(TEXT("Hf"));
 	const uint32 Id = P->GetUniqueID();
-	if (UMaterialInstanceDynamic* M = X6Draw(LCapFl, K6(Id, 32), TEXT("X5Quad"), TEXT("X6CapFloor_N"), FTransform(Yq, B + X.Fn * 1.3f, FVector(3.4f, 3.4f, 1.f)), Tc, Age, Bl6, P2, Own, 1.f, -2)) { M->SetVectorParameterValue(NEx, Ex); M->SetVectorParameterValue(NMv, Mv); M->SetScalarParameterValue(NHf, 340.f); }
+	if (UMaterialInstanceDynamic* M = X6Draw(LCapFl, K6(Id, 32), TEXT("X5Quad"), TEXT("X6CapFloor_N"), FTransform(Yq, B + X.Fn * 1.3f, FVector(4.8f, 4.8f, 1.f)), Tc, Age, Bl6, P2, Own, 1.f, -2)) { M->SetVectorParameterValue(NEx, Ex); M->SetVectorParameterValue(NMv, Mv); M->SetScalarParameterValue(NHf, 480.f); }   // 4.8 m = 床の目地の光が外から足元へ集まる所まで
 	if (UMaterialInstanceDynamic* M = X6Draw(LCap, K6(Id, 33), TEXT("X6Cap"), TEXT("X6Cap_N"), FTransform(Yq, B), Tc, Age, Bl6, P2, Own, 2.2f, 0)) { M->SetVectorParameterValue(NEx, Ex); M->SetVectorParameterValue(NMv, Mv); }
 	if (!bOwn && Ar6 > 0.01f) { if (UMaterialInstanceDynamic* M = X6Film(LRim, P, 34, TEXT("X6ArcRim_N"), Tc, Age, 0.f, 0.55f * Bl6 * P2 * Ar6, Own, -1)) { M->SetVectorParameterValue(NEx, Ex); M->SetVectorParameterValue(NMv, Mv); } }
 }
