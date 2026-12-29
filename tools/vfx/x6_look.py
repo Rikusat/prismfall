@@ -174,7 +174,7 @@ def crack(L, pos, yaw, t, frm, role=0, end=0., col=VIO, seed=-0.26, own=0):
     rs = float(os.environ.get("X6_RESEC", "-9"))      # 当て直しの小さい当たり（構えの弾がまた当たった効果の秒）
     if rs > -5 and 0 <= t - rs < .50: hit(w + np.array([0., 12., 9.]), nw, 0., 0., re=t - rs)
     if own: hit(pos + fw * h[0] + rt * h[1] + np.array([0, 0, h[2] + BZ[role]]), fw * n[0] + rt * n[1] + np.array([0, 0, n[2]]), 1., 210.)      # 自分 = 背中の割れ目からも漏れる
-    pl = (.9 * math.exp(-max(t - .04, 0) / .12) + .30 * (1 - end)); L.d6("X5Quad", "X6Pool", (w[0], w[1], L.floor_z + 1.1), yaw=0., scale=(1.9, 1.9, 1.), P=dict(P0=pl, P1=0., P2=1., P3=1.), col=col)
+    lt6 = min(max((p1 + 2.6) / 2.6, 0.), 1.); lt6 = lt6 * lt6 * (3 - 2 * lt6); bq = ((t + .9 * lt6 * lt6) / .80) % 1.; ss = lambda a, b, x: (lambda u: u * u * (3 - 2 * u))(min(max((x - a) / (b - a), 0.), 1.)); pu = math.exp(-bq * 4.2) * ss(0., .05, bq) * ss(.35, .7, t); pl = (.9 * math.exp(-max(t - .04, 0) / .12) + (.24 + .50 * pu) * (1 - min(max(p1, 0.), 1.))); L.d6("X5Quad", "X6Pool", (w[0], w[1], L.floor_z + 1.1), yaw=0., scale=(1.9, 1.9, 1.), P=dict(P0=pl, P1=0., P2=1., P3=1.), col=col)
 
 
 def gate(L, o, t, team, life=.45, Rs=1400., own=0):

@@ -429,7 +429,9 @@ void AXGearCCCombatView::X6PawnTick(const AXGearCCPawn* P, FGapPawn& G, bool bVi
 			if (Age < 0.75f) { Hit6(9, Hw, Nw, (Age - 0.30f) / 0.45f, 0.f); }
 			Hit6(12, Bt.TransformPositionNoScale(Cl6), Bt.TransformVectorNoScale(Cn6).GetSafeNormal(), X.BkCl, 1.f);
 		}
-		const float Pl = (0.9f * FMath::Exp(-FMath::Max(Age - 0.04f, 0.f) / 0.12f) + 0.30f * (1.f - Cl)) * P2;
+		const float Lt6 = FMath::SmoothStep(-2.6f, 0.f, X.BkCl), Bq6 = FMath::Frac((Age + 0.9f * Lt6 * Lt6) / 0.80f);   // 割れ目の光の脈（材 X6Crack の bt6 と同じ式）= 床の光も一緒に打つ
+		const float Pu6 = FMath::Exp(-Bq6 * 4.2f) * FMath::SmoothStep(0.f, 0.05f, Bq6) * FMath::SmoothStep(0.35f, 0.7f, Age);
+		const float Pl = (0.9f * FMath::Exp(-FMath::Max(Age - 0.04f, 0.f) / 0.12f) + (0.24f + 0.50f * Pu6) * (1.f - Cl)) * P2;
 		X6Draw(LPool, K6(Id, 10), TEXT("X5Quad"), TEXT("X6Pool_N"), FTransform(Tilt, FVector(Hw.X, Hw.Y, X.Fz) + X.Fn * 1.1f, FVector(1.9f, 1.9f, 1.f)), Vio6, Pl, 0.f, 1.f, 1.f, 1.f, -2);
 		// 当たった瞬間だけ（長く残すと船体の広い面が藤色の塗りに見える）
 		if (Sz < 2.2f) { X6Lamp(K6(Id, 11), Hw + Nw * 34.f, FLinearColor(0.42f, 0.16f, 1.f), 46.f * FMath::Exp(-FMath::Max(Age - 0.03f, 0.f) / 0.06f), 420.f); }
