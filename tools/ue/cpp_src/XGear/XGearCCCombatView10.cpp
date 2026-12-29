@@ -314,7 +314,7 @@ void AXGearCCCombatView::X6PawnTick(const AXGearCCPawn* P, FGapPawn& G, bool bVi
 	if (bBk && !X.bBk) { X.bBk = true; X.BkAt = Tw; X.BkCl = -9.f; X.bCtr = false; X6Center(P, X, Tw, Ext); }
 	else if (bBk && !X.bCtr && Tw - X.BkAt < 0.12f) { X6Center(P, X, Tw, Ext); }
 	else if (!bBk && X.bBk) { X.bBk = false; X.BkEnd = Tw; }
-	if (bBo && !X.bBo) { X.bBo = true; X.BoAt = Tw; X.BoLen = 0.f; X.BoBend = 0.f; X.BoYaw = (G.Vel.IsNearlyZero() || G.Vel.SizeSquared2D() > FMath::Square(KTailJump)) ? float(P->GetActorRotation().Yaw) : float(G.Vel.Rotation().Yaw); }
+	if (bBo && !X.bBo) { X.bBo = true; X.BoAt = Tw; X.BoLen = 0.f; X.BoBend = 0.f; X.BoDist = 0.f; X.BoYaw = (G.Vel.IsNearlyZero() || G.Vel.SizeSquared2D() > FMath::Square(KTailJump)) ? float(P->GetActorRotation().Yaw) : float(G.Vel.Rotation().Yaw); }
 	else if (!bBo && X.bBo) { X.bBo = false; X.BoEnd = Tw; }
 	// 構えの間にもう 1 つ買った（規則 = 残りを 6 秒に戻す）= 弧を開いた姿に戻す。自分 = 持ち主だけに届く「使った回数」が進んだ所で ／ ほかの機体 = 旗だけなので、6 秒を過ぎても旗が在る所で（それまでは縮んだ姿で残す = 効いているのに消えない）
 	if (bOwn)
@@ -373,7 +373,7 @@ void AXGearCCCombatView::X6PawnTick(const AXGearCCPawn* P, FGapPawn& G, bool bVi
 		Vec(X6Draw(LArc, K6(Id, 3), TEXT("X6Arc"), TEXT("X6Arc_N"), FTransform(Yq, Bf), Vio6, Age, P1, P2, Own, 2.2f, 0), Mv);
 		const FVector Mz = P->MuzzleWorld(Aim) + X5VisOff(P);
 		const FMatrix Ax = FRotationMatrix::MakeFromXY(Aim, FVector::CrossProduct(FVector::UpVector, Aim).GetSafeNormal());
-		Vec(X6Draw(LLens, K6(Id, 4), TEXT("X6Lens"), TEXT("X6Lens_N"), FTransform(Ax.ToQuat(), Mz - Aim * (bOwn ? 8.f : 20.f) - Ax.GetUnitAxis(EAxis::Z) * (bOwn ? 11.f : 6.f)), Vio6, Age, P1, P2, Own, 3.2f, 1), FLinearColor(0.f, 0.f, 0.f, bOwn ? 1.90f : 2.30f * FMath::Pow(Sz, 0.32f)));   // 砲口の少し手前・下 = 船首に付いた光の渦（照準の近くに輪を浮かせると「2 つ目の照準」に読まれる = 批評 1 巡目）
+		Vec(X6Draw(LLens, K6(Id, 4), TEXT("X6Lens"), TEXT("X6Lens_N"), FTransform(Ax.ToQuat(), Mz - Aim * (bOwn ? 8.f : 20.f) - Ax.GetUnitAxis(EAxis::Z) * (bOwn ? 11.f : 6.f)), Vio6, Age, P1, P2, Own, 3.2f, 1), FLinearColor(0.f, 0.f, 0.f, bOwn ? 2.50f : 2.30f * FMath::Pow(Sz, 0.32f)));   // 砲口の少し手前・下 = 船首に付いた光の渦（照準の近くに輪を浮かせると「2 つ目の照準」に読まれる = 批評 1 巡目）
 		if (bOwn) { X6Lamp(K6(Id, 5), Mz - Aim * 70.f - FVector(0.f, 0.f, 18.f), Vio6, 9.f * E3(Age / 0.3f) * (1.f - 0.6f * P1) * P2 * (0.88f + 0.12f * FMath::Sin(Tw * 13.f)), 330.f); }
 	}
 
@@ -446,6 +446,7 @@ void AXGearCCCombatView::X6PawnTick(const AXGearCCPawn* P, FGapPawn& G, bool bVi
 		const float A = 1.f - FMath::Exp(-Dt * 12.f);
 		if (Sp > 3.f) { X.BoYaw += FMath::FindDeltaAngleDegrees(X.BoYaw, float(Vm.Rotation().Yaw)) * A; }
 		X.BoLen = FMath::Lerp(X.BoLen, FMath::Clamp(Sp * 0.30f, 2.5f, 9.f) * 100.f, A);
+		X.BoDist += Sp * 100.f * Dt;   // 進んだ距離 cm = 床の光の筋を世界に貼り付ける（機体が進んだ分だけ後ろへ流れる）
 		const FQuat Yq = Tilt * FRotator(0.f, X.BoYaw, 0.f).Quaternion();
 		{
 			// 0.25 秒前に居た所が、まっすぐ後ろからどれだけ横へずれているか → 尾の先の曲がり（生まれて 0.25 秒は居場所の控えが無い = 写した曲がりのまま）
@@ -490,7 +491,7 @@ void AXGearCCCombatView::X6PawnTick(const AXGearCCPawn* P, FGapPawn& G, bool bVi
 					static const FName NHf(TEXT("Hf"));
 					Mf->SetScalarParameterValue(NHf, 420.f);
 					Mf->SetVectorParameterValue(NEx, FLinearColor(float(Ext.X), float(Ext.Y), float(Vp.Z) - X.Fz, X.BoLen));
-					Mf->SetVectorParameterValue(NMv, FLinearColor(X.BoBend, bOwn ? 1.f : 0.f, 0.f, bOwn ? 1.f : FMath::Pow(Sz, 0.8f)));
+					Mf->SetVectorParameterValue(NMv, FLinearColor(X.BoBend, bOwn ? 1.f : 0.f, X.BoDist, bOwn ? 1.f : FMath::Pow(Sz, 0.8f)));
 					Mf->SetVectorParameterValue(NNz, Vz); Mf->SetVectorParameterValue(NNd, Vd);
 				}
 				if (bOwn && ((GX6Skip >> 21) & 1) != 0)   // 計器（xgear.CCFxR1Skip 2097152）: 噴きの口の場所の突き合わせ
@@ -716,7 +717,7 @@ void AXGearCCCombatView::TickX6()
 			if (UMaterialInstanceDynamic* M = X6Draw(LWFl, K6(Q.Id, 1, 0x5C), TEXT("X5Quad"), TEXT("X6WFloor_N"), FTransform(Rq, Q.Ct + Q.Fn * 1.0f, FVector(Q.R * 0.01057f, Q.R * 0.01057f, 1.f)), Tc, Age, 0.f, 1.f, Own, 1.f, -2)) { M->SetVectorParameterValue(NEx, Ex); M->SetScalarParameterValue(NHf, Q.R * 1.057f); }
 			if (Age < Skill::ImpactFxSec) { if (UMaterialInstanceDynamic* M = X6Draw(LWall, K6(Q.Id, 2, 0x5C), TEXT("X6Ring"), TEXT("X6Wall_N"), FTransform(Rq, Q.Ct), Tc, Age, 0.f, 1.f, Own, 4.2f, 0)) { M->SetVectorParameterValue(NEx, Ex); M->SetVectorParameterValue(NCn, FLinearColor(float(Q.Ct.X), float(Q.Ct.Y), float(Q.Ct.Z), 0.f)); } }
 			if (UMaterialInstanceDynamic* M = X6Draw(LDust, K6(Q.Id, 3, 0x5C), TEXT("X6Dust"), TEXT("X6Dust_N"), FTransform(Rq, Q.Ct), Tc, Age, 0.f, 1.f, Own, 8.5f, 1)) { M->SetVectorParameterValue(NEx, Ex); }
-			X6Lamp(K6(Q.Id, 4, 0x5C), Q.Ct + FVector(0.f, 0.f, 90.f), Tc, 110.f * FMath::Clamp((Age - 0.040f) / 0.015f, 0.f, 1.f) * FMath::Exp(-FMath::Max(Age - 0.055f, 0.f) / 0.050f), 700.f);      // 出た瞬間の白熱の山だけ（長く残すと床の全部が一色になる）
+			X6Lamp(K6(Q.Id, 4, 0x5C), Q.Ct + FVector(0.f, 0.f, 90.f), Tc, 72.f * FMath::Clamp((Age - 0.040f) / 0.015f, 0.f, 1.f) * FMath::Exp(-FMath::Max(Age - 0.055f, 0.f) / 0.036f), 700.f);      // 出た瞬間の白熱の山だけ（長く残すと床の全部が一色になる）
 		}
 		// C パネル: 床のにじむ光 → 薄い発進装置（不透明）→ 長辺の光の膜と四隅の柱（案 B）。🔴 Rb 2026-12-28 23:27: だれの物でも・だれが見ても同じ 1 つの見え = 持ち主のチームを読まない
 		for (auto It = X6Pads.CreateIterator(); It; ++It)

@@ -298,7 +298,7 @@ private:
 		float BkRe = -9.f, BkCl = -9.f;                                                           // 構えている機体の弾がまた当たった（見えた）時刻 = 規則はそこから 4 秒へ延ばす / 割れ目の閉じ具合（0 未満 = まだ開いている・0→1 で閉じる）
 		FVector BornVel = FVector::ZeroVector; float BornT = -9.f;                                // 初めて見た機体（影分身）に写した、元の機体の速さと、写した時刻（速さは位置の差で測る = 生まれてすぐは 0 から始まる）
 		FVector ReL[2] = { FVector::ZeroVector, FVector::ZeroVector }, ReN[2] = { FVector::ForwardVector, FVector::ForwardVector }; float ReAt[2] = { -9.f, -9.f }; int32 ReI = 0;   // 構えの弾が当たった所（船体の絵の部品の軸・cm）と時刻 = 小さい当たり（続けて撃たれる = 2 つを代わる代わる）
-		float Fz = 0.f, BoYaw = 0.f, BoLen = 0.f, BoBend = 0.f; FVector Fn = FVector::UpVector;   // 足元の床の高さと傾き・尾の向きと長さと曲がり
+		float Fz = 0.f, BoYaw = 0.f, BoLen = 0.f, BoBend = 0.f, BoDist = 0.f; FVector Fn = FVector::UpVector;   // 足元の床の高さと傾き・尾の向きと長さと曲がり
 		uint8 UseSeq = 0; bool bSeq = false;                                                      // 自分の機体だけ: 品を使った回数（持ち主だけに届く欄）= 構えの間の買い足しを見る
 		float StRe = -9.f, StSh = 0.f;                                                            // 構えの残り 6 秒を数え始めた時刻（買い足した時 = 数え直し。弧の開き始めの StAt とは別）/ 縮み具合（0 = 開いている・1 = 縮み切った）
 	};
