@@ -373,7 +373,7 @@ void AXGearCCCombatView::X6PawnTick(const AXGearCCPawn* P, FGapPawn& G, bool bVi
 		Vec(X6Draw(LArc, K6(Id, 3), TEXT("X6Arc"), TEXT("X6Arc_N"), FTransform(Yq, Bf), Vio6, Age, P1, P2, Own, 2.2f, 0), Mv);
 		const FVector Mz = P->MuzzleWorld(Aim) + X5VisOff(P);
 		const FMatrix Ax = FRotationMatrix::MakeFromXY(Aim, FVector::CrossProduct(FVector::UpVector, Aim).GetSafeNormal());
-		Vec(X6Draw(LLens, K6(Id, 4), TEXT("X6Lens"), TEXT("X6Lens_N"), FTransform(Ax.ToQuat(), Mz - Aim * (bOwn ? 8.f : 20.f) - Ax.GetUnitAxis(EAxis::Z) * (bOwn ? 11.f : 6.f)), Vio6, Age, P1, P2, Own, 3.2f, 1), FLinearColor(0.f, 0.f, 0.f, bOwn ? 1.25f : 1.60f * FMath::Pow(Sz, 0.32f)));   // 砲口の少し手前・下 = 船首に付いた光の渦（照準の近くに輪を浮かせると「2 つ目の照準」に読まれる = 批評 1 巡目）
+		Vec(X6Draw(LLens, K6(Id, 4), TEXT("X6Lens"), TEXT("X6Lens_N"), FTransform(Ax.ToQuat(), Mz - Aim * (bOwn ? 8.f : 20.f) - Ax.GetUnitAxis(EAxis::Z) * (bOwn ? 11.f : 6.f)), Vio6, Age, P1, P2, Own, 3.2f, 1), FLinearColor(0.f, 0.f, 0.f, bOwn ? 1.90f : 2.30f * FMath::Pow(Sz, 0.32f)));   // 砲口の少し手前・下 = 船首に付いた光の渦（照準の近くに輪を浮かせると「2 つ目の照準」に読まれる = 批評 1 巡目）
 		if (bOwn) { X6Lamp(K6(Id, 5), Mz - Aim * 70.f - FVector(0.f, 0.f, 18.f), Vio6, 9.f * E3(Age / 0.3f) * (1.f - 0.6f * P1) * P2 * (0.88f + 0.12f * FMath::Sin(Tw * 13.f)), 330.f); }
 	}
 
