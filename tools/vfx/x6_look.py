@@ -215,7 +215,7 @@ FOE = dict(N06=(650., 180.), NY6=(650., 180.), NB6=(650., 180.), N11=(1100., 150
 
 
 def run(w, out, ts=None, cols=2, crop=None, scale=.5, team=RED, save=True):
-    n = {"n": True, "e": "e", "u": "u"}.get(w[-1], False); q = w.rstrip("neu"); bg = dict(s1="N00", s5="NY6", s6="NB6", s2="N06", s3="N08", s4="N25", k1="N06", k2="N11", k3="N25", k4="N00", g1="N95", g3="N25", g0="N00", c1="N00", c3="N08", c2="N06", p1="NP6", p3="NP9", p4="N00", p2="NP6", t1="NP6", t2="N06", t3="N08").get(q, "N00"); R6 = float(os.environ.get("X6_RES", "0.73")); L = Look6(bg, n, W=int(round(1920 * R6)), H=int(round(1080 * R6)))      # 実機は 73 % で描いて伸ばす = 細い線の太さを実機とそろえる（X6_RES=1 で原寸）
+    n = {"n": True, "e": "e", "u": "u"}.get(w[-1], False); q = w.rstrip("neu"); bg = dict(s1="N00", s5="NY6", s6="NB6", s2="N06", s3="N08", s4="N25", k1="N06", k2="N11", k3="N25", k4="N00", g1="N95", g3="N25", g0="N00", c1="N00", c3="N08", c2="N06", c4="N25", p1="NP6", p3="NP9", p4="N00", p2="NP6", t1="NP6", t2="N06", t3="N08").get(q, "N00"); R6 = float(os.environ.get("X6_RES", "0.73")); L = Look6(bg, n, W=int(round(1920 * R6)), H=int(round(1080 * R6)))      # 実機は 73 % で描いて伸ばす = 細い線の太さを実機とそろえる（X6_RES=1 で原寸）
     me = L.me; foe = me + np.array(FOE[bg] + (0.,)); aly = me + np.array(ALY[bg] + (0.,)) if bg in ALY else None; foet = BLUE if team == RED else RED
     for t in ts or {"s": [.07, .18, .40, 1.5, 5.4, 5.9], "k": [.03, .07, .14, .32, 1.0, 3.0], "g": [.04, .08, .13, .20, .30, .42], "c": [.10, .30, 1.0, 1.1, 1.2, 2.0], "p": [.05, .12, .22, .34, .55, 2.0], "t": [.05, .12, .30, .80]}[q[0]]:
         L.frame("%s %.2f 秒" % (w, t)); L.hull(me, 0.)
@@ -245,7 +245,7 @@ def run(w, out, ts=None, cols=2, crop=None, scale=.5, team=RED, save=True):
             cap(L, me, t, 1, team)
         elif q == "c3":
             cap(L, aly, t, 0, team, yaw=180.); L.film("X6ArcRim", aly, 180., 1, P=dict(P0=t, P1=0., P2=.55 * smooth(.34, .9, t), P3=0.), col=team, Ex=(134., 85., 36., 163.), Mv=(0., 0., 0., 1.))
-        elif q == "c2":
+        elif q in ("c2", "c4"):
             cap(L, foe, t, 0, foet, yaw=180.); L.film("X6ArcRim", foe, 180., 0, P=dict(P0=t, P1=0., P2=.55 * smooth(.34, .9, t), P3=0.), col=foet, Ex=(134., 85., 36., 163.), Mv=(0., 0., 0., 1.))
         elif q == "p1":
             pad(L, me + [500., 0., 0.], t, yaw=float(os.environ.get("X6_PYAW", "0")), end=max(t - 2.6, 0) / .4)
