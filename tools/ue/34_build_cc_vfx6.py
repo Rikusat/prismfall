@@ -175,7 +175,7 @@ def x6_custom(m, d, name, code, inputs, out_type, x, y, desc, prelude):
     for nm in inputs:
         if nm == "Pf":      # 今のコマ = 0・「前のコマの位置」を計算している時 = 1（面の中の流れを動きの記録に書く口 flow 用）
             pf = ex(m, unreal.MaterialExpressionPreviousFrameSwitch, x - 500, yy)
-            for v_, pin_ in ((0.0, "CurrentFrame"), (1.0, "PreviousFrame")):
+            for v_, pin_ in ((0.0, "Current Frame"), (1.0, "Previous Frame")):
                 c_ = ex(m, unreal.MaterialExpressionConstant, x - 720, yy); c_.set_editor_property("r", v_)
                 link(c_, "", pf, pin_, name); yy += 60
             link(pf, "", cu, nm, name); yy += 110

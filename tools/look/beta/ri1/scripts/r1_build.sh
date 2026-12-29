@@ -26,6 +26,8 @@ $J wait $N --dir $D 560 | tail -1 | cut -c1-70
 cat /d/xgear_tools/vfx_r1/gates/vfx_r1_$N.done 2>/dev/null
 grep -n 'error\|エラー\|🔴' /d/xgear_tools/vfx_r1/gates/vfx_r1_$N.txt 2>/dev/null | head -20 | cut -c1-300
 tail -3 /d/xgear_tools/vfx_r1/gates/vfx_r1_$N.txt 2>/dev/null | cut -c1-240
+# 🔴 2026-12-29: 結果の印が rc=0 でなければ、最後の行も赤で終わる（最後の 1 行だけ見て、Python の失敗〔c63a・rc=5・PyErr 14〕を見落としかけた）
+grep -q '^rc=0 ' /d/xgear_tools/vfx_r1/gates/vfx_r1_$N.done 2>/dev/null || { echo "🔴 失敗: $(cat /d/xgear_tools/vfx_r1/gates/vfx_r1_$N.done 2>/dev/null)"; exit 5; }
 # 🔴 2026-12-23: 材の組み立ての失敗が 1 つでもあれば赤で終わる（content v1 は材 9 個が落ちていたのに rc=0 だった）
 if [ "$K" = cont ]; then ME=$(LC_ALL=C grep -a -o 'X2MatErr=[0-9]*' /d/xgear_tools/vfx_r1/gates/vfx_r1_$N.done 2>/dev/null | cut -d= -f2); [ "${ME:-x}" = 0 ] || { echo "🔴 材の組み立ての失敗 = ${ME:-読めない}（前の壊れた材を読んだ行も数える = もう 1 回回して 0 を確かめる）"; exit 7; }
   # 仮の見えだけを作る回は、終わりの行を必ず読む（別の道を通った時に「通った」と読まない）
