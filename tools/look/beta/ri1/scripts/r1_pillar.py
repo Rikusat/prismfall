@@ -27,10 +27,13 @@ def one(p, box):
     o = np.array(out); return np.median(o[:, 0]), np.median(o[:, 1]), np.median(np.abs(o[:, 1]))
 # 箱 = 左の柱 2 本の、地面から高さの下 6 割（26 m: 柱 x 約 850〜880・y 340〜450 ／ 40 m: x 約 885〜905・y 370〜435）
 BOX = {"P4": (826, 350, 900, 446), "P7": (862, 372, 926, 430)}
+N = 0
 for d in sys.argv[1:]:
     for sc, b in BOX.items():
         for k in range(3):
             p = C + d + "/%s_%04d.jpg" % (sc, k)
             if not os.path.exists(p): continue
+            N += 1
             e, l, al = one(p, b); n = one(p, (b[0] - 90, b[1], b[2] - 90, b[3]))
             print("%s %s_%d ｜ 柱 ΔE %.1f・ΔL* %+.1f ｜ 対照（柱の無い所）ΔE %.1f・|ΔL*| %.1f ｜ %s" % (d, sc, k, e, l, n[0], n[2], "✅" if max(e, abs(l)) >= 12 and n[0] < 12 else "❌"))
+if N == 0: print("❌ 数えた枚が 0 枚（置き場は cap の下の名前だけを渡す）"); sys.exit(2)
