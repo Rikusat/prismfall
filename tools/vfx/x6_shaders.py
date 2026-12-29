@@ -381,7 +381,7 @@ float g = (gl * 0.85 + I) * (0.62 + 0.75 * nz.r) * on; float ed = 1.0 - smoothst
 float3 c = cK * sk; float al6 = sk; c = c * (1.0 - aG) + cG * aG; al6 = al6 * (1.0 - aG) + aG; float sD9 = DAY5 * sk * 0.92; c = c * (1.0 - sD9) + cK * sD9; al6 = al6 * (1.0 - sD9) + sD9; return float4(c / max(al6, 1e-3), saturate(al6 * ou * ed * P2) * Col.a);"""
 # 加速中の尾（X = 前・原点 = 機体の足元の真上）: Ex = (船体の半分 x, y, 船体の真ん中の高さ, 長さ cm)・Mv.x = 尾の先が横へ曲がる量 cm・Mv.y = 自機 1（外へ開いて昇る = カメラの両脇を抜ける）・Mv.w = 太さ
 TAIL_P = """struct FTl6 {
- float3 ow(float d, float sd, float4 E) { float b = 1.0 - exp(-max(d, 0.0) / 95.0); float t = max(d, 0.0); float c = 1.0 - exp(-t / 34.0); return float3(E.x * 0.36 - d, sd * (E.y * lerp(0.70, 0.98, c) + 46.0 * b * b + 0.06 * t), E.z * lerp(0.95, 0.80, c) + 20.0 * b * b); }
+ float3 ow(float d, float sd, float4 E) { float b = 1.0 - exp(-max(d, 0.0) / 95.0); float t = max(d, 0.0); float c = 1.0 - exp(-t / 34.0); return float3(E.x * 0.28 - d, sd * (E.y * lerp(0.46, 0.92, c) + 46.0 * b * b + 0.06 * t), E.z * lerp(0.95, 0.80, c) + 20.0 * b * b); }
  float cy(float T, float2 r, float o) { return (T - lerp(0.07, 0.13, o) * r.x) / (lerp(0.18, 0.24, o) + lerp(0.10, 0.14, o) * r.y); }
  float kk(float T) { return exp(-max(T - 0.09, 0.0) / 0.15); }
  float ln(float T, float P1, float own, float k) { float bl = exp(-max(T - 0.10, 0.0) / 0.62); return (lerp(lerp(230.0, 380.0, bl), lerp(84.0, 106.0, bl), own) + lerp(190.0, 92.0, own) * kk(T)) * (1.0 - pow(1.0 - saturate(T / 0.085), 3.0)) * (1.0 - P1 * P1) * (1.0 + 0.06 * sin(T * 61.0 + k * 1.7) + 0.05 * sin(T * 97.0 + k * 4.1)); }
