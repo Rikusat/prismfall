@@ -174,10 +174,16 @@ def x6_custom(m, d, name, code, inputs, out_type, x, y, desc, prelude):
         if "Sdp" not in inputs:
             raise RuntimeError(f"🔴 {name}: 隣の深さを読むのに入力 Sdp が無い")
         head += SDPDEF
+    if px and "VELP5" in code:      # 「動きの記録」を書く段の見分け（33 と同じ）
+        head += G["VPDEF"]
+    tail = ""
+    if px and d.get("vel") and "Sdp" in inputs:      # 動きの記録を書く段は、深さの面へ書いている最中 = 場面の深さを読む字を消す（読むと同じ面の読み書きがぶつかる）
+        head += "#if defined(STEREO_MOTION_VECTORS)\n#define Sdp 1000000.0\n#undef SDP6\n#define SDP6(o) 1000000.0\n#endif\n"
+        tail = "\n#if defined(STEREO_MOTION_VECTORS)\n#undef Sdp\n#endif\n"
     tex = list(d.get("tex", [])) if px else []
     names = list(inputs) + list(d.get("params", {})) + list(d.get("vparams", {})) + tex + (["Exk6", "Scn6"] if scn else [])
     body = G["XS"]["PRELUDE"] + " " + prelude + " " + code
-    cu = custom(m, head + body, out_type, names, x, y, desc)
+    cu = custom(m, head + body + tail, out_type, names, x, y, desc)
     yy = y - 400
     for nm in inputs:
         if nm == "Pf":      # 今のコマ = 0・「前のコマの位置」を計算している時 = 1（面の中の流れを動きの記録に書く口 flow 用）
@@ -261,7 +267,8 @@ def make_x6(key, d):
         con(near_fade(m, al, name, near=float(nf[0]), span=float(nf[1])), "", P.MP_OPACITY, name, "不透明度")
     if d.get("wpo"):
         STAGE["vs"] = True
-        wo = x6_custom(m, d, name, d["wpo"], d["wpo_inputs"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -1100, 1500, f"X6Wpo{key}", G["X2S"]["PRELUDE2_VS"])
+        # DT6 と入力 Pf = 前のコマの形を計算する時だけ時刻を 1 コマ戻す（時刻の口 P0 は前のコマの計算でも今の値 = そのままだと「止まっている」と記録され、速い弧が残像の処理で薄まる）
+        wo = x6_custom(m, d, name, ("\n#define DT6 (ResolvedView.DeltaTime)\n" if "DT6" in d["wpo"] else "") + d["wpo"], d["wpo_inputs"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -1100, 1500, f"X6Wpo{key}", G["X2S"]["PRELUDE2_VS"])
         if d.get("flow"):    # 面の中の流れ: 前のコマの位置だけを流れの分ずらす（今の形は動かない）
             fl = x6_custom(m, d, name, "\n#define DT6 (ResolvedView.DeltaTime)\n" + d["flow"], ["UV2", "Lp", "Pf"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -1100, 2300, f"X6Flow{key}", G["X2S"]["PRELUDE2_VS"])
             ad = ex(m, unreal.MaterialExpressionAdd, -760, 1700)

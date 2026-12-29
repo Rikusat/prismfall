@@ -54,6 +54,8 @@ def pv6():
             e["vparams"].update(L5.LIGHTS["day"]); e["opaque"] = True
             if "Wp" not in e["inputs"]:
                 e["inputs"] = e["inputs"] + ["Wp"]
+        if "Pf" in (d.get("wpo_inputs") or []):      # 前のコマの形の口（動きの記録用）= 下見では 0
+            e["wpo"] = "float Pf = 0.0; float DT6 = 0.0166;\n" + d["wpo"]; e["wpo_inputs"] = [i for i in d["wpo_inputs"] if i != "Pf"]
         e["code"] = c; e["tex"] = list(d.get("tex", [])) + ([BGN] if d.get("scn") else []); out[k] = e
     return out
 
@@ -279,7 +281,7 @@ def rules():
     for nm, d in XS.MATS.items():
         for w, t in (("code", d.get("code", "")), ("wpo", d.get("wpo") or "")):
             i = d.get("inputs" if w == "code" else "wpo_inputs") or []
-            if d.get("vel") and ("Sdp" in i or "SDO5(" in t):
+            if d.get("vel") and (("Sdp" in i and w != "code") or "SDO5(" in t):      # 式の Sdp・SDP6 は、動きの記録を書く段だけ工程 34 が消す
                 bad += 1; print("🔴 %s（%s）: 動きの向き（vel）と場面の深さ（Sdp）は一緒に使えない" % (nm, w))
             if "#" in t or "//" in t:
                 bad += 1; print("🔴 %s（%s）: 式に # か // が在る = UE では式が 1 行につぶれて、その後ろが全部消える" % (nm, w))
@@ -300,7 +302,7 @@ def check():
     from concurrent.futures import ThreadPoolExecutor
 
     def one(j):
-        key, d, part = j; code = ("\n#define DT6 (0.0166)\n" if part == "flow" else "") + d[part]; ins = d["inputs"] if part == "code" else (["UV2", "Lp", "Pf"] if part == "flow" else d["wpo_inputs"]); args = ["%s %s" % (T[i], i) for i in ins] + ["float %s" % p for p in d.get("params", {})] + ["float4 %s" % p for p in d.get("vparams", {})]; call = ["k5[%d]%s" % (n, C5[a.split()[0]]) for n, a in enumerate(args)]
+        key, d, part = j; vel = part == "vel"; part = "code" if vel else part; code = ("\n#define DT6 (0.0166)\n" if "DT6" in d[part] else "") + "\n#define VELP5 %d\n" % vel + ("#define Sdp 1000000.0\n#undef SDP6\n#define SDP6(o) 1000000.0\n" if vel else "") + d[part] + ("\n#undef Sdp\n" if vel else ""); ins = d["inputs"] if part == "code" else (["UV2", "Lp", "Pf"] if part == "flow" else d["wpo_inputs"]); args = ["%s %s" % (T[i], i) for i in ins] + ["float %s" % p for p in d.get("params", {})] + ["float4 %s" % p for p in d.get("vparams", {})]; call = ["k5[%d]%s" % (n, C5[a.split()[0]]) for n, a in enumerate(args)]
         tex = list(d.get("tex", [])) if part == "code" else []; decl = "".join("Texture2D %s; SamplerState %sSampler;\n" % (t, t) for t in tex); outs = d.get("outs", []) if part == "code" else []
         src = ("#define Texture2DSample(T, S, UV) T.Sample(S, UV)\n#define Texture2DSampleLevel(T, S, UV, L) T.SampleLevel(S, UV, L)\n#define Texture2DSampleGrad(T, S, UV, X, Y) T.SampleGrad(S, UV, X, Y)\n" + UEM + L5.STUB + decl
                + "%s fn(%s%s)\n{\n%s\n%s\n%s\n}\n" % ("float4" if part == "code" else "float3", ", ".join(args), "".join(", inout float%s %s" % ("" if w == 1 else str(w), o) for o, w in outs), X["PRELUDE"], X["PRELUDE2"] if part == "code" else X["PRELUDE2_VS"], code.replace(";", ";\n"))
@@ -308,8 +310,8 @@ def check():
         f = tempfile.NamedTemporaryFile("w", suffix=".hlsl", delete=False, encoding="ascii"); f.write(src); f.close(); aso = f.name + ".txt"; r = subprocess.run([fxc, "/nologo", "/T", "ps_5_0", "/E", "main", "/Fc", aso, f.name], capture_output=True, text=True, encoding="cp932", errors="replace"); ni = ""
         if r.returncode == 0:
             q = re.search(r"Approximately (\d+) instruction", open(aso, encoding="ascii", errors="replace").read()); ni = q.group(1) if q else "?"; os.unlink(aso)
-        os.unlink(f.name); return key, part, r.returncode, ni, ((r.stdout or "") + (r.stderr or "")).replace(f.name, "<式>")[:1500], src
-    jobs = [(k, d, p) for k, d in XS.MATS.items() for p in (("code",) + tuple(q for q in ("wpo", "flow") if d.get(q)))]
+        os.unlink(f.name); return key, "vel" if vel else part, r.returncode, ni, ((r.stdout or "") + (r.stderr or "")).replace(f.name, "<式>")[:1500], src
+    jobs = [(k, d, p) for k, d in XS.MATS.items() for p in (("code",) + tuple(q for q in ("vel", "wpo", "flow") if d.get(q)))]      # vel = 動きの記録を書く段の形
     with ThreadPoolExecutor(8) as ex:
         for key, part, rc, ni, msg, src in ex.map(one, jobs):
             w = [l for l in msg.splitlines() if "warning" in l]
