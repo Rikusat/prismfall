@@ -152,7 +152,7 @@ def stance(L, pos, yaw, t, own, role=0, pitch=-8., end=None, col=VIO):
     pos = np.array(pos, float); D = np.linalg.norm(pos - L.cam); sz = 1. if own else min(max(D / 800., 1.), 2.4); fw, rt = rot(yaw); p1 = max(t - (HOLD - 1.), 0.) if end is None else end; f = (pos[0], pos[1], L.floor_z)
     R0 = 160. if own else 150.; ex = (134., 85., 36., R0); mv = (0., 0., 0., 1. if own else 1.15 * sz ** .55); P = dict(P0=t, P1=p1, P2=1., P3=float(own))
     L.d6("X5Quad", "X6ArcFloor", (f[0], f[1], f[2] + 1.2), yaw=yaw, scale=(4.2, 4.2, 1.), P=dict(P, Hf=420.), col=col, Ex=ex, Mv=mv); L.film("X6ArcRim", pos, yaw, role, P=P, col=col, Ex=ex, Mv=mv); L.d6("X6Arc", "X6Arc", f, yaw=yaw, P=P, col=col, Ex=ex, Mv=mv)
-    pr = math.radians(pitch if own else 0.); d = fw * math.cos(pr) + np.array([0, 0, math.sin(pr)]); mz = pos + np.array([0, 0, 30.]) + d * 194.; y = rt; z = np.cross(d, y); mz = mz - d * (8. if own else 20.) - z * (11. if own else 6.); L.d6("X6Lens", "X6Lens", mz, M=np.stack([d, y, z], 1), P=P, col=col, Ex=ex, Mv=(0., 0., 0., float(os.environ.get("X6_LENO", "2.50")) if own else float(os.environ.get("X6_LENF", "2.30")) * sz ** .32))
+    pr = math.radians(pitch if own else 0.); d = fw * math.cos(pr) + np.array([0, 0, math.sin(pr)]); mz = pos + np.array([0, 0, 30.]) + d * 194.; y = rt; z = np.cross(d, y); mz = mz - d * (8. if own else 20.) - z * (11. if own else 6.); L.d6("X6Lens", "X6Lens", mz, M=np.stack([d, y, z], 1), P=P, col=col, Ex=ex, Mv=(0., 0., 0., float(os.environ.get("X6_LENO", "2.50")) if own else float(os.environ.get("X6_LENF", "2.60")) * sz ** .32))
 
 
 OWNC = tuple(float(x) for x in os.environ.get("X6_OWNC", "18,-34,24").split(","))      # 自分の割れ目の真ん中（横・前・高さ cm・機体の軸）
