@@ -550,6 +550,7 @@ void AXGearCCCombatView::X6Late(UWorld* W, ELevelTick Type, float Dt)
 			UStaticMeshComponent* C = GlowPool.IsValidIndex(G.Comp) ? GlowPool[G.Comp].Get() : nullptr;
 			const AXGearCCPawn* P = G.P.Get();
 			if (!C || !P || !P->Body || !C->IsVisible()) { continue; }
+			if (P->bDead || P->IsLookGone()) { C->SetVisibility(false); continue; }   // 🔴 N-10: この後の刻みで透明になった・倒れた機体の写しは、このコマで隠す（前は 1 コマ残った。片付けは次の TickFx2 が受け持つ）
 			const FTransform Bt = P->Body->GetComponentTransform();
 			if (C->GetComponentTransform().Equals(Bt, 1.e-3f)) { continue; }
 			C->SetWorldTransform(Bt);

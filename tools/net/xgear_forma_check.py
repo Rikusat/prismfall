@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """xgear_forma_check.py — 形 A（サーバー + クライアント）のランで「サーバーで試合が始まった」を見る（監査 β CC だけ 破-1・2026-11-24）。UE なし・数秒。
 
-  py -3 -X utf8 tools/net/xgear_forma_check.py <net_run の --out の dir>
+  py -3 -X utf8 tools/net/xgear_forma_check.py <net_run の --out の dir> [--need 構え,破甲,衝撃,制圧,パネル,踏んだ,尾,写した]
+     --need = そのランが名乗る場面。クライアントの [CC-X6] の行で、名指した見えの数が 0 なら ❌（行が無い時も ❌）= 「器が足りる」だけでは、1 度も描かれていないランが合格する（docs/56 の類型 D・監査 net_audit_vfxr1_look.md「足す行」4）
 
 🔴 なぜ要るか: 形 A のゲート（gate_p3a.sh forma）の ✅ は net_run の rc = 「2 本が生きて繋がった」だけだった。
    専用サーバーが CC のタイトルへ入って試合が始まらなくても rc は 0 = ✅ になった（docs/56 の類型 D = 空振りの合格・gate_forma_repro_front5 で再現）。
@@ -28,6 +29,11 @@ def main():
         print(__doc__)
         return 2
     d = sys.argv[1]
+    need = [w for w in (sys.argv[sys.argv.index("--need") + 1].split(",") if "--need" in sys.argv and sys.argv.index("--need") + 1 < len(sys.argv) else []) if w]
+    NEED = {"構え": r"構え: 弧 (\d+)", "破甲": r"破甲: 割れ目 (\d+)", "衝撃": r"衝撃: 出た \d+・壁 (\d+)", "制圧": r"制圧 2 倍: 弧 (\d+)", "パネル": r"パネル: 出た \d+・装置 (\d+)", "踏んだ": r"・踏んだ (\d+)", "尾": r"｜ 尾 (\d+)", "写した": r"・写した (\d+)"}
+    if any(w not in NEED for w in need) or ("--need" in sys.argv and not need):
+        print("[FORMA-CHECK] ❌ --need に使える名前 = %s（今 %s）" % ("・".join(NEED), "・".join(need) or "なし"))
+        return 2
     p = os.path.join(d, "server.log")
     if not os.path.exists(p):
         print("[FORMA-CHECK] ❌ サーバーのログが無い: %s" % p)
@@ -59,6 +65,10 @@ def main():
     R.append((not X or max(X) == 0, "合格した見えの部品の器が足りる（後から来た機体の霜が欠けない）", "器が足りない 最大 %d（行 %d）" % (max(X), len(X)) if X else "🔸 未測定（[CC-X5] の行が無い）"))
     Y = [int(m.group(1)) for m in (re.search(r"\[CC-X6\].*器が足りない (\d+)", l) for l in CL) if m]   # VFX の本作成・1 回目
     R.append((not Y or max(Y) == 0, "本作成 1 回目の見え（防御崩し・衝撃と制圧 2 倍・加速パネル）の部品の器が足りる", "器が足りない 最大 %d（行 %d）" % (max(Y), len(Y)) if Y else "🔸 未測定（[CC-X6] の行が無い）"))
+    X6 = [l for l in CL if "[CC-X6] 本作成 1 回目の見え" in l]
+    for w in need:
+        v = [int(m.group(1)) for m in (re.search(NEED[w], l) for l in X6) if m]
+        R.append((bool(v) and max(v) > 0, "名乗った場面「%s」の新しい見えが、クライアントで描かれた" % w, "最大 %d（行 %d）" % (max(v), len(v)) if v else "計器の行が無い = 空振り"))
     for ok, name, got in R:
         print("  %s %s ｜ %s" % ("❌" if not ok else "🔸" if got.startswith("🔸") else "✅", name, got))
     ng = sum(1 for r in R if not r[0])
