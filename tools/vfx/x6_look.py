@@ -200,7 +200,7 @@ def pad(L, ct, t, yaw=0., end=0., hit=None):
     """加速パネル: 床の光 → 装置（不透明）→ 光の膜と柱（だれが見ても同じ・チームの色なし = Rb 2026-12-28 23:27）"""
     team = WARM
     ct = np.array((ct[0], ct[1], L.floor_z), float); ta = .30; ph = .35 * t + .55 * (.5 * t * t / ta if t < ta else t - .5 * ta); P = dict(P0=t, P1=end, P2=1., P3=1., Ph=ph * 2.); arm = min(t / ta, 1.)
-    L.d6("X6Pad", "X6Pad", ct, yaw=yaw, P=dict(P, Arm=arm), col=team, Hit=tuple(hit) if hit else (0., 0., 9., 0.)); fw = PV6["X6PadFloor"].get("params", {}).get("Fw", 0.); hf = 540. if fw else 460.; cy, sy = math.cos(math.radians(yaw)), math.sin(math.radians(yaw)); L.d6("X5Quad", "X6PadFloor", ct + [fw * cy, fw * sy, .6], yaw=yaw, scale=(hf / 100., hf / 100., 1.), P=dict(P, Hf=hf, **({"Fw": fw} if fw else {})), col=team)
+    L.d6("X6Pad", "X6Pad", ct, yaw=yaw, P=dict(P, Arm=arm), col=team, Hit=tuple(hit) if hit else (0., 0., 9., 0.)); fw = PV6["X6PadFloor"].get("params", {}).get("Fw", 0.); hf = PV6["X6PadFloor"].get("params", {}).get("Hf", 540.) if fw else 460.; cy, sy = math.cos(math.radians(yaw)), math.sin(math.radians(yaw)); L.d6("X5Quad", "X6PadFloor", ct + [fw * cy, fw * sy, .6], yaw=yaw, scale=(hf / 100., hf / 100., 1.), P=dict(P, Hf=hf, **({"Fw": fw} if fw else {})), col=team)
     L.d6("X6PadFx", "X6PadFx", ct, yaw=yaw, P=P, col=team)
 
 
