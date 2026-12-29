@@ -34,7 +34,7 @@ F = {"__name__": "cc_vfx5_borrowed"}
 exec(compile(ast.Module(body=_keep, type_ignores=[]), "33_build_cc_vfx5.py", "exec"), F)
 G = F["G"]
 ex, link, custom, mask, near_fade, mpc_scalar = (G[k] for k in ("ex", "link", "custom", "mask", "near_fade", "mpc_scalar"))
-con, vel_gate, STAGE, read_arr = (F[k] for k in ("con", "vel_gate", "STAGE", "read_arr"))
+con, vel_gate, STAGE, read_arr, VPDEF = (F[k] for k in ("con", "vel_gate", "STAGE", "read_arr", "VPDEF"))
 DIR = G["DIR"]
 mel, eal, at = G["mel"], G["eal"], G["at"]
 
@@ -175,7 +175,7 @@ def x6_custom(m, d, name, code, inputs, out_type, x, y, desc, prelude):
             raise RuntimeError(f"🔴 {name}: 隣の深さを読むのに入力 Sdp が無い")
         head += SDPDEF
     if px and "VELP5" in code:      # 「動きの記録」を書く段の見分け（33 と同じ）
-        head += G["VPDEF"]
+        head += VPDEF
     tail = ""
     if px and d.get("vel") and "Sdp" in inputs:      # 動きの記録を書く段は、深さの面へ書いている最中 = 場面の深さを読む字を消す（読むと同じ面の読み書きがぶつかる）
         head += "#if defined(STEREO_MOTION_VECTORS)\n#define Sdp 1000000.0\n#undef SDP6\n#define SDP6(o) 1000000.0\n#endif\n"
