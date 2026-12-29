@@ -303,7 +303,15 @@ void AXGearCCCombatView::X6PawnTick(const AXGearCCPawn* P, FGapPawn& G, bool bVi
 	else if (!bBk && X.bBk) { X.bBk = false; X.BkEnd = Tw; }
 	if (bBo && !X.bBo) { X.bBo = true; X.BoAt = Tw; X.BoLen = 0.f; X.BoBend = 0.f; X.BoYaw = (G.Vel.IsNearlyZero() || G.Vel.SizeSquared2D() > FMath::Square(KTailJump)) ? float(P->GetActorRotation().Yaw) : float(G.Vel.Rotation().Yaw); }
 	else if (!bBo && X.bBo) { X.bBo = false; X.BoEnd = Tw; }
-	if (X.bSt && Tw - X.StAt > Skill::BreakBuffSec + 0.25f) { X.StAt = Tw - 0.45f; }   // 構えの間にもう 1 つ買った（規則 = 残りを 6 秒に戻す）= 縮み切った弧を、開いた姿に戻す
+	// 構えの間にもう 1 つ買った（規則 = 残りを 6 秒に戻す）= 弧を開いた姿に戻す。自分 = 持ち主だけに届く「使った回数」が進んだ所で ／ ほかの機体 = 旗だけなので、6 秒を過ぎても旗が在る所で（それまでは縮んだ姿で残す = 効いているのに消えない）
+	if (bOwn)
+	{
+		constexpr uint8 KBrkUse = 4;   // 品の番号 3（防御崩し・番号は変えない決まり = XGearCCTuning.h の品の表）+ 1
+		const uint8 Us = P->NetSkill.RdmUseSeq;
+		if (X.bSeq && Us != X.UseSeq && P->NetSkill.RdmUseItem == KBrkUse && X.bSt && Tw - X.StAt > 0.5f) { X.StAt = Tw - 0.45f; }
+		X.UseSeq = Us; X.bSeq = true;
+	}
+	if (X.bSt && Tw - X.StAt > Skill::BreakBuffSec + 0.25f) { X.StAt = Tw - 0.45f; }
 	const float StAgo = X.bSt ? 0.f : Tw - X.StEnd, BkAgo = X.bBk ? 0.f : Tw - X.BkEnd, BoAgo = X.bBo ? 0.f : Tw - X.BoEnd;
 	const bool bDrSt = (X.bSt || (StAgo >= 0.f && StAgo < KRelSec)) && X6On(1);
 	const bool bDrBk = (X.bBk || (BkAgo >= 0.f && BkAgo < 0.12f)) && X6On(1);
@@ -334,7 +342,7 @@ void AXGearCCCombatView::X6PawnTick(const AXGearCCPawn* P, FGapPawn& G, bool bVi
 	if (bDrSt)
 	{
 		const float Age = Tw - X.StAt, Rel = X.bSt ? 0.f : FMath::Clamp(StAgo / KRelSec, 0.f, 1.f);
-		const float Sh = FMath::Clamp((X.bSt ? Age : X.StEnd - X.StAt) - (Skill::BreakBuffSec - 1.f), 0.f, 1.f), P1 = FMath::Lerp(Sh, 1.f, E3(Rel)), P2 = 1.f - Rel * Rel;
+		const float Sh = FMath::Min(FMath::Clamp((X.bSt ? Age : X.StEnd - X.StAt) - (Skill::BreakBuffSec - 1.f), 0.f, 1.f), bOwn ? 1.f : 0.84f), P1 = FMath::Lerp(Sh, 1.f, E3(Rel)), P2 = 1.f - Rel * Rel;
 		const FVector Aim = bOwn ? CamR.Vector() : P->GetActorForwardVector();
 		const FQuat Yq = Tilt * FRotator(0.f, float(Aim.Rotation().Yaw), 0.f).Quaternion();
 		const FLinearColor Ex(float(Ext.X), float(Ext.Y), float(Ext.Z), Rh * (bOwn ? 1.194f : 1.119f)), Mv(0.f, 0.f, 0.f, bOwn ? 1.f : 1.15f * FMath::Pow(Sz, 0.85f));
