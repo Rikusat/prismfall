@@ -303,7 +303,7 @@ PAD_F = """struct FPd6 {
 FPd6 D6;"""
 PAD_WPO = """float sx = D6.sx(P0, P1); float sy = D6.sy(P0, P1); float zk = lerp(0.20, 1.0, Q.eo(P0 / 0.13)); float dn = saturate(P1 * 1.7 - 0.7); return float3(D6.op(Lp.x, sx), D6.op(Lp.y, sy), Lp.z * zk - 10.2 * dn * dn) - Lp;"""
 # 残像の処理（TSR）へ「ガラスの面は、前のコマでは波の速さの分だけ後ろに居た」と書く = 波を前のコマから正しくたどれる。書かないと、31 コマごとに覚えた古い画のほうが似て見え、波の縁が数コマだけ千切れる。速さ = 流れの位相 Ph の増え方（C++）× 波の間 300 cm
-PAD_FLOW = """return Pf * step(abs(UV2.x - 1.0), 0.5) * float3(-600.0 * (0.35 + 0.55 * saturate(P0 / 0.30)) * DT6, 0.0, 0.0);"""
+PAD_FLOW = """return Pf * step(abs(UV2.x - 1.0), 0.5) * saturate((263.5 - abs(Lp.x)) / 38.5) * float3(-600.0 * (0.35 + 0.55 * saturate(P0 / 0.30)) * DT6, 0.0, 0.0);"""
 PAD = """float kd = round(UV2.x); float wi = UV2.y; float2 xy = UV1 * 300.0; float3 ux = normalize(Ox); float3 uy = normalize(Oy); float3 vw = Cp - Wp; float dC = length(vw); float3 v = vw / max(dC, 1.0); float3 fx = cross(ddx(Wp), ddy(Wp)); float3 nf = fx / max(length(fx), 1e-7); nf *= dot(nf, v) < 0.0 ? -1.0 : 1.0; float px = max(length(ddx(Wp)), 0.05);
 float T = P0; float on = smoothstep(0.14, 0.32, T) * (1.0 - smoothstep(0.0, 0.45, P1)) * P2; float4 nz = Texture2DSample(Noise, NoiseSampler, xy / 190.0); float3 tc = Col.rgb; float3 gd = lerp(tc, float3(1.0, 1.0, 1.0), 0.18); float sp = 0.5; float3 wht = lerp(tc, float3(1.0, 1.0, 1.0), 0.72);
 float ht = 0.0; float hG = 0.0; float hC = 0.0; float hL = 0.0; float hD = 1.0; float hS = 0.0;

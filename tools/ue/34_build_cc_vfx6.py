@@ -256,7 +256,7 @@ def make_x6(key, d):
         STAGE["vs"] = True
         wo = x6_custom(m, d, name, d["wpo"], d["wpo_inputs"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -1100, 1500, f"X6Wpo{key}", G["X2S"]["PRELUDE2_VS"])
         if d.get("flow"):    # 面の中の流れ: 前のコマの位置だけを流れの分ずらす（今の形は動かない）
-            fl = x6_custom(m, d, name, "\n#define DT6 (ResolvedView.DeltaTime)\n" + d["flow"], ["UV2", "Pf"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -1100, 2300, f"X6Flow{key}", G["X2S"]["PRELUDE2_VS"])
+            fl = x6_custom(m, d, name, "\n#define DT6 (ResolvedView.DeltaTime)\n" + d["flow"], ["UV2", "Lp", "Pf"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -1100, 2300, f"X6Flow{key}", G["X2S"]["PRELUDE2_VS"])
             ad = ex(m, unreal.MaterialExpressionAdd, -760, 1700)
             link(wo, "", ad, "A", name); link(fl, "", ad, "B", name)
             wo = ad

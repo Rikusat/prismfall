@@ -294,7 +294,7 @@ def check():
     from concurrent.futures import ThreadPoolExecutor
 
     def one(j):
-        key, d, part = j; code = ("\n#define DT6 (0.0166)\n" if part == "flow" else "") + d[part]; ins = d["inputs"] if part == "code" else (["UV2", "Pf"] if part == "flow" else d["wpo_inputs"]); args = ["%s %s" % (T[i], i) for i in ins] + ["float %s" % p for p in d.get("params", {})] + ["float4 %s" % p for p in d.get("vparams", {})]; call = ["k5[%d]%s" % (n, C5[a.split()[0]]) for n, a in enumerate(args)]
+        key, d, part = j; code = ("\n#define DT6 (0.0166)\n" if part == "flow" else "") + d[part]; ins = d["inputs"] if part == "code" else (["UV2", "Lp", "Pf"] if part == "flow" else d["wpo_inputs"]); args = ["%s %s" % (T[i], i) for i in ins] + ["float %s" % p for p in d.get("params", {})] + ["float4 %s" % p for p in d.get("vparams", {})]; call = ["k5[%d]%s" % (n, C5[a.split()[0]]) for n, a in enumerate(args)]
         tex = list(d.get("tex", [])) if part == "code" else []; decl = "".join("Texture2D %s; SamplerState %sSampler;\n" % (t, t) for t in tex); outs = d.get("outs", []) if part == "code" else []
         src = ("#define Texture2DSample(T, S, UV) T.Sample(S, UV)\n#define Texture2DSampleLevel(T, S, UV, L) T.SampleLevel(S, UV, L)\n#define Texture2DSampleGrad(T, S, UV, X, Y) T.SampleGrad(S, UV, X, Y)\n" + UEM + L5.STUB + decl
                + "%s fn(%s%s)\n{\n%s\n%s\n%s\n}\n" % ("float4" if part == "code" else "float3", ", ".join(args), "".join(", inout float%s %s" % ("" if w == 1 else str(w), o) for o, w in outs), X["PRELUDE"], X["PRELUDE2"] if part == "code" else X["PRELUDE2_VS"], code.replace(";", ";\n"))

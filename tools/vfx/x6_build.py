@@ -291,9 +291,9 @@ def g_pad(out):
         for i in range(n):
             j = (i + 1) % n; sd = (i // 4) % 4; ax = 1 if sd % 2 == 0 else 0; g = lambda p: p[ax] / 100.
             face([A[i], A[j], D[j], D[i]], [(g(A[i]), m / 7.), (g(A[j]), m / 7.), (g(D[j]), (m + 1) / 7.), (g(D[i]), (m + 1) / 7.)], kinds[m], [w0, w0, w1, w1], sd)
-    gs = [-263.5, -BR, -150., -50., 50., 150., BR, 263.5]      # ガラス
-    for i in range(7):
-        for j in range(7):
+    gs = [-263.5, -BR, -225., -150., -50., 50., 150., 225., BR, 263.5]      # ガラス（±225 = 流れの動きの記録を、前後の端 38 cm でなだらかに 0 へ落とすための頂点。急に切れると、隣の小さい灯りが残像の処理で欠ける）
+    for i in range(9):
+        for j in range(9):
             face([(gs[i], gs[j], 1.3 + ZU), (gs[i + 1], gs[j], 1.3 + ZU), (gs[i + 1], gs[j + 1], 1.3 + ZU), (gs[i], gs[j + 1], 1.3 + ZU)], [(gs[i] / 100, gs[j] / 100), (gs[i + 1] / 100, gs[j] / 100), (gs[i + 1] / 100, gs[j + 1] / 100), (gs[i] / 100, gs[j + 1] / 100)], 1, 40.)
     for c in range(4):      # 四隅の留め（八角の台 + 光の輪 + 真ん中の低い台）
         cx, cy = (1 if c & 1 else -1) * 272., (1 if c & 2 else -1) * 272.
