@@ -515,7 +515,7 @@ void AXGearCCCombatView::X6CapDraw(const AXGearCCPawn* P, FGapPawn& G, bool bOwn
 	X6Floor(X, Vp, float(Ext.Z), FMath::Clamp(float(GetWorld()->GetDeltaSeconds()), 0.f, 0.1f));
 	const FVector B(Vp.X, Vp.Y, X.Fz);
 	const float Rh = FMath::Max(float(Ext.X), float(Ext.Y)), Sz = bOwn ? 1.f : Far6(CamP, B), Own = bOwn ? 1.f : 0.f;
-	const float P2 = FMath::Clamp(Rem / 0.18f, 0.f, 1.f);                     // 終わりの 0.18 秒で消える
+	const float P2 = FMath::Clamp(Rem / 0.30f, 0.f, 1.f);                     // 終わりの 0.30 秒 = 輪が外へほどけて散る（全部の長さ 6 秒は同じ）
 	const FQuat Yq = FQuat::FindBetweenNormals(FVector::UpVector, X.Fn) * FRotator(0.f, float(P->GetActorRotation().Yaw), 0.f).Quaternion();   // 床の傾きに沿う ・ 弧は船体に沿う楕円
 	const float Ph6 = float(GetTypeHash(P->NameTag) % 628u) * 0.01f;   // 名札ごとに回り始めをずらす（全員がそろって回らない。分身は同じ名札 = 本物と同じ）
 	const float Bl6 = FMath::Lerp(0.62f, 1.f, FMath::Clamp((Bl - 0.35f) / 0.65f, 0.f, 1.f));   // 最後の 1/4 の瞬き = 時刻は前のまま・弱い時も 0.62 まで（0.35 だと「印が消えた」と読まれる = 批評 1 巡目）

@@ -115,44 +115,45 @@ CRK_SPAN = 0.040      # 割れ目の縁までの距離を持つ幅（絵の辺 =
 CRK_W = 0.036         # G = 割れ目の幅の半分 ÷ これ
 
 
-def crack_segs(seed=11):
-    """割れ目の線（硬い殻が裂けた形）: 太い 1 本の裂け目が当たった所を通って両側へ走り、途中から枝が分かれる。放射の割れ（星形・X の字）は「落書き」に見えるので使わない。
-    太い 1 本の向き = 0 度と 167 度（x6_shaders.py の CRACK の遠くの間引きが同じ数を持つ）。返り = 線 (x0, y0, x1, y1, 幅の半分 0, 1, 届く順 0, 1) と、枝の先（面の区切りを外へ延ばす元）"""
-    rg = random.Random(seed); S = []; tips = []
+def crack_segs(seed=9, half=.23, hm=.036, curve=.010, slant=.03):
+    """割れ目の形（硬い殻が裂けた口）: 角ばった口 1 つ（多角形・真ん中が太く両端へ細る・半分の長さ half・真ん中の高さの半分 hm）と、両端と切れ込みから出る細いひび。放射の割れ（星形・X の字・くも）と、同じ太さの横の帯（蛍光灯・稲妻）は使わない。
+    両端のひびの向き = 0 度と 167 度（x6_shaders.py の CRACK の遠くの間引きが同じ数を持つ）。返り = ひび (x0, y0, x1, y1, 幅の半分 0, 1, 届く順 0, 1) / ひびの先（面の区切りを外へ延ばす元）/ 口の多角形 / 口の半分の長さ / 口の真ん中の線"""
+    rg = random.Random(seed); S = []; tips = []; D = math.radians; mid = lambda u: curve * math.sin(u * 2.6 + .4) + slant * u
+    up = ((-.70, .22), (-.42, .62), (-.12, 1.15), (.14, .62), (.40, .86), (.70, .24)); lo = ((-.62, .50), (-.34, .34), (-.02, .98), (.28, .52), (.54, .72), (.78, .20))      # 縁の角（長さの割 −1〜1, 高さ ÷ hm）
 
-    def run(x, y, a, L, w, m, r0, jag=(.16, .44), tp=.62):      # 折れ線 1 本 = まっすぐな辺 m 個。折れは左右交互・辺の長さはばらばら。r0 = 中心からここまでの道のり
-        cut = [0.] + sorted((i + rg.uniform(-.30, .30)) / m for i in range(1, m)) + [1.]; sg = rg.choice((-1, 1)); P = [(x, y, r0, w)]; f = lambda q: w * max(1 - q, 0.) ** tp
+    def twig(x, y, a, L, w, m, r, fork=0.):      # ひび 1 本 = まっすぐな辺 m 個。折れは左右交互・辺の長さはばらばら・途中（0.38）で 1 度だけ分かれる
+        sg = rg.choice((-1, 1)); cut = [0.] + sorted((i + rg.uniform(-.30, .30)) / m for i in range(1, m)) + [1.]
         for i in range(m):
-            st = (cut[i + 1] - cut[i]) * L; aa = a + sg * rg.uniform(*jag) * (.55 if i == 0 else 1.); sg = -sg; x1, y1 = x + math.cos(aa) * st, y + math.sin(aa) * st
-            S.append((x, y, x1, y1, f(cut[i]), f(cut[i + 1]), (r0 + cut[i] * L) / .5, (r0 + cut[i + 1] * L) / .5)); x, y = x1, y1; P.append((x, y, r0 + cut[i + 1] * L, f(cut[i + 1])))
-        tips.append((x, y, a)); return P
-
-    def br(P, r, da, a0, L, w, m):      # 折れ線 P の、道のり r の所から枝を出す
-        for p, q in zip(P, P[1:]):
-            if q[2] >= r:
-                t = (r - p[2]) / max(q[2] - p[2], 1e-9); return run(p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, a0 + da, L, w, m, r)
-        return run(P[-1][0], P[-1][1], a0 + da, L, w, m, P[-1][2])
-    D = math.radians; A1, A2 = 0.0, D(167.0); m1 = run(0, 0, A1, .47, .0250, 6, 0.); m2 = run(0, 0, A2, .45, .0235, 6, 0.)
-    s1 = br(m1, .055, -D(66), A1, .33, .0185, 5); s2 = br(m2, .080, -D(58), A2, .27, .0150, 4)
-    br(m1, .175, D(41), A1, .19, .0115, 3); br(m1, .285, -D(34), A1, .13, .0095, 3); br(m2, .200, D(43), A2, .20, .0115, 4); br(m2, .315, -D(31), A2, .12, .0090, 3)
-    br(s1, .17, D(38), A1 - D(66), .13, .0080, 3); br(s1, .23, -D(36), A1 - D(66), .10, .0070, 2); br(s2, .19, D(40), A2 - D(58), .11, .0075, 3)
-    return S, tips
+            st = (cut[i + 1] - cut[i]) * L; aa = a + sg * rg.uniform(.14, .42); sg = -sg; x1, y1 = x + math.cos(aa) * st, y + math.sin(aa) * st
+            S.append((x, y, x1, y1, w * (1 - cut[i]) ** .75, w * (1 - cut[i + 1]) ** .75, r / .5, (r + st) / .5)); r += st; x, y = x1, y1
+            if fork and cut[i + 1] >= .38 and cut[i] < .38:
+                twig(x, y, a + rg.choice((-1, 1)) * D(rg.uniform(30, 55)), L * fork, w * .55, 3, r)
+        tips.append((x, y, a))
+    U = [(u * half, mid(u) + h * hm) for u, h in up]; L0 = [(u * half, mid(u) - h * hm) for u, h in lo]; T0 = (-half, mid(-1)); T1 = (half, mid(1))
+    for (x, y), an, L, w, fk in ((T1, 0., .47, .0085, .34), (T0, 167., .45, .0080, .30)):
+        twig(x * .93, y * .93, D(an), L - half, w, 4, half, fk)
+    for i, an, L, w, m, fk in ((3, 96, .29, .0100, 4, .42), (5, 52, .22, .0080, 3, 0.), (-1, -134, .22, .0085, 4, .3), (-3, -84, .28, .0100, 4, .42), (-5, -48, .22, .0080, 3, 0.)):      # 出る角（+ 上の縁・− 下の縁の何番目）・向き・長さ・太さ・辺の数・分かれの長さの割
+        x, y = U[i - 1] if i > 0 else L0[-i - 1]; twig(x * .97, y * .90, D(an), L, w, m, math.hypot(x, y), fk)
+    return S, tips, [T0] + U + [T1] + L0[::-1], half, mid
 
 
-def g_crk(out, N=1024, seed=11):
-    """割れ目の絵（中心 = 当たった所・1 枚 = 半径 1 の倍率 2 倍）: R = 割れ目の縁までの距離（0.5 = 縁・大きいほど内側）/ G = そこの幅の半分 / B = 届く順（0 中心 → 1 先）/ A = 割れた面の傾き（0.5 = 平ら・暗い側 / 明るい側。割れ目と、枝の先を外へ延ばした線で区切られた面ごとに違う）"""
+def g_crk(out, N=1024, seed=9):
+    """割れ目の絵（中心 = 当たった所・1 枚 = 半径 1 の倍率 2 倍）: R = 割れ目の縁までの距離（0.5 = 縁・大きいほど内側）/ G = そこの幅の半分（口は その列の高さの半分 = 端へ細る）/ B = 届く順（0 中心 → 1 先）/ A = 割れた面の傾き（0.5 = 平ら・暗い側 / 明るい側。割れ目と、ひびの先を外へ延ばした線で区切られた面ごとに違う）"""
     from scipy import ndimage
-    S, tips = crack_segs(seed); ax = (np.arange(N) + .5) / N - .5; best = np.full((N, N), 9.0); G = np.zeros((N, N)); B = np.ones((N, N))
+    S, tips, pg, half, mid = crack_segs(seed); ax = (np.arange(N) + .5) / N - .5; best = np.full((N, N), 9.0); G = np.zeros((N, N)); B = np.ones((N, N))
     for q in S:
         x0, y0, x1, y1, w0, w1, o0, o1 = q; m = CRK_SPAN + max(w0, w1); i0, i1 = np.searchsorted(ax, [min(x0, x1) - m, max(x0, x1) + m]); j0, j1 = np.searchsorted(ax, [min(y0, y1) - m, max(y0, y1) + m])
         if i1 <= i0 or j1 <= j0:
             continue
         X = ax[None, i0:i1]; Y = ax[j0:j1, None]; dx, dy = x1 - x0, y1 - y0; t = np.clip(((X - x0) * dx + (Y - y0) * dy) / max(dx * dx + dy * dy, 1e-12), 0, 1); d = np.hypot(X - x0 - t * dx, Y - y0 - t * dy); w = w0 + (w1 - w0) * t
         e = d - w; k = e < best[j0:j1, i0:i1]; best[j0:j1, i0:i1][k] = e[k]; G[j0:j1, i0:i1][k] = w[k]; B[j0:j1, i0:i1][k] = (o0 + (o1 - o0) * t)[k]
-    X, Y = np.meshgrid(ax, ax); r = np.hypot(X, Y); a = np.arctan2(Y, X); pit = .0300 * (1 + .22 * np.sin(3 * a + 1) + .14 * np.sin(5 * a + 2.3)); e = r - pit; k = e < best; best[k] = e[k]; G[k] = .0290; B[k] = 0.0      # 当たった所のえぐれ
+    X, Y = np.meshgrid(ax, ax); r = np.hypot(X, Y); K = 2; im = Image.new("L", (N * K, N * K), 0); ImageDraw.Draw(im).polygon([((x + .5) * N * K, (y + .5) * N * K) for x, y in pg], fill=255); F = np.asarray(im.resize((N, N), Image.BOX)) > 127
+    e = (ndimage.distance_transform_edt(~F) - ndimage.distance_transform_edt(F)) / N; k = e < best + .0005; col = ndimage.gaussian_filter1d(np.maximum(F.sum(0) / N / 2, .0085), 6); W = np.minimum(np.broadcast_to(col[None, :], (N, N)), CRK_W)
+    fd = np.clip(1.0 - (e - .25 * CRK_SPAN) / (.70 * CRK_SPAN), 0, 1); W = W * fd * fd * (3 - 2 * fd); best[k] = e[k]; G[k] = W[k]; B[k] = np.minimum(np.abs(X[k]) / .5, half / .5)      # 幅は縁の外で 0 へ（材は「距離 − 幅の足し」で読む = 外まで幅が残ると黒い塊になる）
     M = 512; im = Image.new("L", (M, M), 0); dr = ImageDraw.Draw(im); px = lambda x, y: ((x + .5) * M, (y + .5) * M)
     for q in S:
         dr.line([px(q[0], q[1]), px(q[2], q[3])], fill=255, width=2)
+    dr.line([px(-half, mid(-1)), px(0, mid(0)), px(half, mid(1))], fill=255, width=2)
     for x, y, an in tips:
         dr.line([px(x, y), px(x + math.cos(an) * .8, y + math.sin(an) * .8)], fill=255, width=2)
     lab, n = ndimage.label(np.asarray(im) == 0); rg = np.random.default_rng(seed + 5); H = np.zeros((M, M)); C = np.zeros((M, M)); am = (np.arange(M) + .5) / M - .5; Xm, Ym = np.meshgrid(am, am); sg = 1
@@ -160,14 +161,14 @@ def g_crk(out, N=1024, seed=11):
         W = lab == k
         if W.sum() < 60:
             continue
-        inn = W & (np.hypot(Xm, Ym) < .42); cx, cy = (Xm[inn].mean(), Ym[inn].mean()) if inn.any() else (0, 0); an = math.atan2(cy, cx) + rg.normal(0, .8); sg = -sg; tilt = sg * rg.uniform(.35, .62); v = tilt * .6 + np.clip(((Xm - cx) * math.cos(an) + (Ym - cy) * math.sin(an)) * 2.0 * np.sign(tilt), -.35, .35); H[W] = v[W]; C[W] = 1
+        inn = W & (np.hypot(Xm, Ym) < .42); cx, cy = (Xm[inn].mean(), Ym[inn].mean()) if inn.any() else (0, 0); an = math.atan2(cy, cx) + rg.normal(0, .5); sg = -sg; tilt = sg * rg.uniform(.35, .62); v = tilt * .6 + np.clip(((Xm - cx) * math.cos(an) + (Ym - cy) * math.sin(an)) * 2.0 * np.sign(tilt), -.35, .35); H[W] = v[W]; C[W] = 1
     for _ in range(6):      # 区切りの線の上は、まわりの面の値で埋める
         S0 = np.zeros((M, M)); S1 = np.zeros((M, M))
         for d in ((1, 0), (-1, 0), (0, 1), (0, -1)):
             S0 += np.roll(H * C, d, (0, 1)); S1 += np.roll(C, d, (0, 1))
         k = (C == 0) & (S1 > 0); H[k] = S0[k] / S1[k]; C[k] = 1
     H = np.asarray(Image.fromarray(H.astype(np.float32), "F").resize((N, N), Image.BILINEAR), float) * np.clip((.42 - r) / .16, 0, 1)
-    j = .0010 * norm(fftn(N, .9, seed + 9, lo=12, hi=220)) * 2 - .0010; best = best + j      # 縁の細かい欠け
+    j = .0008 * norm(fftn(N, .9, seed + 9, lo=12, hi=220)) * 2 - .0008; best = best + j      # 縁の細かい欠け
     out.note("割れ目の線", len(S)); out.note("割れた面", n); return [out.tex("X6Crk", np.dstack([np.clip(.5 - best / (2 * CRK_SPAN), 0, 1), np.clip(G / CRK_W, 0, 1), np.clip(B, 0, 1), np.clip(.5 + .5 * H, 0, 1)]))]
 
 
