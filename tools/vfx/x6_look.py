@@ -158,13 +158,13 @@ def stance(L, pos, yaw, t, own, role=0, pitch=-8., end=None, col=VIO):
 OWNC = tuple(float(x) for x in os.environ.get("X6_OWNC", "18,-34,24").split(","))      # 自分の割れ目の真ん中（横・前・高さ cm・機体の軸）
 
 
-def crack(L, pos, yaw, t, frm, role=0, end=0., col=VIO, seed=0.6, own=0):
+def crack(L, pos, yaw, t, frm, role=0, end=0., col=VIO, seed=-0.26, own=0):
     """破甲: frm = 撃った側の場所。当たった所 = 船体の箱の、撃った側を向いた面"""
     pos = np.array(pos, float); d = np.array(frm, float) - pos; d[2] = 0; d /= np.linalg.norm(d); fw, rt = rot(yaw - 90.)
     lo = lambda v: np.array([v @ fw, v @ rt, v[2]]); dl = lo(d); e = np.array([85., 134., 30.]) * .62; k = 1. / math.sqrt((dl[0] / e[0]) ** 2 + (dl[1] / e[1]) ** 2 + 1e-9); h = np.array([dl[0] * k, dl[1] * k, 14. - BZ[role]]); n = np.array([dl[0], dl[1], .45]); n /= np.linalg.norm(n)
     w = pos + fw * h[0] + rt * h[1] + np.array([0, 0, h[2] + BZ[role]]); nw = fw * n[0] + rt * n[1] + np.array([0, 0, n[2]])
     if own: sd = 1. if dl[0] >= 0 else -1.; sf, bk, up = OWNC; h = np.array([sd * sf, bk, up - BZ[role]]); n = np.array([sd * .16, -.82, .55]); n /= np.linalg.norm(n)      # 自分の機体 = 後ろの自分の目から見える、背中の上（当たった側へ寄せる）
-    p1 = end if end > 0 else (t - 3.55) / .45; L.film("X6Crack", pos, yaw, role, P=dict(P0=t, P1=p1, P2=1., P3=float(own)), col=col, Hit=tuple(h) + (seed,), Hn=tuple(n) + (float(os.environ.get("X6_OWNS", "240")) if own else float(os.environ.get("X6_FOES", "310")),), Ec=(85. * .62, 134. * .62, 34., -BZ[role]), Mv=(float(os.environ.get("X6_REHIT", "0")), 0., 0., 0.))
+    p1 = end if end > 0 else (t - 3.55) / .45; L.film("X6Crack", pos, yaw, role, P=dict(P0=t, P1=p1, P2=1., P3=float(own)), col=col, Hit=tuple(h) + (float(os.environ.get("X6_SEED", str(seed))),), Hn=tuple(n) + (float(os.environ.get("X6_OWNS", "240")) if own else float(os.environ.get("X6_FOES", "310")),), Ec=(85. * .62, 134. * .62, 34., -BZ[role]), Mv=(float(os.environ.get("X6_REHIT", "0")), 0., 0., 0.))
     D = np.linalg.norm(pos - L.cam); tk = min(max(D / 800., 1.), 2.4)
     def hit(w, nw, o, sp, re=None):
         y = np.cross([0, 0, 1.], nw); y /= np.linalg.norm(y); z = np.cross(nw, y); L.d6("X6Hit", "X6Hit", w + nw * 4., M=np.stack([nw, y, z], 1), P=dict(P0=t if re is None else re * 1.3, P1=0. if re is not None else (t - .30) / .45 if own and o < .5 else p1, P2=1., P3=o), col=col, Mv=(0. if re is None else 1., 0., 0., (.8 if own else tk) * (1. if re is None else .95)))

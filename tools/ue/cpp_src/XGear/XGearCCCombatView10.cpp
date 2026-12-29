@@ -260,7 +260,7 @@ void AXGearCCCombatView::X6Center(const AXGearCCPawn* P, FX6Pawn& X, float Tw, c
 	const FTransform Bt = P->Body->GetComponentTransform();
 	X.HitL = Bt.InverseTransformPositionNoScale(P->GetActorLocation() + X5VisOff(P) + Yq.RotateVector(Lp));
 	X.HitN = Bt.InverseTransformVectorNoScale(Yq.RotateVector(FVector(D.X, D.Y, 0.45f).GetSafeNormal()));
-	X.Seed = float(Hh % 628u) * 0.01f;
+	X.Seed = (0.16f + 0.18f * float((Hh / 7u) % 100u) * 0.01f) * ((Hh & 1u) ? 1.f : -1.f);   // 太い裂け目 1 本が、翼から翼へ少し傾いて走る向き（±9〜19 度・名札で決まる = 本物と分身で同じ）
 	X.bCtr = NewT >= 0.f;   // 見えた当たりから決めた（真でない間は、始めの 0.12 秒だけ決め直す = 弾の絵が当たるより先に旗が届いた時）
 	if (X.bCtr) { ++NX6Ctr[0]; } else if (Tw - X.BkAt < 0.001f) { ++NX6Ctr[1]; }
 }
