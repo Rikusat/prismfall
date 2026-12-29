@@ -151,6 +151,8 @@ def build(tag, scenes, at):
             rows.append((t + dt - 0.001, "xgear.CCCap %s%s %s %s %s" % (d, nm, n, ev, opt("--hud", "1"))))
         t += dur
     rows.append((t, "xgear.CCCapQuit %.2f" % (t + 0.2)))
+    if t > 297.0:      # 台本は終盤の始まり（300 秒）で流れなくなる = 最後の場面と終わりの命令が落ちて UE が残る（2026-12-29 の r3o_n）
+        raise SystemExit("❌ 場面の合計 %.0f 秒 = 終盤の始まり（300 秒）を越える。2 回に分けて撮る" % t)
     rows.sort(key=lambda r: r[0])
     io.open(d + "script.txt", "w", encoding="utf-8", newline="\n").write("\n".join("%.3f %s" % r for r in rows) + "\n")
     return t
