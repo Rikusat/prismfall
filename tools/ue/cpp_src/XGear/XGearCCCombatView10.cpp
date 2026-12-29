@@ -465,6 +465,10 @@ void AXGearCCCombatView::X6PawnTick(const AXGearCCPawn* P, FGapPawn& G, bool bVi
 			if (BornK >= 1.f || Tw < X.BornT) { X.BoBend = FMath::Lerp(X.BoBend, FMath::Clamp(Bend, -0.45f * X.BoLen, 0.45f * X.BoLen), 1.f - FMath::Exp(-Dt * 9.f)); }
 		}
 		const float P2 = FMath::SmoothStep(3.5f, 7.f, Sp) * (bOwn ? 0.85f : 1.f);
+		if (!bOwn && ((GX6Skip >> 22) & 1) != 0)   // 計器（xgear.CCFxR1Skip 4194304）: 加速の尾の数を機体ごとに（影分身と本物の 3 機が同じか = 監査の破り 1）
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[CC-X6] 尾の数 コマ %llu t=%.4f ｜ %s #%u ｜ 速さ %.2f ｜ 長さ %.0f ｜ 強さ %.3f ｜ 曲がり %.0f ｜ 生まれてから %.3f ｜ 始まりから %.3f"), uint64(GFrameCounter), Tw, *P->NameTag, Id, Sp, X.BoLen, P2, X.BoBend, Tw - X.BornT, Tw - X.BoAt);
+		}
 		if (P2 > 0.01f)
 		{
 			if (UMaterialInstanceDynamic* M = X6Draw(LTail, K6(Id, 16), TEXT("X6Tail"), TEXT("X6Tail_N"), FTransform(Yq, Bf), Warm6, Tw - X.BoAt, X.bBo ? 0.f : FMath::Clamp(BoAgo / KTailOut, 0.f, 1.f), P2, bOwn ? 1.f : 0.f, 5.f, 0))
@@ -495,7 +499,7 @@ void AXGearCCCombatView::X6PawnTick(const AXGearCCPawn* P, FGapPawn& G, bool bVi
 					       P->GetActorLocation().X, P->VisRoot ? P->VisRoot->GetComponentLocation().X : 0., Bt.GetLocation().X, Bt.GetLocation().Z, P->Body->GetComponentRotation().Pitch, Nw.X, Nw.Z, Bf.X, Nl.X, CamP.X);
 				}
 				// 噴きの照り返しを自分の機体の後ろの面へ落とす（自分の画面の自分の機体だけ。ほかの機体には灯を置かない = 灯の数を増やさない・気配を漏らさない）
-				if (bOwn) { const float To = Tw - X.BoAt; X6Lamp(K6(Id, 17), Nw + Nb * 46.f, Warm6, (7.f + 15.f * FMath::Exp(-FMath::Max(To - 0.08f, 0.f) / 0.20f)) * FMath::Clamp(To / 0.05f, 0.f, 1.f) * (X.bBo ? 1.f : FMath::Clamp(1.f - BoAgo / KTailOut, 0.f, 1.f)) * P2, 230.f, 0.3f); }
+				if (bOwn) { const float To = Tw - X.BoAt; X6Lamp(K6(Id, 17), Nw + Nb * 58.f, Warm6, (18.f + 32.f * FMath::Exp(-FMath::Max(To - 0.08f, 0.f) / 0.24f)) * FMath::Clamp(To / 0.05f, 0.f, 1.f) * (X.bBo ? 1.f : FMath::Clamp(1.f - BoAgo / KTailOut, 0.f, 1.f)) * P2, 300.f, 0.5f); }
 			}
 		}
 	}
