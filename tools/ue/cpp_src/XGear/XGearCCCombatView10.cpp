@@ -296,7 +296,7 @@ void AXGearCCCombatView::X6PawnTick(const AXGearCCPawn* P, FGapPawn& G, bool bVi
 	const uint16 S6 = P->bDead ? uint16(0) : P->StatusBits;   // 🔴 透明の間も旗のまま進める（描くのは bVis の時だけ）
 	const FVector Ext = P->Hull ? FVector(P->Hull->GetScaledBoxExtent()) : FVector(134.f, 85.f, 36.f);
 	const bool bSt = (S6 & 16) != 0, bBk = (S6 & 8) != 0, bBo = X6Boost(P, bOwn);
-	if (bSt && !X.bSt) { X.bSt = true; X.StAt = Tw; }
+	if (bSt && !X.bSt) { X.bSt = true; X.StAt = X.StRe = Tw; X.StSh = 0.f; }
 	else if (!bSt && X.bSt) { X.bSt = false; X.StEnd = Tw; }
 	if (bBk && !X.bBk) { X.bBk = true; X.BkAt = Tw; X.BkCl = -9.f; X.bCtr = false; X6Center(P, X, Tw, Ext); }
 	else if (bBk && !X.bCtr && Tw - X.BkAt < 0.12f) { X6Center(P, X, Tw, Ext); }
@@ -308,10 +308,16 @@ void AXGearCCCombatView::X6PawnTick(const AXGearCCPawn* P, FGapPawn& G, bool bVi
 	{
 		constexpr uint8 KBrkUse = 4;   // 品の番号 3（防御崩し・番号は変えない決まり = XGearCCTuning.h の品の表）+ 1
 		const uint8 Us = P->NetSkill.RdmUseSeq;
-		if (X.bSeq && Us != X.UseSeq && P->NetSkill.RdmUseItem == KBrkUse && X.bSt && Tw - X.StAt > 0.5f) { X.StAt = Tw - 0.45f; }
+		if (X.bSeq && Us != X.UseSeq && P->NetSkill.RdmUseItem == KBrkUse && X.bSt) { X.StRe = Tw; }
 		X.UseSeq = Us; X.bSeq = true;
 	}
-	if (X.bSt && Tw - X.StAt > Skill::BreakBuffSec + 0.25f) { X.StAt = Tw - 0.45f; }
+	if (X.bSt && Tw - X.StRe > Skill::BreakBuffSec + 0.25f) { X.StRe = Tw; }
+	if (X.bSt || Tw - X.StEnd < KRelSec)
+	{
+		// 最後の 1 秒で縮む（合図は前のまま）。縮みかけに買い足した = なめらかに開き直す
+		const float ShT = FMath::Min(FMath::Clamp((X.bSt ? Tw : X.StEnd) - X.StRe - (Skill::BreakBuffSec - 1.f), 0.f, 1.f), bOwn ? 1.f : 0.84f);
+		X.StSh = (ShT >= X.StSh) ? ShT : FMath::Max(ShT, X.StSh - FMath::Clamp(float(GetWorld()->GetDeltaSeconds()), 0.f, 0.1f) * 5.f);
+	}
 	const float StAgo = X.bSt ? 0.f : Tw - X.StEnd, BkAgo = X.bBk ? 0.f : Tw - X.BkEnd, BoAgo = X.bBo ? 0.f : Tw - X.BoEnd;
 	const bool bDrSt = (X.bSt || (StAgo >= 0.f && StAgo < KRelSec)) && X6On(1);
 	const bool bDrBk = (X.bBk || (BkAgo >= 0.f && BkAgo < 0.12f)) && X6On(1);
@@ -342,7 +348,7 @@ void AXGearCCCombatView::X6PawnTick(const AXGearCCPawn* P, FGapPawn& G, bool bVi
 	if (bDrSt)
 	{
 		const float Age = Tw - X.StAt, Rel = X.bSt ? 0.f : FMath::Clamp(StAgo / KRelSec, 0.f, 1.f);
-		const float Sh = FMath::Min(FMath::Clamp((X.bSt ? Age : X.StEnd - X.StAt) - (Skill::BreakBuffSec - 1.f), 0.f, 1.f), bOwn ? 1.f : 0.84f), P1 = FMath::Lerp(Sh, 1.f, E3(Rel)), P2 = 1.f - Rel * Rel;
+		const float Sh = X.StSh, P1 = FMath::Lerp(Sh, 1.f, E3(Rel)), P2 = 1.f - Rel * Rel;
 		const FVector Aim = bOwn ? CamR.Vector() : P->GetActorForwardVector();
 		const FQuat Yq = Tilt * FRotator(0.f, float(Aim.Rotation().Yaw), 0.f).Quaternion();
 		const FLinearColor Ex(float(Ext.X), float(Ext.Y), float(Ext.Z), Rh * (bOwn ? 1.194f : 1.119f)), Mv(0.f, 0.f, 0.f, bOwn ? 1.f : 1.15f * FMath::Pow(Sz, 0.85f));

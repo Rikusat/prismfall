@@ -252,7 +252,7 @@ def run(w, out, ts=None, cols=2, crop=None, scale=.5, team=RED, save=True):
         elif q == "p4":
             pad(L, me + [float(os.environ.get("X6_FAR", "2600")), -100., 0.], t)
         elif q == "t1":
-            tail(L, me + [18., 0., 0.], 0., t, ln=630. * (1. - np.exp(-t * 12.)), end=max(t - 1.2, 0) / .26, nx=-18.)
+            tail(L, me + [float(os.environ.get("X6_TX", "18")), 0., 0.], 0., t, ln=630. * (1. - np.exp(-t * 12.)), end=max(t - 1.2, 0) / .26, nx=float(os.environ.get("X6_NX", "-18")))
         elif q == "t2":
             tail(L, foe, 90., t, ln=630. * (1. - np.exp(-t * 12.)), end=max(t - 1.2, 0) / .26, own=0)
         elif q == "t3":
