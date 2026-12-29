@@ -244,7 +244,7 @@ def g_dust(out):
     for k in range(44):
         b.strip(3, k, 2, 2, 44)
     for k in range(70):
-        b.strip(1, k, 2, 1, 70)
+        b.strip(1, k, 6, 1, 70)      # 放つ前は、同じ板を渦の道に沿って曲げて「吸い込まれる光の筋」に使う = 6 つに割る
     return [b.done(out, "X6Dust")]
 
 
