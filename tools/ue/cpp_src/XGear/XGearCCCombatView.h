@@ -315,7 +315,7 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> X6PoolMids;
 	UPROPERTY() TArray<TObjectPtr<UMaterialInterface>> X6PoolMat;
 	uint32 X6Frame = 1, X6Seq = 1;
-	int32 X6ReadyBits = -1, NX6Draw = 0, NX6Full = 0, NX6Lay[18] = { 0 }, NX6Ev[3] = { 0, 0, 0 }, NX6Ctr[5] = { 0, 0, 0, 0, 0 }, NX6Lamp[2] = { 0, 0 };   // 計器: 読めた組・描いた数・器が足りない・層ごと・衝撃とパネルと踏んだ・割れ目の真ん中の決め方（＋踏んだ光を組で見送った・見えない所の当て直し）・灯
+	int32 X6ReadyBits = -1, NX6Draw = 0, NX6Full = 0, NX6Lay[18] = { 0 }, NX6Ev[3] = { 0, 0, 0 }, NX6Ctr[6] = { 0, 0, 0, 0, 0, 0 }, NX6Lamp[2] = { 0, 0 };   // 計器: 読めた組・描いた数・器が足りない・層ごと・衝撃とパネルと踏んだ・割れ目の真ん中の決め方（＋踏んだ光を組で見送った・見えない所の当て直し・破甲の灯を組で見送った）・灯
 	float X6LogT = -99.f, X6WarmT = -99.f, X6LampT = -99.f, X6LampK = 1.f;
 	TArray<FX5Lamp> X6Lamps;
 	int32 X6Ready();

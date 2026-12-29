@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """xgear_forma_check.py — 形 A（サーバー + クライアント）のランで「サーバーで試合が始まった」を見る（監査 β CC だけ 破-1・2026-11-24）。UE なし・数秒。
 
-  py -3 -X utf8 tools/net/xgear_forma_check.py <net_run の --out の dir> [--need 構え,破甲,衝撃,制圧,パネル,踏んだ,尾,写した]
+  py -3 -X utf8 tools/net/xgear_forma_check.py <net_run の --out の dir> [--need 構え,破甲,衝撃,制圧,パネル,踏んだ,尾,写した,組,当て直し,灯の組]
      --need = そのランが名乗る場面。クライアントの [CC-X6] の行で、名指した見えの数が 0 なら ❌（行が無い時も ❌）= 「器が足りる」だけでは、1 度も描かれていないランが合格する（docs/56 の類型 D・監査 net_audit_vfxr1_look.md「足す行」4）
 
 🔴 なぜ要るか: 形 A のゲート（gate_p3a.sh forma）の ✅ は net_run の rc = 「2 本が生きて繋がった」だけだった。
@@ -30,7 +30,7 @@ def main():
         return 2
     d = sys.argv[1]
     need = [w for w in (sys.argv[sys.argv.index("--need") + 1].split(",") if "--need" in sys.argv and sys.argv.index("--need") + 1 < len(sys.argv) else []) if w]
-    NEED = {"構え": r"構え: 弧 (\d+)", "破甲": r"破甲: 割れ目 (\d+)", "衝撃": r"衝撃: 出た \d+・壁 (\d+)", "制圧": r"制圧 2 倍: 弧 (\d+)", "パネル": r"パネル: 出た \d+・装置 (\d+)", "踏んだ": r"・踏んだ (\d+)", "尾": r"｜ 尾 (\d+)", "写した": r"・写した (\d+)"}
+    NEED = {"構え": r"構え: 弧 (\d+)", "破甲": r"破甲: 割れ目 (\d+)", "衝撃": r"衝撃: 出た \d+・壁 (\d+)", "制圧": r"制圧 2 倍: 弧 (\d+)", "パネル": r"パネル: 出た \d+・装置 (\d+)", "踏んだ": r"・踏んだ (\d+)", "尾": r"｜ 尾 (\d+)", "写した": r"・写した (\d+)", "組": r"｜ 組で見送り (\d+)", "当て直し": r"見えない当て直し (\d+)", "灯の組": r"灯の組で見送り (\d+)"}
     if any(w not in NEED for w in need) or ("--need" in sys.argv and not need):
         print("[FORMA-CHECK] ❌ --need に使える名前 = %s（今 %s）" % ("・".join(NEED), "・".join(need) or "なし"))
         return 2

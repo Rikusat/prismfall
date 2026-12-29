@@ -33,6 +33,6 @@ for d in sys.argv[1:]:
             L = [lab(f(i, j)) for i in range(len(bits))]; j0 = de(L[0], L[-1])
             for i in range(1, len(bits) - 1):
                 c, m = de(L[i], L[0]); ok = c > max(3 * j0[0], 150); bad += not ok
-                print("K-2 %s %s %s 秒 ｜ %-6s を抜く: %7d 画素・平均 ΔE %5.1f ｜ 揺れ %6d ｜ %s" % (os.path.basename(d.rstrip("/\\")), b, ts.split("/")[j], NAME[bits[i]], c, m, j0[0], "✅" if ok else "🔴"))
+                print("K-2 %s %s %s 秒 ｜ %-6s を抜く: %7d 画素・平均 ΔE %5.1f ｜ 揺れ %6d ｜ %s" % (os.path.basename(d.rstrip("/\\")), b, ts.split("/")[j], NAME.get(bits[i], "全部"), c, m, j0[0], "✅" if ok else "🔴"))
 print("K-2: 🔴 %d" % bad)
 sys.exit(1 if bad else 0)

@@ -706,14 +706,18 @@ def audit(src, reg):
         bad.append("後で置く列 X6LateAdd へ入れる 2 か所（機体の回り = bVis を渡す ／ 制圧 2 倍 = 倒れ・透明・見通しの門 2 つの後）の形でない")
     if gf6_.count("X6First(P, G.X6, &S.X6, Tw);") != 1 or gf6_.count("else { X6First(P, G.X6, nullptr, Tw); }") != 1 or len(re.findall(r"\bX6First\(", allc_)) != 3:
         bad.append("初めて見た機体（影分身）へ、本物の始まりの時刻を写す X6First の呼び手が、GapFirst の両方の枝でない")
-    if gf6_.count("if (X6BornCopy()) { G.X6.BornVel = S.Vel; G.X6.BornT = Tw; }") != 1 or pt6_.count("const FVector Vm = (BornK >= 1.f || Tw < X.BornT) ? G.Vel : FMath::Lerp(X.BornVel, G.Vel, double(BornK));") != 1:
+    if gf6_.count("if (X6BornCopy()) { G.X6.BornVel = S.Vel; G.X6.BornT = Tw; G.X6.BornSrc = X; }") != 1 or pt6_.count("const FVector Vm = (BornK >= 1.f || Tw < X.BornT) ? G.Vel : FMath::Lerp(X.BornVel, G.Vel, double(BornK));") != 1:
         bad.append("生まれた影分身へ、元の機体の速さを写す形でない = 加速中に出した分身の尾だけが遅れて短い（監査 look 破り 1）")
+    if pt6_.count("const FGapPawn* Gs = (Bs && !Bs->bDead && !Bs->IsLookGone()) ? GapP.Find(Bs) : nullptr;") != 1 or pt6_.count("const bool bBs = Gs && ((!XGearCCCfg::LocalUnknown(GetWorld()) && Bs->Team == LocalTeam) || (Gs->SeenNext > 0.f && Gs->bSeen));") != 1 or pt6_.count("if (bBs || (Gs && ((GX6Skip >> 18) & 1) != 0)) { X.BornVel = Gs->Vel; }") != 1 or len(re.findall(r"\bBornSrc\b", lk7_)) != 2 or len(re.findall(r"\bX\.BornVel\s*=(?!=)", lk7_)) != 2:
+        bad.append("影分身の尾が、元の機体の「いまの速さ」を読む所の門（倒れ・透明・見通し）の形でない = 物陰の本物の動きを、見えている分身の尾が教える（監査 look3 破り 1）")
+    if pt6_.count("if (bTw11) { ++NX6Ctr[5]; }\n\t\t\telse { X6Lamp(K6(Id, 11),") != 1 or pt6_.count("if (C && C != P && !C->bDead && !C->IsLookGone() && C->Team == P->Team && C->RoleIdx == P->RoleIdx && C->NameTag == P->NameTag && (bAl11 || (It.Value.SeenNext > 0.f && It.Value.bSeen))) { bTw11 = true; break; }") != 1:
+        bad.append("破甲の灯（11）を、同じ名札の機体がほかにも見えている組にはだれにも付けない形でない = 席 4 つが足りない時、影分身の分だけ欠ける（監査 look3 残り 2）")
     hb6_ = re.search(r"if \(bShow\)\s*\n\s*\{\s*\n\s*static const float Wf\[3\]", c1_)
     hs6_ = body_of(c1_[hb6_.start():], r"if \(bShow\)") if hb6_ else ""
     if hs6_.count("bX6Bk = X6HitNote(") != 1 or len(re.findall(r"\bX6HitNote\(", allc_)) != 2 or c1_.count("bShow = !P->bDead && !P->IsLookGone() && XGearCCVfx::HitFlashGate(W, P, Ltv);") != 1:
         bad.append("見えた弾が当たった所の控え X6HitNote の呼び手が、見通しの門 bShow の中の 1 か所でない")
     if lk7_.count("if (bOwn) { X6Lamp(K6(Id, 5),") != 1 or len(re.findall(r"if \(bOwn\) \{ const float To = Tw - X\.BoAt; X6Lamp\(K6\(Id, 17\),", lk7_)) != 1 or len(re.findall(r"\bX6Lamp\(K6\(Id,", lk7_)) != 3:
-        bad.append("構え（5）と尾（17）の灯が、自分の機体だけの形でない（破甲 11 だけは全部の機体・灯の数は上限 4 = 早い者勝ち）")
+        bad.append("構え（5）と尾（17）の灯が、自分の機体だけの形でない（破甲 11 だけは全部の機体・灯の席は 4 つ = 早い者勝ち → 影分身の居る組にはだれにも付けない）")
     if len(re.findall(r"\bNetSkill\.", lk7_)) != 4 or lk7_.count("if (bOwn && P->NetSkill.BreakUntil > 0.f) {") != 1 or not re.search(r"if \(bOwn\)\s*\n\s*\{\s*\n\s*constexpr uint8 KBrkUse = 4;\s*\n\s*const uint8 Us = P->NetSkill\.RdmUseSeq;", lk7_):
         bad.append("持ち主だけに届く欄（NetSkill）を、自分の機体のほかでも読んでいる")
     if re.findall(r"\bShooter->(\w+)", lk7_) != ["bDead", "StatusBits"] or c2_.count("const bool bBrk = Weight < 2 && Shooter && !Shooter->bDead && (Shooter->StatusBits & 16) != 0 && X6On(1);") != 1 or len(re.findall(r"\bShooter->", c2_)) != 2:
@@ -1219,7 +1223,10 @@ def selftest(reg, jobs=1):
             ("n10_x6_look", "XGearCCHUD.cpp", "\nstatic void _T5E1(AXGearCCCombatView* V, const AXGearCCPawn* P, AXGearCCCombatView::FGapPawn& G) { V->X6PawnTick(P, G, true, false, 0.f, FVector::ZeroVector, FRotator::ZeroRotator, 0); }\n"),   # 門の無い所から描く
             ("n10_x6_look", "XGearCCCombatView6.cpp", "if (!GpP) { continue; }\n\t\t\t\tFGapPawn& Gp = *GpP;\n\t\t\t\tconst FVector Ft(", "if (!GpP || !Seen(P, *GpP)) { continue; }\n\t\t\t\tFGapPawn& Gp = *GpP;\n\t\t\t\tconst FVector Ft(", "replace"),   # 制圧 2 倍の弧で、見えない敵の居場所を教える
             ("n10_x6_look", "XGearCCCombatView6.cpp", "", "else { X6First(P, G.X6, nullptr, Tw); }", "replace"),   # 途中で初めて見た機体だけ 0 から始まり直す
-            ("n10_x6_look", "XGearCCCombatView6.cpp", "", "if (X6BornCopy()) { G.X6.BornVel = S.Vel; G.X6.BornT = Tw; }", "replace"),   # 加速中の分身の尾だけが短い（監査 look 破り 1）
+            ("n10_x6_look", "XGearCCCombatView6.cpp", "", "if (X6BornCopy()) { G.X6.BornVel = S.Vel; G.X6.BornT = Tw; G.X6.BornSrc = X; }", "replace"),   # 加速中の分身の尾だけが短い（監査 look 破り 1）
+            ("n10_x6_look", "XGearCCCombatView10.cpp", "const FGapPawn* Gs = (Bs && !Bs->bDead) ? GapP.Find(Bs) : nullptr;", "const FGapPawn* Gs = (Bs && !Bs->bDead && !Bs->IsLookGone()) ? GapP.Find(Bs) : nullptr;", "replace"),   # 透明になった本物の速さを、分身の尾が読み続ける
+            ("n10_x6_look", "XGearCCCombatView10.cpp", "const bool bBs = Gs != nullptr;", "const bool bBs = Gs && ((!XGearCCCfg::LocalUnknown(GetWorld()) && Bs->Team == LocalTeam) || (Gs->SeenNext > 0.f && Gs->bSeen));", "replace"),   # 物陰の本物の速さを、分身の尾が読む（監査 look3 破り 1）
+            ("n10_x6_look", "XGearCCCombatView10.cpp", "{ X6Lamp(K6(Id, 11),", "if (bTw11) { ++NX6Ctr[5]; }\n\t\t\telse { X6Lamp(K6(Id, 11),", "replace"),   # 破甲の灯を、影分身の居る組にも付ける（監査 look3 残り 2）
             ("n10_x6_look", "XGearCCCombatView.cpp", "X6HitNote(P, FVector(Hit.ImpactPoint), nullptr);\n\t\t\t\t\tif (bShow && (P->AltBits & 2) != 0)", "if (bShow && (P->AltBits & 2) != 0)", "replace"),   # 門の外で当たった所を控える
             ("n10_x6_look", "XGearCCCombatView10.cpp", "{ X6Lamp(K6(Id, 5),", "if (bOwn) { X6Lamp(K6(Id, 5),", "replace"),   # 構えの灯をほかの機体にも置く
             ("n10_x6_look", "XGearCCCombatView10.cpp", "{ const float To = Tw - X.BoAt; X6Lamp(K6(Id, 17),", "if (bOwn) { const float To = Tw - X.BoAt; X6Lamp(K6(Id, 17),", "replace"),   # 尾の灯をほかの機体にも置く
