@@ -314,7 +314,7 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> X6PoolMids;
 	UPROPERTY() TArray<TObjectPtr<UMaterialInterface>> X6PoolMat;
 	uint32 X6Frame = 1, X6Seq = 1;
-	int32 X6ReadyBits = -1, NX6Draw = 0, NX6Full = 0, NX6Lay[18] = { 0 }, NX6Ev[3] = { 0, 0, 0 }, NX6Ctr[3] = { 0, 0, 0 }, NX6Lamp[2] = { 0, 0 };   // 計器: 読めた組・描いた数・器が足りない・層ごと・衝撃とパネルと踏んだ・割れ目の真ん中の決め方・灯
+	int32 X6ReadyBits = -1, NX6Draw = 0, NX6Full = 0, NX6Lay[18] = { 0 }, NX6Ev[3] = { 0, 0, 0 }, NX6Ctr[5] = { 0, 0, 0, 0, 0 }, NX6Lamp[2] = { 0, 0 };   // 計器: 読めた組・描いた数・器が足りない・層ごと・衝撃とパネルと踏んだ・割れ目の真ん中の決め方（＋踏んだ光を組で見送った・見えない所の当て直し）・灯
 	float X6LogT = -99.f, X6WarmT = -99.f, X6LampT = -99.f, X6LampK = 1.f;
 	TArray<FX5Lamp> X6Lamps;
 	int32 X6Ready();
@@ -322,6 +322,7 @@ private:
 	UMaterialInstanceDynamic* X6Draw(int32 Lay, uint64 Key, const TCHAR* Mesh, const TCHAR* Mat, const FTransform& T, const FLinearColor& Col, float P0, float P1, float P2, float P3, float Bs, int32 SortPri);
 	UMaterialInstanceDynamic* X6Film(int32 Lay, const AXGearCCPawn* P, uint32 KeyLay, const TCHAR* Mat, const FLinearColor& Col, float P0, float P1, float P2, float P3, int32 SortPri);
 	void X6End();
+	void X6Hide();   // このコマに置かれなかった部品と灯を隠す
 	void X6Lamp(uint64 Key, const FVector& Pos, const FLinearColor& Col, float Cd, float RadiusCm, float Spec = 0.7f);
 	bool X6HitNote(const AXGearCCPawn* P, const FVector& HitW, const AXGearCCPawn* Shooter);       // 見えた弾が当たった所（門を通った時だけ呼ぶ）。戻り = 構えている機体の弾だった
 	void X6Center(const AXGearCCPawn* P, FX6Pawn& X, float Tw, const FVector& Ext);

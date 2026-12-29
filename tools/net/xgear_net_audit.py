@@ -668,6 +668,8 @@ def audit(src, reg):
         bad.append("4 枚目で消える板が、終わりの時刻を先に配って両側の刻みの時計で終える形でない = 消える瞬間に踏んだ手元が 5〜6 m 引き戻される（形 A pc1）")
     if lk7_.count("const bool bSee = !bTwin && !P->IsLookGone() && ((!bUnkX && P->Team == Lt) || (G->SeenNext > 0.f && G->bSeen));") != 1 or "Rn.bLit = Rn.bBorn = Tw - G->InitT < 0.001f;" not in lk7_ or lk7_.count("const bool bTwin = Pd.On.ContainsByPredicate(") != 1:
         bad.append("踏んだ時の光が、見通しと透明の門・「初めて見た回りに板の上に居た機体は光らせない」・「この板の上で分身が生まれた組はだれも光らせない」の形でない（N-10）")
+    if lk7_.count("return R.bBorn && C && C != P && C->Team == P->Team && C->RoleIdx == P->RoleIdx && C->NameTag == P->NameTag; });") != 1:
+        bad.append("「この板の上で生まれた組」の見分け bTwin の中身が違う")
     if lk7_.count("Hs->P = P; Hs->T = Tw; Hs->At = Hp;") != 1 or lk7_.count("Hs->At") != 1 or re.search(r"\bQ\.P\b", lk7_):
         bad.append("踏んだ光が、踏んだ所に残る形でない（機体を追うと、踏んだ直後に透明になった敵の居場所と、分身との違いを教える = 監査 look 破り 2）")
     if "bIsDecoy" in lk7_ or len(re.findall(r"->Move\b", lk7_)) != 2 or "return (bOwn && P->Move) ? P->Move->PanT > 0.f : (P->StatusBits & 32) != 0;" not in lk7_:
@@ -685,8 +687,17 @@ def audit(src, reg):
         bad.append("構え・破甲・尾が、見通しの門（!bVis で返る）の後だけで描く形でない（X6PawnTick）")
     if lt6_.count("const bool bV = L.bVis && !P->bDead && !P->IsLookGone() && (L.bOwn || FVector::DistSquared(P->GetActorLocation(), L.At) < FMath::Square(600.f));") != 1 or lt6_.count("if (!L.bCap) { X6PawnTick(P, *G, bV, L.bOwn, Tw, CamP, CamR, Lt); }") != 1 or lt6_.count("else if (bV) { X6CapDraw(P, *G, L.bOwn, Tw, L.Age, L.Rem, L.Bl, L.Tc, CamP); }") != 1:
         bad.append("後で置く道 X6Late の門（見えた・倒れていない・透明でない・6 m より跳んでいない）の形でない")
-    if "if (P->bDead || P->IsLookGone()) { C->SetVisibility(false); continue; }" not in lt6_:
-        bad.append("後で置き直す「機体の光」の写しが、透明になった・倒れた機体の分を隠す形でない（X6Late）")
+    if "if (P->bDead || P->IsLookGone()) { C->SetVisibility(false); Glows.RemoveAtSwap(i); continue; }" not in lt6_:
+        bad.append("後で置き直す「機体の光」の写しが、透明になった・倒れた機体の分を隠して行も外す形でない（X6Late）")
+    if lt6_.count("\tX6Hide();") != 1 or not (0 < lt6_.find("X6LateQ.Reset();") < lt6_.find("\tX6Hide();")):
+        bad.append("後で置く道 X6Late の終わりで、このコマに置かれなかった部品と灯を隠す形でない = 透明になった・倒れた機体の、前のコマの見えが 1 コマ残る（監査 look2 気づき 2）")
+    xf6_ = body_of(lk7_, r"void AXGearCCCombatView::X6First\(") or ""
+    if xf6_.count("if (Src) { X = *Src;") != 1:
+        bad.append("初めて見た機体へ、本物の控えを丸ごと写す形（X = *Src）でない（X6First）")
+    if len(re.findall(r"\bX6LateAdd\(", allc_)) != 3:
+        bad.append("後で置く列 X6LateAdd の呼び手が、XGearCCCombatView6.cpp の 2 か所のほかにも在る")
+    if pt6_.count("const float Tg = X.bBk ? FMath::Min((KCloseSec - Rem) / KCloseSec, bOwn ? 1.f : 0.80f) : 1.f;") != 1:
+        bad.append("ほかの機体の割れ目が、旗が在る間は閉じ切らない形でない = 見えない所で当て直された破甲を「終わった」と見せる（監査 look2 気づき 1）")
     if len(re.findall(r"\bX6PawnTick\(", allc_)) != 2 or len(re.findall(r"\bX6CapDraw\(", allc_)) != 2:
         bad.append("機体に付く見えを描く X6PawnTick・X6CapDraw の呼び手が、門の在る X6Late の 1 か所ずつでない")
     cg6_ = re.search(r"if \(!P \|\| P->Team != t \|\| P->bDead \|\| P->IsLookGone\(\)\) \{ continue; \}\s*\n\s*FGapPawn\* GpP = GapP\.Find\(P\);\s*\n\s*if \(!GpP \|\| !Seen\(P, \*GpP\)\) \{ continue; \}", c6_)
@@ -702,12 +713,12 @@ def audit(src, reg):
     if hs6_.count("bX6Bk = X6HitNote(") != 1 or len(re.findall(r"\bX6HitNote\(", allc_)) != 2 or c1_.count("bShow = !P->bDead && !P->IsLookGone() && XGearCCVfx::HitFlashGate(W, P, Ltv);") != 1:
         bad.append("見えた弾が当たった所の控え X6HitNote の呼び手が、見通しの門 bShow の中の 1 か所でない")
     if lk7_.count("if (bOwn) { X6Lamp(K6(Id, 5),") != 1 or len(re.findall(r"if \(bOwn\) \{ const float To = Tw - X\.BoAt; X6Lamp\(K6\(Id, 17\),", lk7_)) != 1 or len(re.findall(r"\bX6Lamp\(K6\(Id,", lk7_)) != 3:
-        bad.append("機体に付く灯（構え 5・尾 17）が、自分の機体だけの形でない（灯の数は上限 4 = 早い者勝ち）")
+        bad.append("構え（5）と尾（17）の灯が、自分の機体だけの形でない（破甲 11 だけは全部の機体・灯の数は上限 4 = 早い者勝ち）")
     if len(re.findall(r"\bNetSkill\.", lk7_)) != 4 or lk7_.count("if (bOwn && P->NetSkill.BreakUntil > 0.f) {") != 1 or not re.search(r"if \(bOwn\)\s*\n\s*\{\s*\n\s*constexpr uint8 KBrkUse = 4;\s*\n\s*const uint8 Us = P->NetSkill\.RdmUseSeq;", lk7_):
         bad.append("持ち主だけに届く欄（NetSkill）を、自分の機体のほかでも読んでいる")
     if re.findall(r"\bShooter->(\w+)", lk7_) != ["bDead", "StatusBits"] or c2_.count("const bool bBrk = Weight < 2 && Shooter && !Shooter->bDead && (Shooter->StatusBits & 16) != 0 && X6On(1);") != 1 or len(re.findall(r"\bShooter->", c2_)) != 2:
         bad.append("構えの弾の見分けが、撃った機体の配られた旗 16 のほかを読んでいる")
-    rows.append({"key": "n10_x6_look", "rule": "N-10・N-14", "n": len(bad), "limit": 0, "ok": not bad, "what": "本作成 1 回目の見え: 機体に付く物は見通しと透明の門の後だけで描く・後で置く時にもう一度 門を見る・分身へ始まりと速さを写す・灯は自分の機体だけ・持ち主だけの欄は自分だけ・撃った機体は配られた旗だけ", "where": bad[:6]})
+    rows.append({"key": "n10_x6_look", "rule": "N-10・N-14", "n": len(bad), "limit": 0, "ok": not bad, "what": "本作成 1 回目の見え: 機体に付く物は見通しと透明の門の後だけで描く・後で置く時にもう一度 門を見る・分身へ始まりと速さを写す・構えと尾の灯は自分の機体だけ・持ち主だけの欄は自分だけ・撃った機体は配られた旗だけ", "where": bad[:6]})
     # 🔴 RI1 段 5b（DESIGN_ri1.md §16.20 K）: 先読みの刻みの見分け・枠 2 の状態の旗・補修キット 1 つまで・透明の間は置けない・ロールの道・値段の口の固定
     bad = []
     mv5_, rd5_, gm5_ = F.get("XGearCCMovement.cpp", ""), F.get("XGearCCRedeem.cpp", ""), F.get("XGearCCGameMode.cpp", "")
@@ -1199,7 +1210,12 @@ def selftest(reg, jobs=1):
             # 🔴 監査 look「足す行」2: 本作成 1 回目の見えの門（条件 1 つに 1 例ずつ）
             ("n10_x6_look", "XGearCCCombatView10.cpp", "if (!(bDrSt || bDrBk || bDrBo || bDrRe)) {", "if (!bVis || !(bDrSt || bDrBk || bDrBo || bDrRe)) {", "replace"),   # 見えない機体の構え・破甲・尾を描く
             ("n10_x6_look", "XGearCCCombatView10.cpp", "const bool bV = L.bVis && !P->bDead && (L.bOwn", "const bool bV = L.bVis && !P->bDead && !P->IsLookGone() && (L.bOwn", "replace"),   # 後で置く時に透明の門を見ない
-            ("n10_x6_look", "XGearCCCombatView10.cpp", "", "if (P->bDead || P->IsLookGone()) { C->SetVisibility(false); continue; }", "replace"),   # 透明になった機体の光の写しが 1 コマ残る
+            ("n10_x6_look", "XGearCCCombatView10.cpp", "", "if (P->bDead || P->IsLookGone()) { C->SetVisibility(false); Glows.RemoveAtSwap(i); continue; }", "replace"),   # 透明になった機体の光の写しが 1 コマ残る
+            ("n10_x6_look", "XGearCCCombatView10.cpp", "\t}\n}\nstatic void X6Plane(", "\t}\n\tX6Hide();   // このコマに置かれなかった部品と灯を隠す = この後の刻みで透明になった・倒れた機体の、前のコマの見えを残さない\n}\nstatic void X6Plane(", "replace"),   # 前のコマの見えが 1 コマ残る
+            ("n10_x6_look", "XGearCCCombatView10.cpp", "if (Src) { X.LastT = -9.f;", "if (Src) { X = *Src; X.LastT = -9.f;", "replace"),   # 分身へ控えを写さない
+            ("n10_x6_look", "XGearCCHUD.cpp", "\nstatic void _T5E2(AXGearCCCombatView* V, const AXGearCCPawn* P) { V->X6LateAdd(P, true, false); }\n"),   # 門の無い所から後で置く列へ入れる
+            ("n10_x6_look", "XGearCCCombatView10.cpp", "const float Tg = X.bBk ? (KCloseSec - Rem) / KCloseSec : 1.f;", "const float Tg = X.bBk ? FMath::Min((KCloseSec - Rem) / KCloseSec, bOwn ? 1.f : 0.80f) : 1.f;", "replace"),   # 見えない所の当て直しを「終わった」と見せる
+            ("n10_panel_all", "XGearCCCombatView10.cpp", "return false; });", "return R.bBorn && C && C != P && C->Team == P->Team && C->RoleIdx == P->RoleIdx && C->NameTag == P->NameTag; });", "replace"),   # 踏んですぐ出した分身と本物を、光が見分ける
             ("n10_x6_look", "XGearCCHUD.cpp", "\nstatic void _T5E1(AXGearCCCombatView* V, const AXGearCCPawn* P, AXGearCCCombatView::FGapPawn& G) { V->X6PawnTick(P, G, true, false, 0.f, FVector::ZeroVector, FRotator::ZeroRotator, 0); }\n"),   # 門の無い所から描く
             ("n10_x6_look", "XGearCCCombatView6.cpp", "if (!GpP) { continue; }\n\t\t\t\tFGapPawn& Gp = *GpP;\n\t\t\t\tconst FVector Ft(", "if (!GpP || !Seen(P, *GpP)) { continue; }\n\t\t\t\tFGapPawn& Gp = *GpP;\n\t\t\t\tconst FVector Ft(", "replace"),   # 制圧 2 倍の弧で、見えない敵の居場所を教える
             ("n10_x6_look", "XGearCCCombatView6.cpp", "", "else { X6First(P, G.X6, nullptr, Tw); }", "replace"),   # 途中で初めて見た機体だけ 0 から始まり直す

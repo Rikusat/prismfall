@@ -35,7 +35,7 @@ namespace
 		TEXT("CC VFX の本作成・1 回目（Rb 2026-12-28・docs/96 §6.24）: 防御崩し（構えと破甲）・ゲートインパクトと制圧 2 倍・加速パネルと加速の尾。1 = 新しい見え（既定）/ 0 = 前の回（外しの回）の見え。規則・当たり・範囲・長さ・音は変わらない"), ECVF_Default);
 	int32 GX6Skip = 0;
 	FAutoConsoleVariableRef CVarX6Skip(TEXT("xgear.CCFxR1Skip"), GX6Skip,
-		TEXT("CC VFX の本作成・1 回目（開発の版だけ・重さと画素の切り分け用）: 描かない層のビット。1 構えの弧 / 2 構えの床の光 / 4 構えの船体の照り返し / 8 砲口のレンズ / 16 破甲の割れ目 / 32 破甲の当たり / 64 破甲の床の光 / 128 衝撃の壁 / 256 衝撃の床 / 512 衝撃のほこり / 1024 制圧の弧 / 2048 制圧の床 / 4096 パネルの装置 / 8192 パネルの床の光 / 16384 パネルの膜と柱 / 32768 加速の尾 / 65536 灯 / 131072 初めて見た機体の写し（陰性対照） / 1048576 = 描く層は減らさず、衝撃の床の当てはめを記録する"), ECVF_Cheat);
+		TEXT("CC VFX の本作成・1 回目（開発の版だけ・重さと画素の切り分け用）: 描かない層のビット。1 構えの弧 / 2 構えの床の光 / 4 構えの船体の照り返し / 8 砲口のレンズ / 16 破甲の割れ目 / 32 破甲の当たり / 64 破甲の床の光 / 128 衝撃の壁 / 256 衝撃の床 / 512 衝撃のほこり / 1024 制圧の弧 / 2048 制圧の床 / 4096 パネルの装置 / 8192 パネルの床の光 / 16384 パネルの膜と柱 / 32768 加速の尾 / 65536 灯 / 131072 初めて見た機体の写し（陰性対照） / 1048576 = 描く層は減らさず、衝撃の床の当てはめを記録する / 2097152 = 噴きの口の場所の記録 / 4194304 = 自分でない機体の加速の尾の数の記録"), ECVF_Cheat);
 #else
 	const int32 GFxR1 = 1, GX6Skip = 0;   // [配る版で閉じた口] xgear.CCFxR1
 #endif
@@ -118,14 +118,9 @@ UMaterialInstanceDynamic* AXGearCCCombatView::X6Draw(int32 Lay, uint64 Key, cons
 	return M;
 }
 
-// 前のフレームに置かれなかった物を隠す（X5End と同じ時に呼ぶ）
-void AXGearCCCombatView::X6End()
+// このコマに置かれなかった物を隠す（後で置く物が済んだ所 = X6Late の終わりと、次のコマの頭 = X6End）
+void AXGearCCCombatView::X6Hide()
 {
-	if (((GX6Skip >> 21) & 1) != 0)   // 計器: 前のコマの描きが終わった後（このコマの刻みの前）の胴の場所
-	{
-		const APlayerController* PC = GetWorld()->GetFirstPlayerController();
-		if (const AXGearCCPawn* P = PC ? Cast<AXGearCCPawn>(PC->GetPawn()) : nullptr) { if (P->Body && (P->StatusBits & 32) != 0) { UE_LOG(LogTemp, Warning, TEXT("[CC-X6] 描いた後 コマ %llu ｜ 箱 X %.1f ｜ 胴 %.1f Z %.1f"), uint64(GFrameCounter), P->GetActorLocation().X, P->Body->GetComponentLocation().X, P->Body->GetComponentLocation().Z); } }
-	}
 	for (auto It = X6Insts.CreateIterator(); It; ++It)
 	{
 		if (It.Value().Frame == X6Frame) { continue; }
@@ -138,6 +133,17 @@ void AXGearCCCombatView::X6End()
 		if (UPointLightComponent* L = Lp.L.Get()) { L->SetVisibility(false); }
 		Lp.Key = 0;
 	}
+}
+
+// 前のフレームに置かれなかった物を隠して、次のコマへ（X5End と同じ時に呼ぶ）
+void AXGearCCCombatView::X6End()
+{
+	if (((GX6Skip >> 21) & 1) != 0)   // 計器: 前のコマの描きが終わった後（このコマの刻みの前）の胴の場所
+	{
+		const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+		if (const AXGearCCPawn* P = PC ? Cast<AXGearCCPawn>(PC->GetPawn()) : nullptr) { if (P->Body && (P->StatusBits & 32) != 0) { UE_LOG(LogTemp, Warning, TEXT("[CC-X6] 描いた後 コマ %llu ｜ 箱 X %.1f ｜ 胴 %.1f Z %.1f"), uint64(GFrameCounter), P->GetActorLocation().X, P->Body->GetComponentLocation().X, P->Body->GetComponentLocation().Z); } }
+	}
+	X6Hide();
 	++X6Frame;
 }
 
@@ -341,8 +347,10 @@ void AXGearCCCombatView::X6PawnTick(const AXGearCCPawn* P, FGapPawn& G, bool bVi
 		// 割れ目の閉じ具合（見えない間も進める）。残り = 自分は配られた終わりの時刻（持ち主だけに届く）／ ほかの機体は旗だけ → 始まりか、見えた当て直しから 4 秒と見込む。見込みを 0.30 秒 過ぎても旗が在る = 見えない所で当て直された → 旗が落ちるまで開いたまま
 		float Rem = FMath::Max(X.BkAt, X.BkRe) + Skill::BreakSec - Tw;
 		if (bOwn && P->NetSkill.BreakUntil > 0.f) { if (const AXGearCCGameState* Gs = AXGearCCGameState::Get(GetWorld())) { Rem = P->NetSkill.BreakUntil - Gs->Now(); } }
-		if (X.bBk && Rem < -0.30f) { Rem = Skill::BreakSec; }
-		const float Dc = FMath::Clamp(float(GetWorld()->GetDeltaSeconds()), 0.f, 0.1f), Tg = X.bBk ? (KCloseSec - Rem) / KCloseSec : 1.f;
+		const float Dc = FMath::Clamp(float(GetWorld()->GetDeltaSeconds()), 0.f, 0.1f);
+		if (X.bBk && Rem < -0.30f) { if (Rem + Dc >= -0.30f) { ++NX6Ctr[4]; } Rem = Skill::BreakSec; }
+		// 🔴 計器は嘘をつかない（網の監査 net_audit_vfxr1_look2.md 気づき 1）: ほかの機体は、旗が在る間は 0.80 で止める = 見えない所で当て直された破甲を「終わった」と見せない。旗が落ちた所で閉じ切る
+		const float Tg = X.bBk ? FMath::Min((KCloseSec - Rem) / KCloseSec, bOwn ? 1.f : 0.80f) : 1.f;
 		if (Tg >= X.BkCl) { X.BkCl = X.bBk ? Tg : FMath::Min(1.f, FMath::Max(X.BkCl, 0.f) + Dc / 0.10f); }   // 旗が先に落ちた = 0.10 秒で閉じ切る
 		else { X.BkCl = FMath::Max(Tg, X.BkCl - Dc * 6.f); }                                               // 閉じかけに当て直された = なめらかに開く
 	}
@@ -532,7 +540,7 @@ void AXGearCCCombatView::X6CapDraw(const AXGearCCPawn* P, FGapPawn& G, bool bOwn
 
 // パネルの下の床の傾き（置いた時に 1 回・5 本の線）= 坂に置いた時も、薄い板が床に沿う。段の縁や穴に掛かる時は水平のまま
 // ════ 機体に付く見えを後で置く ════
-//   🔴 N-10: 見通しの門（bVis）は TickGap で見た物のまま。その後の刻みで透明になった・倒れた機体は描かない（前より 1 コマ早く消える）。6 m を越えて跳んだ機体（置き直し・瞬間移動）も、このコマは描かない = 跳んだ先を光で教えない
+//   🔴 N-10: 見通しの門（bVis）は TickGap で見た物のまま。その後の刻みで透明になった・倒れた機体は描かない（前より 1 コマ早く消える）。6 m を越えて跳んだ機体（置き直し・瞬間移動）も、このコマは描かない = 跳んだ先をその場で光で教えない（次のコマからは、見通しの控え = 最長 0.2 秒ごとの測りで決まる）
 void AXGearCCCombatView::X6LateAdd(const AXGearCCPawn* P, bool bVis, bool bOwn, bool bCap, float Age, float Rem, float Bl, const FLinearColor& Tc)
 {
 	if (!P) { return; }
@@ -543,7 +551,7 @@ void AXGearCCCombatView::X6LateAdd(const AXGearCCPawn* P, bool bVis, bool bOwn, 
 
 void AXGearCCCombatView::X6Late(UWorld* W, ELevelTick Type, float Dt)
 {
-	if (!W || W != GetWorld() || (X6LateQ.Num() == 0 && Glows.Num() == 0)) { return; }
+	if (!W || W != GetWorld()) { return; }
 	TRACE_CPUPROFILER_EVENT_SCOPE(XG_CV_X6Late);
 	const float Tw = float(W->GetTimeSeconds());
 	const int32 Lt = XGearCCCfg::LocalTeam(W);
@@ -562,18 +570,20 @@ void AXGearCCCombatView::X6Late(UWorld* W, ELevelTick Type, float Dt)
 	// 当たった所の白い光（機体の写し）も、船体の今の場所へ（押し飛ばされる間、1 コマ前の場所に白い殻が残って見えた）。口 0 = 前のまま
 	if (GFxR1 != 0)
 	{
-		for (const FGlow& G : Glows)
+		for (int32 i = Glows.Num() - 1; i >= 0; --i)
 		{
+			const FGlow& G = Glows[i];
 			UStaticMeshComponent* C = GlowPool.IsValidIndex(G.Comp) ? GlowPool[G.Comp].Get() : nullptr;
 			const AXGearCCPawn* P = G.P.Get();
 			if (!C || !P || !P->Body || !C->IsVisible()) { continue; }
-			if (P->bDead || P->IsLookGone()) { C->SetVisibility(false); continue; }   // 🔴 N-10: この後の刻みで透明になった・倒れた機体の写しは、このコマで隠す（前は 1 コマ残った。片付けは次の TickFx2 が受け持つ）
+			if (P->bDead || P->IsLookGone()) { C->SetVisibility(false); Glows.RemoveAtSwap(i); continue; }   // 🔴 N-10: この後の刻みで透明になった・倒れた機体の写しは、このコマで隠す（前は 1 コマ残った）。行も外す = 同じ部品を次に取った新しい光を、古い行の片付けが消さない
 			const FTransform Bt = P->Body->GetComponentTransform();
 			if (C->GetComponentTransform().Equals(Bt, 1.e-3f)) { continue; }
 			C->SetWorldTransform(Bt);
 			if (UMaterialInstanceDynamic* Gm = GlowMids.IsValidIndex(G.Comp) ? GlowMids[G.Comp].Get() : nullptr) { const FVector Hw = Bt.TransformPosition(G.HitLocal); Gm->SetVectorParameterValue(TEXT("Hit"), FLinearColor(float(Hw.X), float(Hw.Y), float(Hw.Z), 0.f)); }
 		}
 	}
+	X6Hide();   // このコマに置かれなかった部品と灯を隠す = この後の刻みで透明になった・倒れた機体の、前のコマの見えを残さない
 }
 static void X6Plane(UWorld* W, const FVector& Ct, float YawDeg, float HalfL, float HalfW, float& OutZ, FVector& OutN)
 {
@@ -757,6 +767,7 @@ void AXGearCCCombatView::TickX6()
 						Rd->bLit = true;
 						// 🔴 N-10（net_audit_vfxr1_look.md 破り 2 の (c)）: 踏んですぐ影分身を出すと、敵の画面では分身が先に板の上へ出て、少し遅れて着く本物だけが光った = 同じ名札の機体がこの板の上で生まれた組は、だれも光らせない
 						const bool bTwin = Pd.On.ContainsByPredicate([P](const FX6Ride& R) { const AXGearCCPawn* C = R.P.Get(); return R.bBorn && C && C != P && C->Team == P->Team && C->RoleIdx == P->RoleIdx && C->NameTag == P->NameTag; });
+						if (bTwin) { ++NX6Ctr[3]; }
 						const bool bSee = !bTwin && !P->IsLookGone() && ((!bUnkX && P->Team == Lt) || (G->SeenNext > 0.f && G->bSeen));   // N-10: 見通しの無い敵が踏んだ事を、光で教えない（板の持ち主でなく、踏んだ機体で見る = 自分の板を敵が踏む事がある）
 						if (bSee)
 						{
@@ -788,8 +799,8 @@ void AXGearCCCombatView::TickX6()
 	if (NX6Draw > 0 && (Tw - X6LogT >= 10.f || Tw < X6LogT))
 	{
 		X6LogT = Tw;
-		UE_LOG(LogTemp, Warning, TEXT("[CC-X6] 本作成 1 回目の見え（xgear.CCFxR1 %d・読めた組 %d）: 描いた %d・今の部品 %d / 器 %d・器が足りない %d ｜ 構え: 弧 %d・床 %d・照り返し %d・レンズ %d ｜ 破甲: 割れ目 %d・当たり %d・床 %d ｜ 衝撃: 出た %d・壁 %d・床 %d・ほこり %d ｜ 制圧 2 倍: 弧 %d・床 %d ｜ パネル: 出た %d・装置 %d・床 %d・膜と柱 %d・踏んだ %d ｜ 尾 %d ｜ 灯 %d（上限で見送り %d）｜ 割れ目の真ん中: 見えた当たりから %d・名札から %d・写した %d"),
+		UE_LOG(LogTemp, Warning, TEXT("[CC-X6] 本作成 1 回目の見え（xgear.CCFxR1 %d・読めた組 %d）: 描いた %d・今の部品 %d / 器 %d・器が足りない %d ｜ 構え: 弧 %d・床 %d・照り返し %d・レンズ %d ｜ 破甲: 割れ目 %d・当たり %d・床 %d ｜ 衝撃: 出た %d・壁 %d・床 %d・ほこり %d ｜ 制圧 2 倍: 弧 %d・床 %d ｜ パネル: 出た %d・装置 %d・床 %d・膜と柱 %d・踏んだ %d ｜ 尾 %d ｜ 灯 %d（上限で見送り %d）｜ 割れ目の真ん中: 見えた当たりから %d・名札から %d・写した %d ｜ 組で見送り %d・見えない当て直し %d"),
 		       GFxR1, X6ReadyBits, NX6Draw, X6Insts.Num(), X6Pool.Num(), NX6Full, NX6Lay[LArc], NX6Lay[LArcFl], NX6Lay[LRim], NX6Lay[LLens], NX6Lay[LCrack], NX6Lay[LHit], NX6Lay[LPool], NX6Ev[0], NX6Lay[LWall], NX6Lay[LWFl], NX6Lay[LDust], NX6Lay[LCap], NX6Lay[LCapFl],
-		       NX6Ev[1], NX6Lay[LPad], NX6Lay[LPadFl], NX6Lay[LPadFx], NX6Ev[2], NX6Lay[LTail], NX6Lamp[0], NX6Lamp[1], NX6Ctr[0], NX6Ctr[1], NX6Ctr[2]);
+		       NX6Ev[1], NX6Lay[LPad], NX6Lay[LPadFl], NX6Lay[LPadFx], NX6Ev[2], NX6Lay[LTail], NX6Lamp[0], NX6Lamp[1], NX6Ctr[0], NX6Ctr[1], NX6Ctr[2], NX6Ctr[3], NX6Ctr[4]);
 	}
 }
