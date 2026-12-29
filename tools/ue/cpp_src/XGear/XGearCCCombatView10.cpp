@@ -121,6 +121,11 @@ UMaterialInstanceDynamic* AXGearCCCombatView::X6Draw(int32 Lay, uint64 Key, cons
 // 前のフレームに置かれなかった物を隠す（X5End と同じ時に呼ぶ）
 void AXGearCCCombatView::X6End()
 {
+	if (((GX6Skip >> 21) & 1) != 0)   // 計器: 前のコマの描きが終わった後（このコマの刻みの前）の胴の場所
+	{
+		const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+		if (const AXGearCCPawn* P = PC ? Cast<AXGearCCPawn>(PC->GetPawn()) : nullptr) { if (P->Body && (P->StatusBits & 32) != 0) { UE_LOG(LogTemp, Warning, TEXT("[CC-X6] 描いた後 コマ %llu ｜ 箱 X %.1f ｜ 胴 %.1f Z %.1f"), uint64(GFrameCounter), P->GetActorLocation().X, P->Body->GetComponentLocation().X, P->Body->GetComponentLocation().Z); } }
+	}
 	for (auto It = X6Insts.CreateIterator(); It; ++It)
 	{
 		if (It.Value().Frame == X6Frame) { continue; }
@@ -466,6 +471,11 @@ void AXGearCCCombatView::X6PawnTick(const AXGearCCPawn* P, FGapPawn& G, bool bVi
 				const FVector Nl = Yq.UnrotateVector(Nw - Bf), Nd = Yq.UnrotateVector(Nb);
 				M->SetVectorParameterValue(NNz, FLinearColor(float(Nl.X), float(Nl.Y), float(Nl.Z), Nq.R));
 				M->SetVectorParameterValue(NNd, FLinearColor(float(Nd.X), float(Nd.Y), float(Nd.Z), Nq.Sep));
+				if (bOwn && ((GX6Skip >> 21) & 1) != 0)   // 計器（xgear.CCFxR1Skip 2097152）: 噴きの口の場所の突き合わせ
+				{
+					UE_LOG(LogTemp, Warning, TEXT("[CC-X6] 口の場所 コマ %llu t=%.4f ｜ 箱 X %.1f ｜ 見えの根 %.1f ｜ 胴 %.1f Z %.1f 傾き %.2f ｜ 口 X %.1f Z %.1f ｜ 部品 X %.1f + 相対 %.1f ｜ 目 X %.1f"), uint64(GFrameCounter), Tw,
+					       P->GetActorLocation().X, P->VisRoot ? P->VisRoot->GetComponentLocation().X : 0., Bt.GetLocation().X, Bt.GetLocation().Z, P->Body->GetComponentRotation().Pitch, Nw.X, Nw.Z, Bf.X, Nl.X, CamP.X);
+				}
 				// 噴きの照り返しを自分の機体の後ろの面へ落とす（自分の画面の自分の機体だけ。ほかの機体には灯を置かない = 灯の数を増やさない・気配を漏らさない）
 				if (bOwn) { const float To = Tw - X.BoAt; X6Lamp(K6(Id, 17), Nw + Nb * 46.f, Warm6, (7.f + 15.f * FMath::Exp(-FMath::Max(To - 0.08f, 0.f) / 0.20f)) * FMath::Clamp(To / 0.05f, 0.f, 1.f) * (X.bBo ? 1.f : FMath::Clamp(1.f - BoAgo / KTailOut, 0.f, 1.f)) * P2, 230.f, 0.3f); }
 			}
