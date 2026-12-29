@@ -224,6 +224,7 @@ def make_x6(key, d):
         m.set_editor_property("opacity_mask_clip_value", 0.5)
     if lit:
         m.set_editor_property("tangent_space_normal", False)
+        m.set_editor_property("has_pixel_animation", True)      # 面の中を光が流れる = 残像の処理（TSR）に「動きの記録に無い動き」と教える（波の縁が 1 コマだけ千切れるのを防ぐ）
     cu = x6_custom(m, d, name, d["code"], d["inputs"], unreal.CustomMaterialOutputType.CMOT_FLOAT4, -1100, 100, f"X6{key}", G["X2S"]["PRELUDE2"])
     ao = []
     for on, w in d.get("outs", []):
