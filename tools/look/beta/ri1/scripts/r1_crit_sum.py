@@ -14,8 +14,13 @@ for f, r in zip(rest[::2], rest[1::2]):
         if m:
             key[m.group(1)] = m.group(2)
     t = io.open(f, encoding="utf-8").read(); P[r] = {}
-    for m in re.finditer(r"^\| *(\d\d) *\|((?: *[\d.]+ *\|)+)", t, re.M):
-        v = [float(x) for x in m.group(2).strip().strip("|").split("|")]; P[r][key[m.group(1)]] = v
+    # 点の後ろの印（* = 途中のコマが無い など）と太字は外して読む。8 つそろわない行は黙って切らずに止める
+    for m in re.finditer(r"^\| *(\d\d) *\|((?: *\**[\d.]+\** *\|)+)", t, re.M):
+        v = [float(x.replace("*", "")) for x in m.group(2).strip().strip("|").split("|")]
+        if len(v) < 8: sys.exit("🔴 %s の %s 番 = 点が %d 個しか読めない" % (f, m.group(1), len(v)))
+        if len(v) > 8 and abs(sum(v[:8]) / 8 - v[8]) > 0.08: print("🔸 %s の %s 番 = 役の書いた平均 %.2f と、8 つの平均 %.2f が違う（8 つの平均を使う）" % (f, m.group(1), v[8], sum(v[:8]) / 8))
+        P[r][key[m.group(1)]] = v
+    if len(P[r]) != 12: sys.exit("🔴 %s = 12 個のうち %d 個しか読めない" % (f, len(P[r])))
     s2 = t[t.index("## 2"):t.index("## 3")]; s2 = s2[s2.index("\n") + 1:]; bad = s2[s2.index("素人くさい"):]; bad = bad[:re.search(r"出来[がの]", bad).start()]
     W[r] = [key[n] for n in re.findall(r"^ *\d\. \*\*(\d\d)\*\*", bad, re.M)]
 rs = list(P)
