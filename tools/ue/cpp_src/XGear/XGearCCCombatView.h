@@ -296,7 +296,7 @@ private:
 		FVector HitL = FVector::ZeroVector, HitN = FVector::ForwardVector; float Seed = 0.f;      // 割れ目の真ん中と面の向き（船体の絵の部品の軸・cm）
 		FVector LastW = FVector::ZeroVector; float LastYaw = 0.f, LastT = -9.f;                   // 見えた弾が最後に当たった所（機体の中心からの差）・その時の向き・時刻
 		float BkRe = -9.f, BkCl = -9.f;                                                           // 構えている機体の弾がまた当たった（見えた）時刻 = 規則はそこから 4 秒へ延ばす / 割れ目の閉じ具合（0 未満 = まだ開いている・0→1 で閉じる）
-		FVector BornVel = FVector::ZeroVector; float BornT = -9.f;                                // 初めて見た機体（影分身）に写した、元の機体の速さと、写した時刻（速さは位置の差で測る = 生まれてすぐは 0 から始まる）
+		FVector BornVel = FVector::ZeroVector; float BornT = -9.f; TWeakObjectPtr<const AXGearCCPawn> BornSrc;   // 初めて見た機体（影分身）に写した、元の機体の速さ・写した時刻・元の機体（速さは位置の差で測る = 生まれてすぐは 0 から始まる）
 		FVector ReL[2] = { FVector::ZeroVector, FVector::ZeroVector }, ReN[2] = { FVector::ForwardVector, FVector::ForwardVector }; float ReAt[2] = { -9.f, -9.f }; int32 ReI = 0;   // 構えの弾が当たった所（船体の絵の部品の軸・cm）と時刻 = 小さい当たり（続けて撃たれる = 2 つを代わる代わる）
 		float Fz = 0.f, BoYaw = 0.f, BoLen = 0.f, BoBend = 0.f, BoDist = 0.f; FVector Fn = FVector::UpVector;   // 足元の床の高さと傾き・尾の向きと長さと曲がり
 		uint8 UseSeq = 0; bool bSeq = false;                                                      // 自分の機体だけ: 品を使った回数（持ち主だけに届く欄）= 構えの間の買い足しを見る

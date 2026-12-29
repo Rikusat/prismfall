@@ -282,7 +282,7 @@ static bool X6Boost(const AXGearCCPawn* P, bool bOwn)
 void AXGearCCCombatView::X6First(const AXGearCCPawn* P, FX6Pawn& X, const FX6Pawn* Src, float Tw)
 {
 	if (!P || ((GX6Skip >> LFirst) & 1) != 0) { return; }
-	if (Src) { X = *Src; X.LastT = -9.f; X.bFz = false; X.FzFr = 0; X.BornVel = FVector::ZeroVector; X.BornT = -9.f; ++NX6Ctr[2]; return; }   // 足元の床は自分の所で測り直す。元の速さは呼び手（GapFirst）が入れる
+	if (Src) { X = *Src; X.LastT = -9.f; X.bFz = false; X.FzFr = 0; X.BornVel = FVector::ZeroVector; X.BornT = -9.f; X.BornSrc.Reset(); ++NX6Ctr[2]; return; }   // 足元の床は自分の所で測り直す。元の速さは呼び手（GapFirst）が入れる
 	const uint16 S6 = P->bDead ? uint16(0) : P->StatusBits;
 	if (S6 & 16) { X.bSt = true; X.StAt = Tw - 1.f; }
 	if (S6 & 32) { X.bBo = true; X.BoAt = Tw - 1.f; }
@@ -452,8 +452,15 @@ void AXGearCCCombatView::X6PawnTick(const AXGearCCPawn* P, FGapPawn& G, bool bVi
 	// ── C 加速の尾: 翼の後ろへ流れる光 2 本 + 薄い空気の揺れ（速いほど長い = 前の見えと同じ式。曲がる時は、通ってきた道に沿う）──
 	if (bDrBo)
 	{
-		// 🔴 N-10（tools/look/cc_final/net_audit_vfxr1_look.md 破り 1）: 機体の速さは位置の差で測る = 生まれたばかりの影分身は 0 から始まり、分身の尾だけ遅れて短かった。写した元の速さを 0.10 秒まで使い、0.25 秒までに自分の速さへ移る。その間は曲がりも変えない（写した値のまま）
-		const float BornK = FMath::SmoothStep(0.10f, 0.25f, Tw - X.BornT);
+		// 🔴 N-10（tools/look/cc_final/net_audit_vfxr1_look.md 破り 1）: 機体の速さは位置の差で測る = 生まれたばかりの影分身は 0 から始まり、分身の尾だけ遅れて短かった。元の速さを 0.22 秒まで使い、0.35 秒までに自分の速さへ移る。その間は曲がりも変えない（写した値のまま）
+		//    🔴 形 A の測り（12-30・nr2_a）: 生まれた瞬間の速さを写したままでは、踏んだ直後（速さが伸びる途中）に分身を出した時、分身の尾だけ最大 0.46 倍に短かった = 元の機体の「いま画面に見えている速さ」を毎コマ読む。
+		//    元が透明・倒れ（IsLookGone）になったら読まない = 見えない機体の事を分身の尾で教えない（N-10）
+		const float BornK = FMath::SmoothStep(0.22f, 0.35f, Tw - X.BornT);
+		if (BornK < 1.f && Tw >= X.BornT)
+		{
+			const AXGearCCPawn* Bs = X.BornSrc.Get();
+			if (Bs && !Bs->bDead && !Bs->IsLookGone()) { if (const FGapPawn* Gs = GapP.Find(Bs)) { X.BornVel = Gs->Vel; } }
+		}
 		const FVector Vm = (BornK >= 1.f || Tw < X.BornT) ? G.Vel : FMath::Lerp(X.BornVel, G.Vel, double(BornK));
 		float Sp = float(Vm.Size2D()) / 100.f;
 		if (Sp * 100.f > KTailJump) { Sp = 0.f; X.BoYaw = float(P->GetActorRotation().Yaw); X.BoBend = 0.f; }
