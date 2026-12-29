@@ -304,8 +304,8 @@ def g_pad(out):
     for e in range(2):      # 前後の辺の小さい灯り（2 つずつ）: 少し沈んだ四角 + ふち
         for u in (-205., 205.):
             x = (1 if e else -1) * 275.8
-            for (hx, hy, z), kd in (((4.6, 15.0, 4.55 + ZU), 4), ((3.0, 13.2, 4.75 + ZU), 3)):
-                face([(x - hx, u - hy, z), (x + hx, u - hy, z), (x + hx, u + hy, z), (x - hx, u + hy, z)], [(0, 0), (1, 0), (1, 1), (0, 1)], kd, 24., e)
+            for hx, hy, z in ((4.6, 15.0, 4.55 + ZU), (3.0, 13.2, 4.75 + ZU)):      # どちらも種類 3。台は UV が 0〜1 の外 = 灯りの照りだけが乗る
+                qx, qy = .5 * hx / 3.0, .5 * hy / 13.2; face([(x - hx, u - hy, z), (x + hx, u - hy, z), (x + hx, u + hy, z), (x - hx, u + hy, z)], [(.5 - qx, .5 - qy), (.5 + qx, .5 - qy), (.5 + qx, .5 + qy), (.5 - qx, .5 + qy)], 3, 24., e)
     for sd in range(4):      # 枠の留めねじ
         for u in (-215., -120., -30., 60., 150., 235.):
             w = 275.8; p = [(w, u), (-u, w), (-w, -u), (u, -w)][sd]
