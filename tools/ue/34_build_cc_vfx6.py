@@ -158,6 +158,9 @@ def x6_meshes(names):
 SCNDEF = ("#define SVP6 (Parameters.SvPosition.xy)\n"
           "#define SCN6(o) (DecodeSceneColorForMaterialNode(clamp(SvPositionToBufferUV(Parameters.SvPosition) + (o) * (ResolvedView.ViewSizeAndInvSize.y / 1080.0) * View.BufferSizeAndInvSize.zw, View.BufferBilinearUVMinMax.xy, View.BufferBilinearUVMinMax.zw)) / max(Exk6 * GN6, 1e-4))\n")
 SVPDEF = "#define SVP6 (Parameters.SvPosition.xy)\n"
+# o 画素（縦 1080 の画面で）ずれた所の場面の深さ（33 の SDO5 と同じ読み方）。SPX6 = 縦 1080 の 1 画素が、描いている画面の何画素か
+SDPDEF = ("#define SPX6 (ResolvedView.ViewSizeAndInvSize.y / 1080.0)\n"
+          "#define SDP6(o) CalcSceneDepth(clamp(SvPositionToBufferUV(Parameters.SvPosition) + (o) * SPX6 * View.BufferSizeAndInvSize.zw, View.BufferBilinearUVMinMax.xy, View.BufferBilinearUVMinMax.zw))\n")
 
 
 def x6_custom(m, d, name, code, inputs, out_type, x, y, desc, prelude):
@@ -167,6 +170,10 @@ def x6_custom(m, d, name, code, inputs, out_type, x, y, desc, prelude):
     if scn and not d.get("scn"):
         raise RuntimeError(f"🔴 {name}: 背景の色を読むのに scn=True が無い")
     head = "#define GN6 %.4f\n" % (1.0 if d.get("raw") else GAIN6) + SCNDEF if scn else (SVPDEF if px and "SVP6" in code else "")
+    if px and "SDP6(" in code:
+        if "Sdp" not in inputs:
+            raise RuntimeError(f"🔴 {name}: 隣の深さを読むのに入力 Sdp が無い")
+        head += SDPDEF
     tex = list(d.get("tex", [])) if px else []
     names = list(inputs) + list(d.get("params", {})) + list(d.get("vparams", {})) + tex + (["Exk6", "Scn6"] if scn else [])
     body = G["XS"]["PRELUDE"] + " " + prelude + " " + code

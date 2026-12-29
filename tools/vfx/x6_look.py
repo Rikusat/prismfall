@@ -80,7 +80,7 @@ class Look6(L5.Look5):
         if key not in PV6:
             return super()._shader(key)
         r = x2_look.Look._shader(s, key); q = r[0]; k = "float4 MatFn("; sg = "float4 PSMain(VO i, bool ff : SV_IsFrontFace) : SV_Target {"; so = "PO PSMain(VO i, bool ff : SV_IsFrontFace) { PO o;"; assert q.count(k) == 1 and (q.count(sg) == 1 or q.count(so) == 1)
-        h = SDM + ("#define SCN6(o) (pow(max(%s.SampleLevel(Smp, clamp((g_sp5 + (o) * %.4f) / float2(%d.0, %d.0), 0.001, 0.999), 0).rgb, 0.0), 4.0) * (10.0 / g_ex6))\n" % (BGN, s.H * s.ss / 1080.0, s.W * s.ss, s.H * s.ss) if PV6[key].get("scn") else "")
+        h = SDM + ("#define SCN6(o) (pow(max(%s.SampleLevel(Smp, clamp((g_sp5 + (o) * %.4f) / float2(%d.0, %d.0), 0.001, 0.999), 0).rgb, 0.0), 4.0) * (10.0 / g_ex6))\n" % (BGN, s.H * s.ss / 1080.0, s.W * s.ss, s.H * s.ss) if PV6[key].get("scn") else "") + "#define SPX6 (%.4f)\n#define SDP6(o) SDF5_(g_sp5 + (o) * SPX6)\n" % (s.H * s.ss / 1080.0)      # 隣の画素の奥行き（UE は 34 の SDPDEF）
         e6 = "MISC.w" if PV6[key].get("raw") or PV6[key].get("lit6") else "min(MISC.w, 0.595)"      # 自分の光だけの材 = 露出の倍率 ExpK が昼も夜も同じ明るさにそろえる（実機の倍率 GAIN6 はこの明るさに合わせた数）
         if e6 != "MISC.w":
             w6 = "r.rgb = r.rgb * MISC.w;"; assert q.count(w6) == 1; q = q.replace(w6, "r.rgb = r.rgb * %s;" % e6)
@@ -265,7 +265,7 @@ def run(w, out, ts=None, cols=2, crop=None, scale=.5, team=RED, save=True):
 
 
 # ════ 式の確かめ（UE 用の頭のまま fxc に通す）════
-UEM = "#define SVP6 (P6.xy)\n#define SCN6(o) (float3(0.5, 0.5, 0.5) + (o).xyx * 0.001)\nstatic float4 P6;\nstruct SP6 { float4 SvPosition; };\nstatic SP6 Parameters;\n"
+UEM = "#define SVP6 (P6.xy)\n#define SCN6(o) (float3(0.5, 0.5, 0.5) + (o).xyx * 0.001)\n#define SPX6 (0.73)\n#define SDP6(o) (900.0 + (o).x + (o).y)\nstatic float4 P6;\nstruct SP6 { float4 SvPosition; };\nstatic SP6 Parameters;\n"
 
 
 def rules():
@@ -283,7 +283,9 @@ def rules():
                 bad += 1; print("🔴 %s（%s）: 式に # か // が在る = UE では式が 1 行につぶれて、その後ろが全部消える" % (nm, w))
             if "SCN6(" in t and not d.get("scn"):
                 bad += 1; print("🔴 %s（%s）: 背景の色を読むのに scn=True が無い" % (nm, w))
-            if w == "wpo" and any(k in t for k in ("ddx(", "ddy(", "fwidth(", "Sdp", "SCN6(")):
+            if "SDP6(" in t and "Sdp" not in i:
+                bad += 1; print("🔴 %s（%s）: 隣の深さを読むのに入力 Sdp が無い" % (nm, w))
+            if w == "wpo" and any(k in t for k in ("ddx(", "ddy(", "fwidth(", "Sdp", "SCN6(", "SDP6(")):
                 bad += 1; print("🔴 %s: 頂点の段で使えない物が在る" % nm)
             for a in ("Sdp", "Pd", "Lp", "Vc", "Wp", "Cp", "Ox", "Oy", "UV1", "UV2", "UV3"):
                 if re.search(r"(?<![A-Za-z0-9_])%s(?![A-Za-z0-9_])" % a, t) and a not in i:
