@@ -188,15 +188,23 @@ void AXGearCCCombatView::X6Lamp(uint64 Key, const FVector& Pos, const FLinearCol
 	++NX6Lamp[0];
 }
 
+// 今 描かれている船体の番号（0〜4・網の名前で見る = 役と船体がそろわない時〔試しの口で役だけ替えた時〕も、推進口や膜が船体に合う）。知らない船体 = -1
+static int32 X6HullIdx(const AXGearCCPawn* P)
+{
+	static const FName KHull[5] = { FName(TEXT("CC_ASSAULT_01_ai")), FName(TEXT("CC_DEFENDER_01_ai")), FName(TEXT("CC_SUPPORT_01_ai")), FName(TEXT("CC_OPERATOR_01_ai")), FName(TEXT("CC_JAMMER_01_ai")) };
+	if (!P || !P->Body || !P->Body->GetStaticMesh()) { return -1; }
+	const FName Hn = P->Body->GetStaticMesh()->GetFName();
+	for (int32 k = 0; k < 5; ++k) { if (KHull[k] == Hn) { return k; } }
+	return -1;
+}
+static const FNoz6& X6Noz(const AXGearCCPawn* P) { const int32 k = X6HullIdx(P); return KNoz6[k >= 0 ? k : FMath::Clamp(P->RoleIdx, 0, 4)]; }
+
 // 船体の形の膜（役ごと・X6Hull_0〜4 = 船体の元の網から作った）に材を載せる。面から少し離すのは材の側
 UMaterialInstanceDynamic* AXGearCCCombatView::X6Film(int32 Lay, const AXGearCCPawn* P, uint32 KeyLay, const TCHAR* MatN, const FLinearColor& Col, float P0, float P1, float P2, float P3, int32 SortPri)
 {
-	if (!P || !P->Body || !P->Body->GetStaticMesh()) { return nullptr; }
-	static const FName KHull[5] = { FName(TEXT("CC_ASSAULT_01_ai")), FName(TEXT("CC_DEFENDER_01_ai")), FName(TEXT("CC_SUPPORT_01_ai")), FName(TEXT("CC_OPERATOR_01_ai")), FName(TEXT("CC_JAMMER_01_ai")) };
 	static const TCHAR* const KFilm[5] = { TEXT("X6Hull_0"), TEXT("X6Hull_1"), TEXT("X6Hull_2"), TEXT("X6Hull_3"), TEXT("X6Hull_4") };
-	const FName Hn = P->Body->GetStaticMesh()->GetFName();
-	for (int32 k = 0; k < 5; ++k) { if (KHull[k] == Hn) { return X6Draw(Lay, K6(P->GetUniqueID(), KeyLay), KFilm[k], MatN, P->Body->GetComponentTransform(), Col, P0, P1, P2, P3, 1.1f, SortPri); } }
-	return nullptr;   // 知らない船体（仮の箱）
+	const int32 k = X6HullIdx(P);
+	return k >= 0 ? X6Draw(Lay, K6(P->GetUniqueID(), KeyLay), KFilm[k], MatN, P->Body->GetComponentTransform(), Col, P0, P1, P2, P3, 1.1f, SortPri) : nullptr;   // 知らない船体（仮の箱）= 描かない
 }
 
 // 見えた弾が機体に当たった所（見せ弾 = XGearCCCombatView.cpp の bShow の中 = 倒れ・透明・見通しの門を通った時だけ呼ばれる）。破甲の割れ目は、ここから広がる
@@ -403,7 +411,7 @@ void AXGearCCCombatView::X6PawnTick(const AXGearCCPawn* P, FGapPawn& G, bool bVi
 		if (UMaterialInstanceDynamic* M = X6Film(LCrack, P, 8, TEXT("X6Crack_N"), Vio6, Age, X.BkCl, P2, bOwn ? 1.f : 0.f, 1))
 		{
 			// 割れ目の柄を読む面 = 船体を包む楕円（船体の箱の 62 %・部品の軸 = 右・前・上。最後の数 = 楕円の真ん中の高さ）。船体の細かい面へ投げると砂嵐になる
-			M->SetVectorParameterValue(NEc, FLinearColor(float(Ext.Y) * 0.62f, float(Ext.X) * 0.62f, 34.f, -KNoz6[FMath::Clamp(P->RoleIdx, 0, 4)].Bz));
+			M->SetVectorParameterValue(NEc, FLinearColor(float(Ext.Y) * 0.62f, float(Ext.X) * 0.62f, 34.f, -X6Noz(P).Bz));
 			M->SetVectorParameterValue(NMv, FLinearColor(ReK, 0.f, 0.f, 0.f));
 			M->SetVectorParameterValue(NHit, FLinearColor(float(Cl6.X), float(Cl6.Y), float(Cl6.Z), X.Seed));
 			M->SetVectorParameterValue(NHn, FLinearColor(float(Cn6.X), float(Cn6.Y), float(Cn6.Z), Rh * (bOwn ? 1.57f : 1.72f)));
@@ -465,7 +473,7 @@ void AXGearCCCombatView::X6PawnTick(const AXGearCCPawn* P, FGapPawn& G, bool bVi
 				M->SetVectorParameterValue(NEx, FLinearColor(float(Ext.X), float(Ext.Y), float(Vp.Z) - X.Fz, X.BoLen));
 				M->SetVectorParameterValue(NMv, FLinearColor(X.BoBend, bOwn ? 1.f : 0.f, 0.f, bOwn ? 1.f : FMath::Pow(Sz, 0.8f)));
 				// 推進口からの噴き（主）: 口は船体に付いている = 船体の向きのまま後ろへ。離れるほど、通ってきた道の向きへ曲がる（材の側）
-				const FNoz6& Nq = KNoz6[FMath::Clamp(P->RoleIdx, 0, 4)];
+				const FNoz6& Nq = X6Noz(P);
 				const FTransform Bt = P->Body->GetComponentTransform();
 				const FVector Nw = Bt.TransformPositionNoScale(FVector(-Nq.Y, Nq.X, Nq.Z - Nq.Bz)), Nb = Bt.TransformVectorNoScale(FVector(0.f, -1.f, 0.f)).GetSafeNormal();
 				const FVector Nl = Yq.UnrotateVector(Nw - Bf), Nd = Yq.UnrotateVector(Nb);
