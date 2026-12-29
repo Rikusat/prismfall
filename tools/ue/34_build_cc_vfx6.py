@@ -173,6 +173,13 @@ def x6_custom(m, d, name, code, inputs, out_type, x, y, desc, prelude):
     cu = custom(m, head + body, out_type, names, x, y, desc)
     yy = y - 400
     for nm in inputs:
+        if nm == "Pf":      # 今のコマ = 0・「前のコマの位置」を計算している時 = 1（面の中の流れを動きの記録に書く口 flow 用）
+            pf = ex(m, unreal.MaterialExpressionPreviousFrameSwitch, x - 500, yy)
+            for v_, pin_ in ((0.0, "CurrentFrame"), (1.0, "PreviousFrame")):
+                c_ = ex(m, unreal.MaterialExpressionConstant, x - 720, yy); c_.set_editor_property("r", v_)
+                link(c_, "", pf, pin_, name); yy += 60
+            link(pf, "", cu, nm, name); yy += 110
+            continue
         link(G["x2_input"](m, nm, x - 500, yy, d, "N", name), "", cu, nm, name); yy += 110
     for nm, dv in d.get("params", {}).items():
         e = ex(m, unreal.MaterialExpressionScalarParameter, x - 500, yy); e.set_editor_property("parameter_name", nm); e.set_editor_property("default_value", float(dv))
@@ -248,6 +255,11 @@ def make_x6(key, d):
     if d.get("wpo"):
         STAGE["vs"] = True
         wo = x6_custom(m, d, name, d["wpo"], d["wpo_inputs"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -1100, 1500, f"X6Wpo{key}", G["X2S"]["PRELUDE2_VS"])
+        if d.get("flow"):    # 面の中の流れ: 前のコマの位置だけを流れの分ずらす（今の形は動かない）
+            fl = x6_custom(m, d, name, "\n#define DT6 (ResolvedView.DeltaTime)\n" + d["flow"], ["UV2", "Pf"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -1100, 2300, f"X6Flow{key}", G["X2S"]["PRELUDE2_VS"])
+            ad = ex(m, unreal.MaterialExpressionAdd, -760, 1700)
+            link(wo, "", ad, "A", name); link(fl, "", ad, "B", name)
+            wo = ad
         STAGE["vs"] = False
         tr = ex(m, unreal.MaterialExpressionTransform, -600, 1500)
         tr.set_editor_property("transform_source_type", unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_LOCAL)

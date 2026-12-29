@@ -290,11 +290,11 @@ def rules():
 
 
 def check():
-    fxc = r"C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\fxc.exe"; X = L5.Look5(W=64, H=64).X; T = dict(X["_TYPES"], Exk="float"); bad = rules(); C5 = dict(float=".x", float2=".xy", float3=".xyz", float4="")
+    fxc = r"C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\fxc.exe"; X = L5.Look5(W=64, H=64).X; T = dict(X["_TYPES"], Exk="float", Pf="float"); bad = rules(); C5 = dict(float=".x", float2=".xy", float3=".xyz", float4="")
     from concurrent.futures import ThreadPoolExecutor
 
     def one(j):
-        key, d, part = j; code = d["code"] if part == "code" else d["wpo"]; ins = d["inputs"] if part == "code" else d["wpo_inputs"]; args = ["%s %s" % (T[i], i) for i in ins] + ["float %s" % p for p in d.get("params", {})] + ["float4 %s" % p for p in d.get("vparams", {})]; call = ["k5[%d]%s" % (n, C5[a.split()[0]]) for n, a in enumerate(args)]
+        key, d, part = j; code = ("\n#define DT6 (0.0166)\n" if part == "flow" else "") + d[part]; ins = d["inputs"] if part == "code" else (["UV2", "Pf"] if part == "flow" else d["wpo_inputs"]); args = ["%s %s" % (T[i], i) for i in ins] + ["float %s" % p for p in d.get("params", {})] + ["float4 %s" % p for p in d.get("vparams", {})]; call = ["k5[%d]%s" % (n, C5[a.split()[0]]) for n, a in enumerate(args)]
         tex = list(d.get("tex", [])) if part == "code" else []; decl = "".join("Texture2D %s; SamplerState %sSampler;\n" % (t, t) for t in tex); outs = d.get("outs", []) if part == "code" else []
         src = ("#define Texture2DSample(T, S, UV) T.Sample(S, UV)\n#define Texture2DSampleLevel(T, S, UV, L) T.SampleLevel(S, UV, L)\n#define Texture2DSampleGrad(T, S, UV, X, Y) T.SampleGrad(S, UV, X, Y)\n" + UEM + L5.STUB + decl
                + "%s fn(%s%s)\n{\n%s\n%s\n%s\n}\n" % ("float4" if part == "code" else "float3", ", ".join(args), "".join(", inout float%s %s" % ("" if w == 1 else str(w), o) for o, w in outs), X["PRELUDE"], X["PRELUDE2"] if part == "code" else X["PRELUDE2_VS"], code.replace(";", ";\n"))
@@ -303,7 +303,7 @@ def check():
         if r.returncode == 0:
             q = re.search(r"Approximately (\d+) instruction", open(aso, encoding="ascii", errors="replace").read()); ni = q.group(1) if q else "?"; os.unlink(aso)
         os.unlink(f.name); return key, part, r.returncode, ni, ((r.stdout or "") + (r.stderr or "")).replace(f.name, "<式>")[:1500], src
-    jobs = [(k, d, p) for k, d in XS.MATS.items() for p in (("code", "wpo") if d.get("wpo") else ("code",))]
+    jobs = [(k, d, p) for k, d in XS.MATS.items() for p in (("code",) + tuple(q for q in ("wpo", "flow") if d.get(q)))]
     with ThreadPoolExecutor(8) as ex:
         for key, part, rc, ni, msg, src in ex.map(one, jobs):
             w = [l for l in msg.splitlines() if "warning" in l]
