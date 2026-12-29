@@ -176,14 +176,14 @@ def x6_custom(m, d, name, code, inputs, out_type, x, y, desc, prelude):
         head += SDPDEF
     if px and "VELP5" in code:      # 「動きの記録」を書く段の見分け（33 と同じ）
         head += VPDEF
-    tail = ""
-    if px and d.get("vel") and "Sdp" in inputs:      # 動きの記録を書く段は、深さの面へ書いている最中 = 場面の深さを読む字を消す（読むと同じ面の読み書きがぶつかる）
-        head += "#if defined(STEREO_MOTION_VECTORS)\n#define Sdp 1000000.0\n#undef SDP6\n#define SDP6(o) 1000000.0\n#endif\n"
-        tail = "\n#if defined(STEREO_MOTION_VECTORS)\n#undef Sdp\n#endif\n"
+    if px and d.get("vel") and "Sdp" in inputs:      # 動きの記録を書く材では SceneDepth のノードが使えない（エンジンが断る）= 式の中で直に読む。記録を書く段は深さの面へ書いている最中なので読まない（遠い深さで置き換える）
+        inputs = [i for i in inputs if i != "Sdp"]
+        head += ("#if defined(STEREO_MOTION_VECTORS)\n#undef SDP6\n#define SDP6(o) 1000000.0\nfloat Sdp = 1000000.0;\n"
+                 "#else\nfloat Sdp = CalcSceneDepth(SvPositionToBufferUV(Parameters.SvPosition));\n#endif\n")
     tex = list(d.get("tex", [])) if px else []
     names = list(inputs) + list(d.get("params", {})) + list(d.get("vparams", {})) + tex + (["Exk6", "Scn6"] if scn else [])
     body = G["XS"]["PRELUDE"] + " " + prelude + " " + code
-    cu = custom(m, head + body + tail, out_type, names, x, y, desc)
+    cu = custom(m, head + body, out_type, names, x, y, desc)
     yy = y - 400
     for nm in inputs:
         if nm == "Pf":      # 今のコマ = 0・「前のコマの位置」を計算している時 = 1（面の中の流れを動きの記録に書く口 flow 用）
