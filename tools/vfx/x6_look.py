@@ -211,22 +211,24 @@ def tail(L, pos, yaw, t, ln=500., end=0., bend=0., own=1, role=0, nx=0.):
     L.d6("X6Tail", "X6Tail", (pos[0], pos[1], L.floor_z), yaw=yaw, P=P, **kw)
 
 
-FOE = dict(N06=(650., 180.), N11=(1100., 150.), N25=(2500., 300.), N95=(900., 500.), N08=(4600., 900.), N00=(4600., 900.), NP6=(4600., 900.), NP9=(2600., 400.)); ALY = dict(N08=(800., -300.), N95=(800., -400.))
+FOE = dict(N06=(650., 180.), NY6=(650., 180.), NB6=(650., 180.), N11=(1100., 150.), N25=(2500., 300.), N95=(900., 500.), N08=(4600., 900.), N00=(4600., 900.), NP6=(4600., 900.), NP9=(2600., 400.)); ALY = dict(N08=(800., -300.), N95=(800., -400.))
 
 
 def run(w, out, ts=None, cols=2, crop=None, scale=.5, team=RED, save=True):
-    n = {"n": True, "e": "e", "u": "u"}.get(w[-1], False); q = w.rstrip("neu"); bg = dict(s1="N00", s2="N06", s3="N08", s4="N25", k1="N06", k2="N11", k3="N25", k4="N00", g1="N95", g3="N25", g0="N00", c1="N00", c3="N08", c2="N06", p1="NP6", p3="NP9", p4="N00", p2="NP6", t1="NP6", t2="N06", t3="N08").get(q, "N00"); R6 = float(os.environ.get("X6_RES", "0.73")); L = Look6(bg, n, W=int(round(1920 * R6)), H=int(round(1080 * R6)))      # 実機は 73 % で描いて伸ばす = 細い線の太さを実機とそろえる（X6_RES=1 で原寸）
+    n = {"n": True, "e": "e", "u": "u"}.get(w[-1], False); q = w.rstrip("neu"); bg = dict(s1="N00", s5="NY6", s6="NB6", s2="N06", s3="N08", s4="N25", k1="N06", k2="N11", k3="N25", k4="N00", g1="N95", g3="N25", g0="N00", c1="N00", c3="N08", c2="N06", p1="NP6", p3="NP9", p4="N00", p2="NP6", t1="NP6", t2="N06", t3="N08").get(q, "N00"); R6 = float(os.environ.get("X6_RES", "0.73")); L = Look6(bg, n, W=int(round(1920 * R6)), H=int(round(1080 * R6)))      # 実機は 73 % で描いて伸ばす = 細い線の太さを実機とそろえる（X6_RES=1 で原寸）
     me = L.me; foe = me + np.array(FOE[bg] + (0.,)); aly = me + np.array(ALY[bg] + (0.,)) if bg in ALY else None; foet = BLUE if team == RED else RED
     for t in ts or {"s": [.07, .18, .40, 1.5, 5.4, 5.9], "k": [.03, .07, .14, .32, 1.0, 3.0], "g": [.04, .08, .13, .20, .30, .42], "c": [.10, .30, 1.0, 1.1, 1.2, 2.0], "p": [.05, .12, .22, .34, .55, 2.0], "t": [.05, .12, .30, .80]}[q[0]]:
         L.frame("%s %.2f 秒" % (w, t)); L.hull(me, 0.)
         if bg in FOE:
-            L.hull(foe, 90. if q == "t2" else 180.)
+            L.hull(foe, 90. if q in ("t2", "s5") else 0. if q == "s6" else 180.)
         if aly is not None:
             L.hull(aly, 100. if q == "t3" else 180., 1)
         if q == "s1":
             stance(L, me, 0., t, 1)
         elif q in ("s2", "s4"):
             stance(L, foe, 180., t, 0)
+        elif q in ("s5", "s6"):      # 敵を真横から（s5）・真後ろから（s6）
+            stance(L, foe, 90. if q == "s5" else 0., t, 0)
         elif q == "s3":
             stance(L, aly, 180., t, 0, 1)
         elif q in ("k1", "k2", "k3"):
