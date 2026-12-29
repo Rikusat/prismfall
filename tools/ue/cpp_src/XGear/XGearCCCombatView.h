@@ -301,6 +301,7 @@ private:
 		float Fz = 0.f, BoYaw = 0.f, BoLen = 0.f, BoBend = 0.f, BoDist = 0.f; FVector Fn = FVector::UpVector;   // 足元の床の高さと傾き・尾の向きと長さと曲がり
 		uint8 UseSeq = 0; bool bSeq = false;                                                      // 自分の機体だけ: 品を使った回数（持ち主だけに届く欄）= 構えの間の買い足しを見る
 		float StRe = -9.f, StSh = 0.f;                                                            // 構えの残り 6 秒を数え始めた時刻（買い足した時 = 数え直し。弧の開き始めの StAt とは別）/ 縮み具合（0 = 開いている・1 = 縮み切った）
+		float StHot = -9.f, StDim = 0.f;                                                          // 自分の機体だけ: 構えの弾が当たった（見えた）時刻 / 当てている間だけ自分の構えの光を弱める具合（0〜1）= いちばん明るい所を敵の割れ目へ譲る
 	};
 	struct FX6Gate { uint32 Fk = 0, Id = 0; int32 Team = 0; float R = 1400.f, T0 = 0.f; bool bOwn = false; FVector Ct = FVector::ZeroVector, Fn = FVector::UpVector; };
 	struct FX6Ride { TWeakObjectPtr<const class AXGearCCPawn> P; float Tw = 0.f; bool bLit = false, bBorn = false; };   // いま板の上に居る機体。bLit = この乗りの光はもう出した（か、出さないと決めた）・bBorn = この板の上で初めて見えた（影分身が出た）

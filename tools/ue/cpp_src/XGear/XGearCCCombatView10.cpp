@@ -227,6 +227,7 @@ bool AXGearCCCombatView::X6HitNote(const AXGearCCPawn* P, const FVector& HitW, c
 	if (bBrk)
 	{
 		G->X6.BkRe = Tw;
+		if (FGapPawn* Gs = GapP.Find(Shooter)) { Gs->X6.StHot = Tw; }
 		// 当たった所の小さい山（旗が届く前の 1 発目・割れ目が開いた後の当て直し）。当たりの箱の角は船体の外の空中 = 船体の箱の 80 % の楕円の内へ寄せる
 		const FVector Ex6 = P->Hull ? FVector(P->Hull->GetScaledBoxExtent()) : FVector(134.f, 85.f, 36.f);
 		const FQuat Yq = FRotator(0.f, P->GetActorRotation().Yaw, 0.f).Quaternion();
@@ -376,13 +377,16 @@ void AXGearCCCombatView::X6PawnTick(const AXGearCCPawn* P, FGapPawn& G, bool bVi
 		static const FName NEx(TEXT("Ex")), NMv(TEXT("Mv")), NHf(TEXT("Hf"));
 		auto Vec = [&](UMaterialInstanceDynamic* M, const FLinearColor& V) { if (M) { M->SetVectorParameterValue(NEx, Ex); M->SetVectorParameterValue(NMv, V); } };
 		const float Own = bOwn ? 1.f : 0.f;
-		if (UMaterialInstanceDynamic* M = X6Draw(LArcFl, K6(Id, 1), TEXT("X5Quad"), TEXT("X6ArcFloor_N"), FTransform(Yq, Bf + X.Fn * 1.2f, FVector(4.2f, 4.2f, 1.f)), Vio6, Age, P1, P2, Own, 1.f, -2)) { Vec(M, Mv); M->SetScalarParameterValue(NHf, 420.f); }
-		Vec(X6Film(LRim, P, 2, TEXT("X6ArcRim_N"), Vio6, Age, P1, P2, Own, -1), Mv);
-		Vec(X6Draw(LArc, K6(Id, 3), TEXT("X6Arc"), TEXT("X6Arc_N"), FTransform(Yq, Bf), Vio6, Age, P1, P2, Own, 2.2f, 0), Mv);
+		// 当てた瞬間、光は弾に乗って敵へ渡る = 自分の構えを一時だけ弱め、当てるのをやめると戻る。当て続けても明滅しない（追い掛け）。構えの 6 秒と旗は変えない
+		if (bOwn) { const float Tg6 = (Tw - X.StHot < 0.40f) ? 1.f : 0.f; X.StDim += (Tg6 - X.StDim) * (1.f - FMath::Exp(-Dt * (Tg6 > X.StDim ? 16.f : 2.8f))); }
+		const float Kd = bOwn ? 1.f - 0.46f * X.StDim : 1.f, Kl = bOwn ? 1.f - 0.30f * X.StDim : 1.f;
+		if (UMaterialInstanceDynamic* M = X6Draw(LArcFl, K6(Id, 1), TEXT("X5Quad"), TEXT("X6ArcFloor_N"), FTransform(Yq, Bf + X.Fn * 1.2f, FVector(4.2f, 4.2f, 1.f)), Vio6, Age, P1, P2 * Kd, Own, 1.f, -2)) { Vec(M, Mv); M->SetScalarParameterValue(NHf, 420.f); }
+		Vec(X6Film(LRim, P, 2, TEXT("X6ArcRim_N"), Vio6, Age, P1, P2 * Kd, Own, -1), Mv);
+		Vec(X6Draw(LArc, K6(Id, 3), TEXT("X6Arc"), TEXT("X6Arc_N"), FTransform(Yq, Bf), Vio6, Age, P1, P2 * Kd, Own, 2.2f, 0), Mv);
 		const FVector Mz = P->MuzzleWorld(Aim) + X5VisOff(P);
 		const FMatrix Ax = FRotationMatrix::MakeFromXY(Aim, FVector::CrossProduct(FVector::UpVector, Aim).GetSafeNormal());
-		Vec(X6Draw(LLens, K6(Id, 4), TEXT("X6Lens"), TEXT("X6Lens_N"), FTransform(Ax.ToQuat(), Mz - Aim * (bOwn ? 8.f : 20.f) - Ax.GetUnitAxis(EAxis::Z) * (bOwn ? 11.f : 6.f)), Vio6, Age, P1, P2, Own, 3.2f, 1), FLinearColor(0.f, 0.f, 0.f, bOwn ? 2.50f : 2.60f * FMath::Pow(Sz, 0.32f)));   // 砲口の少し手前・下 = 船首に付いた光の渦（照準の近くに輪を浮かせると「2 つ目の照準」に読まれる = 批評 1 巡目）
-		if (bOwn) { X6Lamp(K6(Id, 5), Mz - Aim * 70.f - FVector(0.f, 0.f, 18.f), Vio6, 9.f * E3(Age / 0.3f) * (1.f - 0.6f * P1) * P2 * (0.88f + 0.12f * FMath::Sin(Tw * 13.f)), 330.f); }
+		Vec(X6Draw(LLens, K6(Id, 4), TEXT("X6Lens"), TEXT("X6Lens_N"), FTransform(Ax.ToQuat(), Mz - Aim * (bOwn ? 8.f : 20.f) - Ax.GetUnitAxis(EAxis::Z) * (bOwn ? 11.f : 6.f)), Vio6, Age, P1, P2 * Kl, Own, 3.2f, 1), FLinearColor(0.f, 0.f, 0.f, bOwn ? 2.50f : 2.60f * FMath::Pow(Sz, 0.32f)));   // 砲口の少し手前・下 = 船首に付いた光の渦（照準の近くに輪を浮かせると「2 つ目の照準」に読まれる = 批評 1 巡目）
+		if (bOwn) { X6Lamp(K6(Id, 5), Mz - Aim * 70.f - FVector(0.f, 0.f, 18.f), Vio6, 9.f * E3(Age / 0.3f) * (1.f - 0.6f * P1) * P2 * Kd * (0.88f + 0.12f * FMath::Sin(Tw * 13.f)), 330.f); }
 	}
 
 	// ── A 構えの弾の当たり: 当たった所の小さい山（白熱した芯・丸い火花・薄い霧）= ふつうの着弾の代わり。割れ目を開けた 1 発は、下の大きい山が受け持つ ──
