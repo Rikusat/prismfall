@@ -66,7 +66,7 @@ int32 AXGearCCCombatView::X6Ready()
 		if (All({ TEXT("X6Arc"), TEXT("X6Lens"), TEXT("X6Hit"), TEXT("X5Quad"), TEXT("X6Hull_0"), TEXT("X6Hull_1"), TEXT("X6Hull_2"), TEXT("X6Hull_3"), TEXT("X6Hull_4") },
 		        { TEXT("X6Arc_N"), TEXT("X6ArcFloor_N"), TEXT("X6ArcRim_N"), TEXT("X6Lens_N"), TEXT("X6Crack_N"), TEXT("X6Hit_N"), TEXT("X6Pool_N") })) { X6ReadyBits |= 1; }
 		if (All({ TEXT("X6Ring"), TEXT("X6Dust"), TEXT("X6Cap"), TEXT("X5Quad"), TEXT("X6Hull_0") }, { TEXT("X6Wall_N"), TEXT("X6WFloor_N"), TEXT("X6Dust_N"), TEXT("X6Cap_N"), TEXT("X6CapFloor_N"), TEXT("X6ArcRim_N") })) { X6ReadyBits |= 2; }
-		if (All({ TEXT("X6Pad"), TEXT("X6PadFx"), TEXT("X6Tail"), TEXT("X5Quad") }, { TEXT("X6Pad_N"), TEXT("X6PadFx_N"), TEXT("X6PadFloor_N"), TEXT("X6Tail_N") })) { X6ReadyBits |= 4; }
+		if (All({ TEXT("X6Pad"), TEXT("X6PadFx"), TEXT("X6Tail"), TEXT("X5Quad") }, { TEXT("X6Pad_N"), TEXT("X6PadFx_N"), TEXT("X6PadFloor_N"), TEXT("X6Tail_N"), TEXT("X6TailFloor_N") })) { X6ReadyBits |= 4; }
 		UE_LOG(LogTemp, Warning, TEXT("[CC-X6] 本作成 1 回目の資産（1 防御崩し / 2 衝撃と制圧 2 倍 / 4 パネルと尾）: 読めた組 %d / 7%s ｜ 口 xgear.CCFxR1 %d"), X6ReadyBits, X6ReadyBits == 7 ? TEXT("") : TEXT(" 🔴 足りない組は前の見えで描く（content の工程 34）"), GFxR1);
 	}
 	return X6ReadyBits;
@@ -364,7 +364,7 @@ void AXGearCCCombatView::X6PawnTick(const AXGearCCPawn* P, FGapPawn& G, bool bVi
 		const float Sh = X.StSh, P1 = FMath::Lerp(Sh, 1.f, E3(Rel)), P2 = 1.f - Rel * Rel;
 		const FVector Aim = bOwn ? CamR.Vector() : P->GetActorForwardVector();
 		const FQuat Yq = Tilt * FRotator(0.f, float(Aim.Rotation().Yaw), 0.f).Quaternion();
-		const FLinearColor Ex(float(Ext.X), float(Ext.Y), float(Ext.Z), Rh * (bOwn ? 1.194f : 1.119f)), Mv(0.f, 0.f, 0.f, bOwn ? 1.f : 1.15f * FMath::Pow(Sz, 0.85f));
+		const FLinearColor Ex(float(Ext.X), float(Ext.Y), float(Ext.Z), Rh * (bOwn ? 1.194f : 1.119f)), Mv(0.f, 0.f, 0.f, bOwn ? 1.f : 1.15f * FMath::Pow(Sz, 0.55f));
 		static const FName NEx(TEXT("Ex")), NMv(TEXT("Mv")), NHf(TEXT("Hf"));
 		auto Vec = [&](UMaterialInstanceDynamic* M, const FLinearColor& V) { if (M) { M->SetVectorParameterValue(NEx, Ex); M->SetVectorParameterValue(NMv, V); } };
 		const float Own = bOwn ? 1.f : 0.f;
@@ -373,7 +373,7 @@ void AXGearCCCombatView::X6PawnTick(const AXGearCCPawn* P, FGapPawn& G, bool bVi
 		Vec(X6Draw(LArc, K6(Id, 3), TEXT("X6Arc"), TEXT("X6Arc_N"), FTransform(Yq, Bf), Vio6, Age, P1, P2, Own, 2.2f, 0), Mv);
 		const FVector Mz = P->MuzzleWorld(Aim) + X5VisOff(P);
 		const FMatrix Ax = FRotationMatrix::MakeFromXY(Aim, FVector::CrossProduct(FVector::UpVector, Aim).GetSafeNormal());
-		Vec(X6Draw(LLens, K6(Id, 4), TEXT("X6Lens"), TEXT("X6Lens_N"), FTransform(Ax.ToQuat(), Mz - Aim * (bOwn ? 8.f : 20.f) - Ax.GetUnitAxis(EAxis::Z) * (bOwn ? 11.f : 6.f)), Vio6, Age, P1, P2, Own, 1.4f, 1), FLinearColor(0.f, 0.f, 0.f, bOwn ? 1.f : 1.05f * FMath::Pow(Sz, 0.75f)));   // 砲口の少し手前・下 = 船首に付いた光の渦（照準の近くに輪を浮かせると「2 つ目の照準」に読まれる = 批評 1 巡目）
+		Vec(X6Draw(LLens, K6(Id, 4), TEXT("X6Lens"), TEXT("X6Lens_N"), FTransform(Ax.ToQuat(), Mz - Aim * (bOwn ? 8.f : 20.f) - Ax.GetUnitAxis(EAxis::Z) * (bOwn ? 11.f : 6.f)), Vio6, Age, P1, P2, Own, 3.2f, 1), FLinearColor(0.f, 0.f, 0.f, bOwn ? 1.25f : 1.60f * FMath::Pow(Sz, 0.32f)));   // 砲口の少し手前・下 = 船首に付いた光の渦（照準の近くに輪を浮かせると「2 つ目の照準」に読まれる = 批評 1 巡目）
 		if (bOwn) { X6Lamp(K6(Id, 5), Mz - Aim * 70.f - FVector(0.f, 0.f, 18.f), Vio6, 9.f * E3(Age / 0.3f) * (1.f - 0.6f * P1) * P2 * (0.88f + 0.12f * FMath::Sin(Tw * 13.f)), 330.f); }
 	}
 
@@ -414,7 +414,7 @@ void AXGearCCCombatView::X6PawnTick(const AXGearCCPawn* P, FGapPawn& G, bool bVi
 			M->SetVectorParameterValue(NEc, FLinearColor(float(Ext.Y) * 0.62f, float(Ext.X) * 0.62f, 34.f, -X6Noz(P).Bz));
 			M->SetVectorParameterValue(NMv, FLinearColor(ReK, 0.f, 0.f, 0.f));
 			M->SetVectorParameterValue(NHit, FLinearColor(float(Cl6.X), float(Cl6.Y), float(Cl6.Z), X.Seed));
-			M->SetVectorParameterValue(NHn, FLinearColor(float(Cn6.X), float(Cn6.Y), float(Cn6.Z), Rh * (bOwn ? 1.57f : 1.72f)));
+			M->SetVectorParameterValue(NHn, FLinearColor(float(Cn6.X), float(Cn6.Y), float(Cn6.Z), Rh * (bOwn ? 1.79f : 2.31f)));
 		}
 		const FVector Hw = Bt.TransformPositionNoScale(X.HitL), Nw = Bt.TransformVectorNoScale(X.HitN).GetSafeNormal();
 		// 当たった瞬間の山（芯の光・丸い火花・薄い霧）+ 船体の後ろから漏れる光（破甲の間ずっと・割れ目と一緒に閉じる）。自分の機体 = 当たった所の山は 0.75 秒で消し、漏れる光は背中の割れ目に付ける
@@ -477,8 +477,18 @@ void AXGearCCCombatView::X6PawnTick(const AXGearCCPawn* P, FGapPawn& G, bool bVi
 				const FTransform Bt = P->Body->GetComponentTransform();
 				const FVector Nw = Bt.TransformPositionNoScale(FVector(-Nq.Y, Nq.X, Nq.Z - Nq.Bz)), Nb = Bt.TransformVectorNoScale(FVector(0.f, -1.f, 0.f)).GetSafeNormal();
 				const FVector Nl = Yq.UnrotateVector(Nw - Bf), Nd = Yq.UnrotateVector(Nb);
-				M->SetVectorParameterValue(NNz, FLinearColor(float(Nl.X), float(Nl.Y), float(Nl.Z), Nq.R));
-				M->SetVectorParameterValue(NNd, FLinearColor(float(Nd.X), float(Nd.Y), float(Nd.Z), Nq.Sep));
+				const FLinearColor Vz(float(Nl.X), float(Nl.Y), float(Nl.Z), Nq.R), Vd(float(Nd.X), float(Nd.Y), float(Nd.Z), Nq.Sep);
+				M->SetVectorParameterValue(NNz, Vz);
+				M->SetVectorParameterValue(NNd, Vd);
+				// 床へ落ちる噴きの光と、濡れた床の映り込み（副）: 尾と同じ門の内 = 見えている機体だけ（N-10）
+				if (UMaterialInstanceDynamic* Mf = X6Draw(LTail, K6(Id, 18), TEXT("X5Quad"), TEXT("X6TailFloor_N"), FTransform(Yq, Bf + X.Fn * 1.2f, FVector(4.2f, 4.2f, 1.f)), Warm6, Tw - X.BoAt, X.bBo ? 0.f : FMath::Clamp(BoAgo / KTailOut, 0.f, 1.f), P2, bOwn ? 1.f : 0.f, 1.f, -2))
+				{
+					static const FName NHf(TEXT("Hf"));
+					Mf->SetScalarParameterValue(NHf, 420.f);
+					Mf->SetVectorParameterValue(NEx, FLinearColor(float(Ext.X), float(Ext.Y), float(Vp.Z) - X.Fz, X.BoLen));
+					Mf->SetVectorParameterValue(NMv, FLinearColor(X.BoBend, bOwn ? 1.f : 0.f, 0.f, bOwn ? 1.f : FMath::Pow(Sz, 0.8f)));
+					Mf->SetVectorParameterValue(NNz, Vz); Mf->SetVectorParameterValue(NNd, Vd);
+				}
 				if (bOwn && ((GX6Skip >> 21) & 1) != 0)   // 計器（xgear.CCFxR1Skip 2097152）: 噴きの口の場所の突き合わせ
 				{
 					UE_LOG(LogTemp, Warning, TEXT("[CC-X6] 口の場所 コマ %llu t=%.4f ｜ 箱 X %.1f ｜ 見えの根 %.1f ｜ 胴 %.1f Z %.1f 傾き %.2f ｜ 口 X %.1f Z %.1f ｜ 部品 X %.1f + 相対 %.1f ｜ 目 X %.1f"), uint64(GFrameCounter), Tw,
@@ -633,7 +643,7 @@ void AXGearCCCombatView::TickX6()
 		struct FWp { const TCHAR* M; const TCHAR* T; int32 Bit; };
 		static const FWp Wp[] = { { TEXT("X6Arc"), TEXT("X6Arc_N"), 1 }, { TEXT("X5Quad"), TEXT("X6ArcFloor_N"), 1 }, { TEXT("X6Hull_0"), TEXT("X6ArcRim_N"), 1 }, { TEXT("X6Lens"), TEXT("X6Lens_N"), 1 }, { TEXT("X6Hull_0"), TEXT("X6Crack_N"), 1 }, { TEXT("X6Hit"), TEXT("X6Hit_N"), 1 }, { TEXT("X5Quad"), TEXT("X6Pool_N"), 1 },
 			{ TEXT("X6Ring"), TEXT("X6Wall_N"), 2 }, { TEXT("X5Quad"), TEXT("X6WFloor_N"), 2 }, { TEXT("X6Dust"), TEXT("X6Dust_N"), 2 }, { TEXT("X6Cap"), TEXT("X6Cap_N"), 2 }, { TEXT("X5Quad"), TEXT("X6CapFloor_N"), 2 },
-			{ TEXT("X6Pad"), TEXT("X6Pad_N"), 4 }, { TEXT("X5Quad"), TEXT("X6PadFloor_N"), 4 }, { TEXT("X6PadFx"), TEXT("X6PadFx_N"), 4 }, { TEXT("X6Tail"), TEXT("X6Tail_N"), 4 } };
+			{ TEXT("X6Pad"), TEXT("X6Pad_N"), 4 }, { TEXT("X5Quad"), TEXT("X6PadFloor_N"), 4 }, { TEXT("X6PadFx"), TEXT("X6PadFx_N"), 4 }, { TEXT("X6Tail"), TEXT("X6Tail_N"), 4 }, { TEXT("X5Quad"), TEXT("X6TailFloor_N"), 4 } };
 		for (int32 k = 0; k < UE_ARRAY_COUNT(Wp); ++k)
 		{
 			if ((X6Ready() & Wp[k].Bit) == 0) { continue; }
@@ -761,7 +771,7 @@ void AXGearCCCombatView::TickX6()
 			auto HitV = [&](int32 k) { const FX6Hit& Q = Pd.Hit[k]; const float Ha = Tw - Q.T; return (Ha >= 0.f && Ha < 1.5f) ? FLinearColor(float(Q.At.X), float(Q.At.Y), Ha, 1.f) : FLinearColor(0.f, 0.f, 9.f, 0.f); };
 			const FVector Sc(Pd.HalfL / 300.f, Pd.HalfW / 300.f, 1.f);
 			const FVector Up = Pd.Q.GetUpVector();
-			if (UMaterialInstanceDynamic* M = X6Draw(LPadFl, K6(Pd.Id, 1, 0x5B), TEXT("X5Quad"), TEXT("X6PadFloor_N"), FTransform(Pd.Q, Pd.Ct + Up * 0.6f, FVector(4.6f * Sc.X, 4.6f * Sc.Y, 1.f)), Warm6, T, Pd.End, 1.f + 0.9f * HitK, 1.f, 1.f, -2)) { M->SetScalarParameterValue(NHf, 460.f); M->SetScalarParameterValue(NPh, Ph); }
+			if (UMaterialInstanceDynamic* M = X6Draw(LPadFl, K6(Pd.Id, 1, 0x5B), TEXT("X5Quad"), TEXT("X6PadFloor_N"), FTransform(Pd.Q, Pd.Ct + Up * 0.6f + Pd.Q.GetForwardVector() * (140.0 * Sc.X), FVector(5.4f * Sc.X, 5.4f * Sc.Y, 1.f)), Warm6, T, Pd.End, 1.f + 0.9f * HitK, 1.f, 1.f, -2)) { M->SetScalarParameterValue(NHf, 540.f); M->SetScalarParameterValue(NPh, Ph); }
 			if (UMaterialInstanceDynamic* M = X6Draw(LPad, K6(Pd.Id, 2, 0x5B), TEXT("X6Pad"), TEXT("X6Pad_N"), FTransform(Pd.Q, Pd.Ct, Sc), Warm6, T, Pd.End, 1.f, 1.f, 1.1f, 0)) { M->SetScalarParameterValue(NPh, Ph); M->SetScalarParameterValue(NArm, Pd.Arm); M->SetVectorParameterValue(NHit, HitV(0)); M->SetVectorParameterValue(NHit2, HitV(1)); M->SetVectorParameterValue(NHit3, HitV(2)); }
 			if (UMaterialInstanceDynamic* M = X6Draw(LPadFx, K6(Pd.Id, 3, 0x5B), TEXT("X6PadFx"), TEXT("X6PadFx_N"), FTransform(Pd.Q, Pd.Ct, Sc), Warm6, T, Pd.End, 1.f, 1.f, 8.5f, 0)) { M->SetScalarParameterValue(NPh, Ph); }
 			if (LmK > 0.012f && LmW > 1.e-4) { X6Lamp(K6(Pd.Id, 4, 0x5B), Pd.Ct + Pd.Q.RotateVector(FVector(LmP.X / LmW, LmP.Y / LmW, 22.f)), FLinearColor(1.f, 0.82f, 0.60f), 46.f * LmK, 420.f, 0.f); }

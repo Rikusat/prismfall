@@ -188,7 +188,7 @@ class Look:
                 " float3 nw = normalize(float3(dot(W0.xyz, i.n), dot(W1.xyz, i.n), dot(W2.xyz, i.n))); %s"
                 " o.sp = float4(dot(VP0, float4(wp, 1)), dot(VP1, float4(wp, 1)), dot(VP2, float4(wp, 1)), dot(VP3, float4(wp, 1)));"
                 " o.wp = wp; o.n = nw; o.u0 = i.u0; o.u1 = i.u1; o.u2 = i.u2; o.u3 = i.u3; o.vc = i.c; o.pd = o.sp.w; o.lp = i.p; return o; }\n" % wpo)
-        pin = dict(common, UV="i.u0", UV1="i.u1", UV2="i.u2", UV3="i.u3", Vc="i.vc", Pc="float4(1,1,1,1)", Lp="i.lp", Op="i.lp", N="normalize(i.n)", Wp="i.wp", V="normalize(CAM.xyz - i.wp)", Ts="(ff ? 1.0 : -1.0)",
+        pin = dict(common, UV="i.u0", UV1="i.u1", UV2="i.u2", UV3="i.u3", Vc="i.vc", Pc="float4(1,1,1,1)", Lp="i.lp", Op="float3(dot(i.wp - float3(W0.w, W1.w, W2.w), float3(W0.x, W1.x, W2.x)) / max(dot(float3(W0.x, W1.x, W2.x), float3(W0.x, W1.x, W2.x)), 1e-8), dot(i.wp - float3(W0.w, W1.w, W2.w), float3(W0.y, W1.y, W2.y)) / max(dot(float3(W0.y, W1.y, W2.y), float3(W0.y, W1.y, W2.y)), 1e-8), dot(i.wp - float3(W0.w, W1.w, W2.w), float3(W0.z, W1.z, W2.z)) / max(dot(float3(W0.z, W1.z, W2.z), float3(W0.z, W1.z, W2.z)), 1e-8))", N="normalize(i.n)", Wp="i.wp", V="normalize(CAM.xyz - i.wp)", Ts="(ff ? 1.0 : -1.0)",
                    Pd="i.pd", Sdp="SDepth.Load(int3(i.sp.xy, 0))")
         call = "MatFn(%s)" % ", ".join([pin[i] for i in d["inputs"]] + spx + vpx + ["Smp"] * len(tex))
         cap = ("{ float mx = max(r.r, max(r.g, r.b)); r.rgb *= min(1.0, %.3f / max(mx, 0.001)); }" % d["cap"]) if d.get("cap") else ""
