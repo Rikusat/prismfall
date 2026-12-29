@@ -479,6 +479,7 @@ void AXGearCCCombatView::X6PawnTick(const AXGearCCPawn* P, FGapPawn& G, bool bVi
 			BornRd = !Gs ? 3 : (bBs ? 1 : 2);
 			if (bBs || (Gs && ((GX6Skip >> 18) & 1) != 0)) { X.BornVel = Gs->Vel; }   // 262144 = 陰性対照（見通しの門を外す = 直す前の動き）
 		}
+		(void)BornRd;   // 記録の出ない版で「使わない変数」にしない
 		const FVector Vm = (BornK >= 1.f || Tw < X.BornT) ? G.Vel : FMath::Lerp(X.BornVel, G.Vel, double(BornK));
 		float Sp = float(Vm.Size2D()) / 100.f;
 		if (Sp * 100.f > KTailJump) { Sp = 0.f; X.BoYaw = float(P->GetActorRotation().Yaw); X.BoBend = 0.f; }
